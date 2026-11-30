@@ -1,5 +1,6 @@
+import { FotoTrocavel } from "./foto-trocavel";
 import Link from "next/link";
-import { CalendarClock, ImageOff } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { custoPorGrama, formatBRL, formatBps, formatLucro, margemBps } from "@ct/core";
 import { StockBar } from "@/components/stock-bar";
 import { diasAte, formatData } from "@/lib/datas";
@@ -41,16 +42,7 @@ export function ProdutoCard({ p }: { p: ProdutoCardDados }) {
       )}
     >
       <div className="flex gap-3 p-4">
-        <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-hover">
-          {p.foto_url ? (
-            // eslint-disable-next-line @next/next/no-img-element -- URL assinada e temporária do Supabase
-            <img src={p.foto_url} alt="" className="size-full object-cover" />
-          ) : (
-            <div className="flex size-full items-center justify-center text-faint">
-              <ImageOff size={20} />
-            </div>
-          )}
-        </div>
+        <FotoTrocavel produtoId={p.id} url={p.foto_url} className="size-16 rounded-lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h3 className="truncate font-medium">{p.nome}</h3>

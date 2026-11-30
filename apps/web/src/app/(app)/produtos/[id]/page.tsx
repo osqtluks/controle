@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FotoTrocavel } from "@/modules/produtos/componentes/foto-trocavel";
 import { Suspense } from "react";
-import { ImageOff, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { formatGrams } from "@ct/core";
 import { StockBar } from "@/components/stock-bar";
 import { Cabecalho, Secao, linkBotaoSec } from "@/components/ui/pagina";
@@ -61,16 +62,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
         <div className="min-w-0 space-y-4">
           <section className="rounded-xl border border-line bg-card p-4">
             <div className="flex gap-4">
-              <div className="size-24 shrink-0 overflow-hidden rounded-xl bg-hover sm:size-32">
-                {p.foto_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
-                  <img src={p.foto_url} alt={p.nome} className="size-full object-cover" />
-                ) : (
-                  <div className="flex size-full items-center justify-center text-faint">
-                    <ImageOff />
-                  </div>
-                )}
-              </div>
+              <FotoTrocavel produtoId={p.id} url={p.foto_url} alt={p.nome} className="size-24 rounded-xl sm:size-32" icone={24} />
               <div className="min-w-0 flex-1 space-y-3">
                 <StockBar qty={p.estoque_dg} limites={lim} />
                 <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">

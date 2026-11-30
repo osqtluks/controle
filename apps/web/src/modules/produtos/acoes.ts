@@ -269,3 +269,31 @@ export async function atualizarMenuProduto(
   if (error) throw new Error(error.message);
   refresh();
 }
+
+// ── Trocar foto (com Desfazer: a foto antiga continua guardada) ──
+
+export async function trocarFoto(produtoId: string, fd: FormData): Promise<{ antigo: string | null } | { erro: string }> {
+  const foto = fd.get("foto");
+  if (!(foto instanceof File) || !foto.size) return { erro: "Escolha uma foto." };
+  if (foto.size > 8 * 1024 * 1024) return { erro: "Foto grande demais (máx. 8 MB)." };
+  const supabase = await createClient();
+  const { data: atual, error: e1 } = await supabase.from("produtos").select("foto_path").eq("id", produtoId).maybeSingle();
+  if (e1 || !atual) return { erro: "Produto não encontrado." };
+  try {
+    const path = await enviarFoto(foto, produtoId);
+    const { error } = await supabase.from("produtos").update({ foto_path: path }).eq("id", produtoId);
+    if (error) return { erro: error.message };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+  refresh();
+  return { antigo: (atual.foto_path as string | null) ?? null };
+}
+
+/** Desfazer a troca: volta para a foto anterior (ou para sem foto). */
+export async function voltarFoto(produtoId: string, path: string | null) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("produtos").update({ foto_path: path }).eq("id", produtoId);
+  if (error) throw new Error(error.message);
+  refresh();
+}
