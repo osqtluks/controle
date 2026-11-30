@@ -11,3 +11,4 @@ export * from "./clientes";
 export * from "./entregas";
 export * from "./agenda";
 export * from "./relatorios";
+export * from "./financas";
