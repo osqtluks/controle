@@ -27,6 +27,7 @@ const CATS: { id: CategoriaEvento | "tudo"; rotulo: string }[] = [
   { id: "estoque", rotulo: "Estoque" },
   { id: "indicacao", rotulo: "Indicações" },
   { id: "anotacao", rotulo: "Anotações" },
+  { id: "lembrete", rotulo: "Lembretes" },
   { id: "cadastro", rotulo: "Cadastro" },
 ];
 

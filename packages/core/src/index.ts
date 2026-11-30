@@ -9,3 +9,4 @@ export * from "./venda";
 export * from "./contas";
 export * from "./clientes";
 export * from "./entregas";
+export * from "./agenda";

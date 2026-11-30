@@ -15,6 +15,44 @@ import { Plus } from "lucide-react";
 import { listarEntregadores, listarEntregas } from "@/modules/entregas/dados";
 import { AtivarAvisos } from "@/modules/entregas/componentes/ativar-avisos";
 import { ConfirmarEntrega } from "@/modules/entregas/componentes/confirmar-entrega";
+import { lembretesDeHoje } from "@/modules/calendario/dados";
+import { AcoesLembrete } from "@/modules/calendario/componentes/acoes-lembrete";
+import { formatData } from "@/lib/datas";
+
+/** Lembretes de hoje e os que ficaram para trás. */
+async function LembretesHoje() {
+  await connection();
+  const hoje = hojeISO();
+  const ls = await lembretesDeHoje(hoje);
+  if (!ls.length) return null;
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-violet-300">Lembretes ({ls.length})</h2>
+        <Link href="/calendario" className="text-xs text-muted hover:text-fg">
+          Calendário →
+        </Link>
+      </div>
+      <ul className="divide-y divide-line/60 rounded-xl border border-violet-500/30 bg-violet-500/5">
+        {ls.map((l) => (
+          <li key={l.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">
+                {l.hora && <span className="mr-1.5 tabular-nums text-muted">{l.hora.slice(0, 5)}</span>}
+                {l.titulo}
+              </div>
+              <div className="truncate text-[11px] text-muted">
+                {l.data < hoje ? <span className="font-semibold text-red-300">desde {formatData(l.data)} · </span> : null}
+                {[l.pessoa?.nome, l.detalhes].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+            <AcoesLembrete l={l} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** Entregas e retiradas esperando confirmação (com aviso push de 10 em 10 min). */
 async function EntregasPendentes() {
@@ -182,6 +220,10 @@ export default function Painel() {
 
       <Suspense fallback={null}>
         <EntregasPendentes />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <LembretesHoje />
       </Suspense>
 
       <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border border-line bg-card" />}>

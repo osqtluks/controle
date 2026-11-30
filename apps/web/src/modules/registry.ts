@@ -39,7 +39,7 @@ export const MODULOS: Modulo[] = [
   { slug: "entregas", label: "Entregas", icon: Truck, fase: 3, pronto: true, resumo: "Retiradas, entregas e pagamento de entregadores" },
   { slug: "cupons", label: "Cupons", icon: Ticket, fase: 3, pronto: true, resumo: "Cupons de desconto da semana" },
   { slug: "contas", label: "Contas", icon: HandCoins, fase: 4, pronto: true, resumo: "A pagar e a receber, fiado, parcelas" },
-  { slug: "calendario", label: "Calendário", icon: CalendarDays, fase: 6, pronto: false, resumo: "Vencimentos e lembretes" },
+  { slug: "calendario", label: "Calendário", icon: CalendarDays, fase: 6, pronto: true, resumo: "Vencimentos, entregas, aniversários e lembretes" },
   { slug: "financas", label: "Finanças", icon: Wallet, fase: 9, pronto: false, resumo: "Entradas, saídas e saldo" },
   { slug: "cultivo", label: "Cultivo", icon: Leaf, fase: 10, pronto: false, resumo: "Diário de cultivo" },
   { slug: "exclusoes", label: "Exclusões", icon: History, fase: 1, pronto: true, resumo: "Histórico de exclusões e restauração" },

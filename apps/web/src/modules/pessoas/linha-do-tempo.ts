@@ -4,7 +4,7 @@ import { formatData } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
 import { DIAS_CURTOS, type HorarioEntrega } from "./tipos";
 
-export type CategoriaEvento = "venda" | "entrega" | "dinheiro" | "estoque" | "indicacao" | "cadastro" | "anotacao";
+export type CategoriaEvento = "venda" | "entrega" | "dinheiro" | "estoque" | "indicacao" | "cadastro" | "anotacao" | "lembrete";
 
 export interface EventoPessoa {
   id: string;
@@ -69,7 +69,7 @@ const CAMPOS: [string, string, (v: unknown, nomes: Map<string, string>) => strin
 /** Tudo que já rolou entre você e a pessoa, de todas as áreas, numa lista só. */
 export async function linhaDoTempo(pessoaId: string): Promise<EventoPessoa[]> {
   const sb = await createClient();
-  const [pessoa, vendas, comoEntregador, comoCliente, contas, lotes, creditos, indicados, historico, anotacoes, nomes] = await Promise.all([
+  const [pessoa, vendas, comoEntregador, comoCliente, contas, lotes, creditos, indicados, historico, anotacoes, nomes, lembretes] = await Promise.all([
     sb.from("pessoas").select("created_at, indicado_por, indicado_em").eq("id", pessoaId).maybeSingle(),
     sb
       .from("vendas")
@@ -94,6 +94,7 @@ export async function linhaDoTempo(pessoaId: string): Promise<EventoPessoa[]> {
     sb.from("historico").select("id, acao, antes, depois, em").eq("registro_id", pessoaId).eq("acao", "alterou"),
     sb.from("pessoa_anotacoes").select("id, tipo, texto, em").eq("pessoa_id", pessoaId),
     sb.from("pessoas").select("id, nome"),
+    sb.from("lembretes").select("id, titulo, data, hora, concluido_em, created_at, conclusoes:lembrete_conclusoes(id, data, em)").eq("pessoa_id", pessoaId),
   ]);
 
   const nome = new Map(((nomes.data ?? []) as { id: string; nome: string }[]).map((p) => [p.id, p.nome]));
@@ -298,6 +299,14 @@ export async function linhaDoTempo(pessoaId: string): Promise<EventoPessoa[]> {
   for (const n of (anotacoes.data ?? []) as { id: string; tipo: string; texto: string; em: string }[]) {
     const t = ANOTACAO[n.tipo] ?? ANOTACAO.anotacao!;
     out.push({ id: `n-${n.id}`, em: n.em, cat: "anotacao", icone: t.icone, texto: `${t.frase}: ${n.texto}`, anotacao: n, tom: n.tipo === "problema" ? "ruim" : undefined });
+  }
+
+  // Lembretes ligados à pessoa
+  type LB = { id: string; titulo: string; data: string; hora: string | null; concluido_em: string | null; created_at: string; conclusoes: { id: string; data: string; em: string }[] };
+  for (const l of (lembretes.data ?? []) as LB[]) {
+    out.push({ id: `lb-${l.id}`, em: l.created_at, cat: "lembrete", icone: "⏰", texto: `Lembrete: ${l.titulo}`, detalhe: `para ${formatData(l.data)}${l.hora ? ` ${l.hora.slice(0, 5)}` : ""}`, link: `/calendario?dia=${l.data}` });
+    for (const c of l.conclusoes ?? [])
+      out.push({ id: `lbc-${c.id}`, em: c.em, cat: "lembrete", icone: "✅", texto: `Feito: ${l.titulo}`, detalhe: `do dia ${formatData(c.data)}` });
   }
 
   return out.sort((x, y) => (x.em < y.em ? 1 : x.em > y.em ? -1 : 0));
