@@ -133,17 +133,24 @@ export function CardCardapio({ d, mostrarEstoque, children }: { d: DadosCardapio
                 className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5", dest ? cn(e.destaque, "scale-[1.02]") : e.linha)}
               >
                 <span className={cn("min-w-[5.5rem] text-3xl font-black tabular-nums leading-none sm:text-4xl", dest ? "" : e.preco)}>
-                  {precoCurto(f.precoCents)}
+                  {precoCurto(f.pacoteCents ?? f.precoCents)}
                 </span>
                 <span className="flex-1 leading-tight">
-                  <span className={cn("block text-[11px] font-semibold", dest ? e.destaqueSub : e.rotulo)}>a grama</span>
-                  <span className={cn("block text-sm font-bold", dest ? "" : e.preco)}>
-                    a partir de {formatGrams(f.minDg)}
-                  </span>
+                  {f.pacoteCents != null ? (
+                    <>
+                      <span className={cn("block text-[11px] font-semibold", dest ? e.destaqueSub : e.rotulo)}>pacote de</span>
+                      <span className={cn("block text-lg font-black", dest ? "" : e.preco)}>{formatGrams(f.minDg)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className={cn("block text-[11px] font-semibold", dest ? e.destaqueSub : e.rotulo)}>a grama</span>
+                      <span className={cn("block text-sm font-bold", dest ? "" : e.preco)}>a partir de {formatGrams(f.minDg)}</span>
+                    </>
+                  )}
                 </span>
                 <span className="text-right leading-tight">
                   <span className={cn("block text-sm font-semibold tabular-nums", dest ? "" : e.preco)}>
-                    {formatGrams(f.minDg)} = {formatBRL(priceFor(f.minDg, f.precoCents))}
+                    {f.pacoteCents != null ? `${formatBRL(f.precoCents)}/g` : `${formatGrams(f.minDg)} = ${formatBRL(priceFor(f.minDg, f.precoCents))}`}
                   </span>
                   {desc > 0 && (
                     <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold", dest ? e.desconto_dest : e.desconto)}>

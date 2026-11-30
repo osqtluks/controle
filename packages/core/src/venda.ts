@@ -1,7 +1,7 @@
 import type { Cents } from "./money";
 import { priceFor, type Dg } from "./grams";
 import { priceLine, type Discount } from "./discount";
-import { faixaPara, type TabelaPreco } from "./tiers";
+import { faixaPara, subtotalNaFaixa, type TabelaPreco } from "./tiers";
 
 export interface ItemCalculado {
   faixaMinDg: Dg; // "a partir de" da faixa aplicada
@@ -15,7 +15,7 @@ export interface ItemCalculado {
 export function calcularItem(dg: Dg, tabela: TabelaPreco, desconto: Discount): ItemCalculado {
   const f = faixaPara(dg, tabela);
   const precoListaPorGrama = f.precoCents;
-  const l = priceLine(dg, precoListaPorGrama, desconto);
+  const l = priceLine(dg, precoListaPorGrama, desconto, subtotalNaFaixa(dg, f));
   return { faixaMinDg: f.minDg, precoListaPorGrama, subtotalCents: l.subtotalCents, descontoCents: l.discountCents, totalCents: l.totalCents };
 }
 

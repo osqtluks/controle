@@ -9,8 +9,7 @@ import {
   parseGrams,
   validarFaixas,
   validateThresholds,
-  type TabelaPreco,
-} from "@ct/core";
+  type TabelaPreco, faixaPacote } from "@ct/core";
 import { createClient } from "@/lib/supabase/server";
 import type { EstiloMenu, ModeloFaixas } from "./tipos";
 
@@ -39,7 +38,7 @@ function lerPrecos(f: FormData) {
   const custo = custoTxt ? parseBRL(custoTxt) : null;
   if (custoTxt && (custo === null || custo < 0)) return { erro: "Preço pago por grama inválido. Ex.: 9,80" };
 
-  let brutas: { g: string; preco: string }[];
+  let brutas: { g: string; preco: string; pacote?: boolean }[];
   try {
     brutas = JSON.parse(String(f.get("faixas") ?? "[]"));
   } catch {
@@ -53,13 +52,15 @@ function lerPrecos(f: FormData) {
     const preco = parseBRL(String(b.preco ?? ""));
     if (!dg) return { erro: `Quantidade de faixa inválida: "${b.g}". Ex.: 3 ou 2,5` };
     if (preco === null || preco < 0) return { erro: `Preço inválido na faixa de ${b.g} g.` };
-    faixas.push({ minDg: dg, precoCents: preco });
+    faixas.push(b.pacote ? faixaPacote(dg, preco) : { minDg: dg, precoCents: preco });
   }
   const erroFaixas = validarFaixas(faixas);
   if (erroFaixas) return { erro: erroFaixas };
   return {
     custo_ref_cents_por_grama: custo,
-    faixas: ordenarFaixas(faixas).map((x) => ({ min_dg: x.minDg, preco_cents: x.precoCents })),
+    faixas: ordenarFaixas(faixas).map((x) =>
+      x.pacoteCents != null ? { min_dg: x.minDg, preco_cents: x.precoCents, pacote_cents: x.pacoteCents } : { min_dg: x.minDg, preco_cents: x.precoCents },
+    ),
   };
 }
 

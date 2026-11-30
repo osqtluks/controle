@@ -64,7 +64,11 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     if (!desconto) return { erro: `Desconto inválido em "${p.nome}".` };
     const c = calcularItem(
       dg,
-      (p.faixas as { min_dg: number; preco_cents: number }[]).map((f) => ({ minDg: f.min_dg, precoCents: f.preco_cents })),
+      (p.faixas as { min_dg: number; preco_cents: number; pacote_cents?: number | null }[]).map((f) => ({
+        minDg: f.min_dg,
+        precoCents: f.preco_cents,
+        pacoteCents: f.pacote_cents ?? null,
+      })),
       desconto,
     );
     const d = descontoParaBanco(desconto);

@@ -11,7 +11,7 @@ export interface ProdutoEstoque {
   custo_ref_cents_por_grama: number | null;
   fornecedor_id: string | null;
   /** Faixas de preço (1 a 6), em ordem: a partir de min_dg, preco_cents por grama. */
-  faixas: { min_dg: number; preco_cents: number }[];
+  faixas: { min_dg: number; preco_cents: number; pacote_cents?: number | null }[];
   menu_estilo: EstiloMenu;
   menu_destaque_dg: number | null;
   menu_selo: string | null;
@@ -70,7 +70,7 @@ export function limitesDe(p: ProdutoEstoque): StockThresholds {
 }
 
 export function tabelaDe(p: Pick<ProdutoEstoque, "faixas">): TabelaPreco {
-  return (p.faixas ?? []).map((f) => ({ minDg: f.min_dg, precoCents: f.preco_cents }));
+  return (p.faixas ?? []).map((f) => ({ minDg: f.min_dg, precoCents: f.preco_cents, pacoteCents: f.pacote_cents ?? null }));
 }
 
 export type EstiloMenu = "simples" | "top" | "premium";
@@ -78,5 +78,5 @@ export type EstiloMenu = "simples" | "top" | "premium";
 export interface ModeloFaixas {
   id: string;
   nome: string;
-  faixas: { min_dg: number; preco_cents: number }[];
+  faixas: { min_dg: number; preco_cents: number; pacote_cents?: number | null }[];
 }

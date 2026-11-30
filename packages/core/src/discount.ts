@@ -19,8 +19,9 @@ export interface LinePrice {
   totalCents: Cents; // o que o cliente paga
 }
 
-export function priceLine(dg: Dg, listCentsPerGram: Cents, d: Discount): LinePrice {
-  const subtotalCents = priceFor(dg, listCentsPerGram);
+/** `subtotal` opcional: quando a faixa tem preço de pacote, o subtotal vem dele. */
+export function priceLine(dg: Dg, listCentsPerGram: Cents, d: Discount, subtotal?: Cents): LinePrice {
+  const subtotalCents = subtotal ?? priceFor(dg, listCentsPerGram);
   let total: Cents;
   switch (d.kind) {
     case "none":

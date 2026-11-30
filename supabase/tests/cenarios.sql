@@ -1,0 +1,211 @@
+-- Bateria de cenários do banco (regras de negócio + segurança).
+-- Roda tudo dentro de UMA transação e no fim lança um erro de propósito: NADA fica gravado.
+-- (Só os contadores de número de venda/conta avançam — números pulados são normais depois de rodar.)
+-- Uso: npm run test:db   (lê o resultado da mensagem "RESULTADO ...")
+
+select set_config('request.jwt.claims',
+  json_build_object('sub', (select id from auth.users order by created_at limit 1), 'role', 'authenticated')::text, false);
+
+create or replace function pg_temp.erro(cmd text) returns text language plpgsql as $f$
+begin
+  execute cmd;
+  return null;
+exception when others then
+  return sqlerrm;
+end $f$;
+
+create or replace function pg_temp.item(p uuid, dg int, total bigint) returns jsonb language sql as $f$
+  select jsonb_build_object('produto_id', p, 'quantidade_dg', dg, 'faixa', '30', 'preco_lista_cents_por_grama', 0,
+    'desconto_tipo', 'none', 'desconto_valor', 0, 'subtotal_cents', total, 'desconto_cents', 0, 'total_cents', total,
+    'desconto_geral_cents', 0)
+$f$;
+
+do $$
+declare
+  o uuid := auth.uid();
+  r jsonb := '[]'::jsonb;
+  prod uuid; prod2 uuid; cli uuid; colab uuid; moto uuid; forn uuid;
+  v uuid; v2 uuid; vb uuid; vc uuid; vp uuid; ve uuid;
+  c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
+  n bigint; t text; d date;
+  outro uuid := gen_random_uuid();
+begin
+  if o is null then raise exception 'sem usuário para testar'; end if;
+
+  -- ── base ──
+  insert into pessoas (owner_id, nome) values (o, 'ZZTESTE Cli') returning id into cli;
+  insert into pessoas (owner_id, nome, flags) values (o, 'ZZTESTE Colab', '{colaborador}') returning id into colab;
+  insert into pessoas (owner_id, nome, flags) values (o, 'ZZTESTE Moto', '{entregador}') returning id into moto;
+  insert into pessoas (owner_id, nome, tipo) values (o, 'ZZTESTE Forn', 'fornecedor') returning id into forn;
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Flor', 0, '[{"min_dg":30,"preco_cents":10000}]', 50, 100, 300, 600) returning id into prod;
+  insert into lotes (owner_id, produto_id, fornecedor_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, prod, forn, 100, 50000, 'avista', current_date - 10),          -- 10 g a R$ 50/g (mais antigo)
+         (o, prod, forn, 100, 70000, 'avista', current_date - 1);           -- 10 g a R$ 70/g
+  r := r || jsonb_build_object('t', 'faixas: preço do produto = menor faixa',
+    'ok', (select preco_cents_por_grama from produtos where id = prod) = 10000);
+
+  -- ── estoque FIFO e custo real ──
+  v := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(prod, 150, 150000))));
+  r := r || jsonb_build_object('t', 'FIFO: 15 g custam 10×50 + 5×70 = R$ 850', 'ok', (select custo_cents from vendas where id = v) = 85000);
+  r := r || jsonb_build_object('t', 'estoque baixa 15 g (sobra 5 g)', 'ok', (select estoque_dg from produtos_estoque where id = prod) = 50);
+  t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(prod, 60, 60000)))));
+  r := r || jsonb_build_object('t', 'venda maior que o estoque é recusada', 'ok', t like '%estoque insuficiente%', 'msg', t);
+
+  -- ── cancelar e reativar venda ──
+  ex := cancelar_venda(v);
+  r := r || jsonb_build_object('t', 'cancelar devolve as gramas', 'ok', (select estoque_dg from produtos_estoque where id = prod) = 200);
+  r := r || jsonb_build_object('t', 'cancelamento vai para Exclusões', 'ok', exists (select 1 from exclusoes where id = ex and entidade = 'venda'));
+  perform restaurar_exclusao(ex);
+  r := r || jsonb_build_object('t', 'reativar tira as gramas de novo', 'ok', (select estoque_dg from produtos_estoque where id = prod) = 50
+        and (select cancelada_em from vendas where id = v) is null);
+
+  -- ── lote é imutável ──
+  t := pg_temp.erro(format('update lotes set quantidade_dg = 999 where produto_id = %L', prod));
+  r := r || jsonb_build_object('t', 'lote não pode ser alterado', 'ok', t is not null, 'msg', t);
+
+  -- ── desconto geral ──
+  t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'percent', 'bps', 1000), 'itens', jsonb_build_array(pg_temp.item(prod, 10, 10000)))));
+  r := r || jsonb_build_object('t', 'desconto geral sem rateio certo é recusado', 'ok', t like '%desconto geral%', 'msg', t);
+  v2 := registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'percent', 'bps', 1000),
+        'itens', jsonb_build_array(pg_temp.item(prod, 10, 10000) || jsonb_build_object('desconto_geral_cents', 1000))));
+  r := r || jsonb_build_object('t', '10% na venda toda: total R$ 90', 'ok', (select total_cents from vendas where id = v2) = 9000);
+
+  -- ── cupom com limite de usos ──
+  insert into cupons (owner_id, codigo, percentual_bps, limite_usos) values (o, 'ZZTESTE', 1000, 1) returning id into cup;
+  perform registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'cupom', 'cupom_id', cup),
+        'itens', jsonb_build_array(pg_temp.item(prod, 10, 10000) || jsonb_build_object('desconto_geral_cents', 1000))));
+  t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'cupom', 'cupom_id', cup),
+        'itens', jsonb_build_array(pg_temp.item(prod, 10, 10000) || jsonb_build_object('desconto_geral_cents', 1000)))));
+  r := r || jsonb_build_object('t', 'cupom de 1 uso não vale duas vezes', 'ok', t like '%limite%', 'msg', t);
+
+  -- repõe estoque para os próximos cenários
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento) values (o, prod, 1000, 600000, 'avista');
+
+  -- ── fiado + frete → conta a receber; pagamentos ──
+  v := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(prod, 30, 30000)),
+        'entrega', jsonb_build_object('modo', 'entrega', 'entregador_id', moto, 'frete_cents', 1500)));
+  select id into c from contas where venda_id = v;
+  r := r || jsonb_build_object('t', 'fiado com frete vira conta de R$ 315', 'ok', (select valor_total_cents from contas where id = c) = 31500);
+  pg := registrar_pagamento(c, 10000, current_date, 'pix', 'teste');
+  r := r || jsonb_build_object('t', 'pagamento parcial: falta R$ 215', 'ok', (select restante_cents from contas_saldo where id = c) = 21500);
+  t := pg_temp.erro(format('select registrar_pagamento(%L, 99999, current_date, %L, null)', c, 'pix'));
+  r := r || jsonb_build_object('t', 'pagar mais que o que falta é recusado', 'ok', t like '%maior que o que falta%', 'msg', t);
+  perform estornar_pagamento(pg);
+  r := r || jsonb_build_object('t', 'estorno volta a dívida', 'ok', (select restante_cents from contas_saldo where id = c) = 31500);
+  t := pg_temp.erro(format('select definir_entrega(%L, %L::jsonb)', v, jsonb_build_object('modo', 'entrega', 'entregador_id', moto, 'frete_cents', 2000)));
+  r := r || jsonb_build_object('t', 'frete de venda fiado não muda depois', 'ok', t like '%fiado%', 'msg', t);
+
+  -- ── parcelas: alocação da mais antiga e remarcação ──
+  c := criar_conta(jsonb_build_object('tipo', 'receber', 'pessoa_id', cli, 'descricao', 'ZZTESTE parcelas', 'modo', 'fixas',
+        'parcelas', jsonb_build_array(jsonb_build_object('valor_cents', 10000, 'vencimento', current_date + 5),
+                                      jsonb_build_object('valor_cents', 10000, 'vencimento', current_date + 35))));
+  perform registrar_pagamento(c, 15000, current_date, 'pix', null);
+  r := r || jsonb_build_object('t', 'pagamento quita a 1ª parcela e abate a 2ª', 'ok',
+    (select restante_cents from parcelas_saldo where conta_id = c and numero = 1) = 0
+    and (select restante_cents from parcelas_saldo where conta_id = c and numero = 2) = 5000);
+  perform remarcar_parcela((select id from parcelas where conta_id = c and numero = 2), current_date + 45, 'teste');
+  r := r || jsonb_build_object('t', 'remarcar muda só o vencimento atual (original fica)', 'ok',
+    (select vencimento_original = current_date + 35 and vencimento_atual = current_date + 45 from parcelas where conta_id = c and numero = 2));
+  t := pg_temp.erro(format('update parcelas set vencimento_original = current_date where conta_id = %L', c));
+  r := r || jsonb_build_object('t', 'vencimento original é imutável', 'ok', t is not null, 'msg', t);
+
+  -- ── entrega: confirmar em haver, pagar em produto, crédito, desfazer ──
+  select id into e from entregas where venda_id = v;
+  r := r || jsonb_build_object('t', 'venda com entrega cria aviso pendente', 'ok', (select status = 'pendente' and proximo_aviso is not null from entregas where id = e));
+  perform confirmar_entrega(e, jsonb_build_object('nota', 5, 'custo_cents', 1000, 'pago', false));
+  r := r || jsonb_build_object('t', 'em haver: devo R$ 10 ao entregador', 'ok', (select devendo_cents from entregadores_saldo where pessoa_id = moto) = 1000);
+  vp := registrar_venda(jsonb_build_object('tipo', 'pagamento_entrega', 'cliente_id', moto, 'pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(prod, 10, 0))));
+  r := r || jsonb_build_object('t', 'pagamento em produto = custo + 10%', 'ok', (select total_cents = round(custo_cents * 1.1) from vendas where id = vp));
+  r := r || jsonb_build_object('t', 'pagamento em produto quita e sobra vira crédito', 'ok',
+    (select devendo_cents = 0 and credito_cents = (select total_cents from vendas where id = vp) - 1000 from entregadores_saldo where pessoa_id = moto));
+  perform desfazer_entrega(e);
+  r := r || jsonb_build_object('t', 'desfazer entrega devolve o valor como crédito', 'ok',
+    (select credito_cents = (select total_cents from vendas where id = vp) from entregadores_saldo where pessoa_id = moto)
+    and (select status from entregas where id = e) = 'pendente');
+  perform cancelar_venda(vp);
+  r := r || jsonb_build_object('t', 'cancelar pagamento em produto tira o crédito', 'ok', (select credito_cents from entregadores_saldo where pessoa_id = moto) = 0);
+
+  -- ── colaborador e brinde ──
+  vc := registrar_venda(jsonb_build_object('tipo', 'colaborador', 'cliente_id', colab, 'pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(prod, 10, 0))));
+  r := r || jsonb_build_object('t', 'colaborador paga custo + 5%', 'ok', (select total_cents = round(custo_cents * 1.05) and tipo = 'colaborador' from vendas where id = vc));
+  t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('tipo', 'colaborador', 'cliente_id', cli, 'pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(prod, 10, 0)))));
+  r := r || jsonb_build_object('t', 'preço de colaborador só para quem é colaborador', 'ok', t like '%Colaborador%', 'msg', t);
+  select faturado_cents into n from produtos_desempenho where produto_id = prod;
+  vb := registrar_brinde(jsonb_build_object('cliente_id', cli, 'itens', jsonb_build_array(jsonb_build_object('produto_id', prod, 'quantidade_dg', 10))));
+  r := r || jsonb_build_object('t', 'brinde: valor zero e marcado', 'ok', (select total_cents = 0 and brinde and custo_cents > 0 from vendas where id = vb));
+  r := r || jsonb_build_object('t', 'brinde fica fora do faturamento do produto', 'ok', (select faturado_cents from produtos_desempenho where produto_id = prod) = n);
+
+  -- ── faixa com preço de pacote (3 g por R$ 255) ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Pacote', 0, '[{"min_dg":90,"pacote_cents":91000},{"min_dg":30,"pacote_cents":25500}]', 50, 100, 300, 600) returning id into prod2;
+  r := r || jsonb_build_object('t', 'pacote: guarda o preço fechado e calcula o R$/g', 'ok',
+    (select faixas = '[{"min_dg":30,"preco_cents":8500,"pacote_cents":25500},{"min_dg":90,"preco_cents":10111,"pacote_cents":91000}]'::jsonb
+            and preco_cents_por_grama = 8500 from produtos where id = prod2));
+
+  -- ── lixeira do produto ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Lixo', 0, '[{"min_dg":30,"preco_cents":5000}]', 50, 100, 300, 600) returning id into prod2;
+  perform definir_lixeira(prod2, true);
+  r := r || jsonb_build_object('t', 'produto vai para a Lixeira', 'ok', (select arquivado from produtos where id = prod2));
+  perform definir_lixeira(prod2, false);
+  r := r || jsonb_build_object('t', 'produto volta da Lixeira', 'ok', not (select arquivado from produtos where id = prod2));
+
+  -- ── lembretes com repetição ──
+  insert into lembretes (owner_id, titulo, data_base, data, hora, repetir) values (o, 'ZZTESTE', '2027-01-31', '2027-01-31', '20:00', 'mensal') returning id into l;
+  r := r || jsonb_build_object('t', 'lembrete agenda aviso no horário de Brasília', 'ok',
+    (select proximo_aviso = timestamptz '2027-01-31 20:00:00-03' from lembretes where id = l));
+  perform concluir_lembrete(l, '2027-02-28');
+  r := r || jsonb_build_object('t', 'concluir lembrete mensal vai para a próxima data', 'ok', (select data from lembretes where id = l) = '2027-02-28');
+  perform reabrir_lembrete(l);
+  r := r || jsonb_build_object('t', 'desfazer conclusão volta a data', 'ok', (select data = '2027-01-31' and concluido_em is null from lembretes where id = l));
+
+  -- ── finanças ──
+  insert into fin_carteiras (owner_id, nome, saldo_inicial_cents) values (o, 'ZZTESTE A', 10000) returning id into car;
+  insert into fin_carteiras (owner_id, nome) values (o, 'ZZTESTE B') returning id into car2;
+  insert into fin_lancamentos (owner_id, tipo, carteira_id, valor_cents, data) values (o, 'saida', car, 3000, current_date) returning id into lan;
+  perform fin_estornar(lan, true);
+  r := r || jsonb_build_object('t', 'estornar lançamento marca sem apagar', 'ok', (select estornado_em is not null from fin_lancamentos where id = lan));
+  t := pg_temp.erro(format('select fin_estornar(%L, true)', lan));
+  r := r || jsonb_build_object('t', 'não estorna duas vezes', 'ok', t is not null, 'msg', t);
+  t := pg_temp.erro(format($q$insert into fin_lancamentos (owner_id, tipo, carteira_id, valor_cents, data) values (%L, 'transferencia', %L, 100, current_date)$q$, o, car));
+  r := r || jsonb_build_object('t', 'transferência exige carteira de destino', 'ok', t is not null, 'msg', t);
+
+  -- ── segurança: o que o app (papel authenticated) pode e não pode ──
+  execute 'set local role authenticated';
+  t := pg_temp.erro(format('update fin_lancamentos set valor_cents = 1 where id = %L', lan));
+  r := r || jsonb_build_object('t', 'lançamento financeiro não pode ser editado pelo app', 'ok', t is not null, 'msg', t);
+  t := pg_temp.erro(format('update vendas set total_cents = 1 where id = %L', vc));
+  r := r || jsonb_build_object('t', 'venda não pode ser editada direto pelo app', 'ok', t is not null, 'msg', t);
+  t := pg_temp.erro(format('delete from pagamentos where conta_id = %L', c));
+  r := r || jsonb_build_object('t', 'pagamento não pode ser apagado pelo app', 'ok', t is not null, 'msg', t);
+  t := pg_temp.erro('select public.push_pendentes(''errado'')');
+  r := r || jsonb_build_object('t', 'disparador de avisos recusa segredo errado', 'ok', t like '%negado%', 'msg', t);
+  t := pg_temp.erro('select count(*) from privado.segredos');
+  r := r || jsonb_build_object('t', 'segredos não são legíveis pelo app', 'ok', t is not null, 'msg', t);
+  -- outro usuário (conta beta) não enxerga nem mexe nos seus dados
+  perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
+  r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);
+  r := r || jsonb_build_object('t', 'outro usuário não vê suas vendas', 'ok', (select count(*) from vendas) = 0);
+  r := r || jsonb_build_object('t', 'outro usuário não vê suas pessoas', 'ok', (select count(*) from pessoas) = 0);
+  r := r || jsonb_build_object('t', 'outro usuário não vê suas finanças', 'ok', (select count(*) from fin_lancamentos) = 0);
+  t := pg_temp.erro(format('select cancelar_venda(%L)', vc));
+  r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format('select registrar_pagamento(%L, 100, current_date, %L, null)', c, 'pix'));
+  r := r || jsonb_build_object('t', 'outro usuário não registra pagamento na sua conta', 'ok', t like '%não encontrada%', 'msg', t);
+  execute 'reset role';
+
+  -- Mensagem curta (o banco corta mensagens longas): total + posição e erro só das falhas.
+  raise exception 'RESULTADO %', jsonb_build_object(
+    'total', jsonb_array_length(r),
+    'falhas', coalesce((select jsonb_agg(jsonb_build_object('i', k - 1, 'msg', left(x ->> 'msg', 120)))
+                        from jsonb_array_elements(r) with ordinality a(x, k) where not (x ->> 'ok')::boolean), '[]'::jsonb))::text;
+end $$;

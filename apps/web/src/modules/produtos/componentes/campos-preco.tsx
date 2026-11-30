@@ -5,6 +5,7 @@ import { BookmarkPlus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   formatBps,
+  formatBRL,
   formatLucro,
   margemBps,
   MAX_FAIXAS,
@@ -41,13 +42,42 @@ interface LinhaFaixa {
 export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
   const [custo, setCusto] = useState(centsParaTexto(iniciais.custo));
   const [seq, setSeq] = useState(100);
+  /** Como digita o preço: por grama ("R$ 85/g") ou pelo pacote ("3 g por R$ 255"). */
+  const [modo, setModo] = useState<"grama" | "pacote">(iniciais.faixas.some((f) => f.pacoteCents != null) ? "pacote" : "grama");
   const [linhas, setLinhas] = useState<LinhaFaixa[]>(() =>
     (iniciais.faixas.length ? iniciais.faixas : [{ minDg: 30, precoCents: 0 }]).map((f, i) => ({
       chave: i,
       g: dgParaTexto(f.minDg),
-      preco: f.precoCents ? centsParaTexto(f.precoCents) : "",
+      preco:
+        f.pacoteCents != null
+          ? centsParaTexto(f.pacoteCents)
+          : f.precoCents
+            ? centsParaTexto(f.precoCents)
+            : "",
     })),
   );
+
+  /** Troca o jeito de digitar convertendo os valores que já estão lá. */
+  function trocarModo(novo: "grama" | "pacote") {
+    if (novo === modo) return;
+    setLinhas((ls) =>
+      ls.map((l) => {
+        const dg = parseGrams(l.g);
+        const v = parseBRL(l.preco);
+        if (!dg || v === null) return l;
+        const conv = novo === "pacote" ? Math.round((v * dg) / 10) : Math.round((v * 10) / dg);
+        return { ...l, preco: centsParaTexto(conv) };
+      }),
+    );
+    setModo(novo);
+  }
+  /** Preço por grama da linha (para lucro e conferência). */
+  const porGrama = (l: LinhaFaixa) => {
+    const v = parseBRL(l.preco);
+    const dg = parseGrams(l.g);
+    if (v === null) return null;
+    return modo === "pacote" ? (dg ? Math.round((v * 10) / dg) : null) : v;
+  };
 
   const c = parseBRL(custo);
   const [modelos, setModelos] = useState<ModeloFaixas[]>([]);
@@ -59,7 +89,15 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
   }, []);
 
   function aplicarModelo(m: ModeloFaixas) {
-    setLinhas(m.faixas.map((f, i) => ({ chave: seq + i, g: dgParaTexto(f.min_dg), preco: centsParaTexto(f.preco_cents) })));
+    const pac = m.faixas.some((f) => f.pacote_cents != null);
+    setModo(pac ? "pacote" : "grama");
+    setLinhas(
+      m.faixas.map((f, i) => ({
+        chave: seq + i,
+        g: dgParaTexto(f.min_dg),
+        preco: centsParaTexto(pac ? (f.pacote_cents ?? Math.round((f.preco_cents * f.min_dg) / 10)) : f.preco_cents),
+      })),
+    );
     setSeq((s) => s + m.faixas.length);
     toast(`Modelo "${m.nome}" aplicado. Confira e salve.`);
   }
@@ -104,7 +142,7 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
   const ordenadas = [...linhas].sort((a, b) => (parseGrams(a.g) ?? 1e9) - (parseGrams(b.g) ?? 1e9));
   const valores = linhas.map((l) => parseGrams(l.g));
   const repetidas = new Set(valores.filter((v, i) => v !== null && valores.indexOf(v) !== i));
-  const json = JSON.stringify(ordenadas.map((l) => ({ g: l.g, preco: l.preco })));
+  const json = JSON.stringify(ordenadas.map((l) => ({ g: l.g, preco: l.preco, pacote: modo === "pacote" })));
 
   return (
     <div className="space-y-3">
@@ -116,7 +154,26 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-medium text-muted">Vendo por grama, conforme a quantidade</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-muted">Vendo</span>
+            <div className="flex rounded-md border border-line bg-bg p-0.5 text-xs">
+              {(
+                [
+                  ["grama", "por grama"],
+                  ["pacote", "por pacote"],
+                ] as const
+              ).map(([m, r]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => trocarModo(m)}
+                  className={cn("rounded px-2 py-1", modo === m ? "bg-hover font-semibold text-fg" : "text-muted")}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-wrap gap-1">
             {PRESETS_FAIXAS.map((p) => (
               <button
@@ -150,14 +207,14 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
 
         {linhas.map((l, i) => {
           const dg = parseGrams(l.g);
-          const v = parseBRL(l.preco);
+          const v = porGrama(l);
           const lucro = c !== null && v !== null ? v - c : null;
           const margem = c !== null && v !== null ? margemBps(v, c) : null;
           const repetida = dg !== null && repetidas.has(dg);
           return (
             <div key={l.chave} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2">
               <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-faint">a partir de</span>
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-faint">{modo === "pacote" ? "pacote de" : "a partir de"}</span>
                 <Input
                   inputMode="decimal"
                   value={l.g}
@@ -177,8 +234,9 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
                     onChange={(e) => setLinhas((ls) => ls.map((x) => (x.chave === l.chave ? { ...x, preco: e.target.value } : x)))}
                     className="pl-9 pr-8 text-base font-semibold"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint">/g</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint">{modo === "pacote" ? "total" : "/g"}</span>
                 </div>
+                {modo === "pacote" && v !== null && <span className="mt-0.5 block text-[11px] text-muted">= {formatBRL(v)}/g</span>}
                 {lucro !== null && (
                   <span className={cn("mt-0.5 block text-xs", lucro > 0 ? "text-emerald-400" : lucro < 0 ? "text-red-400" : "text-muted")}>
                     {formatLucro(lucro)}/g{lucro < 0 ? " (prejuízo)" : ""}
@@ -246,7 +304,11 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
           </div>
         )}
         {repetidas.size > 0 && <p className="text-xs text-red-400">Duas faixas com a mesma quantidade.</p>}
-        <p className="text-[11px] text-faint">Quem leva menos que a primeira faixa paga o preço da primeira.</p>
+        <p className="text-[11px] text-faint">
+          {modo === "pacote"
+            ? "O pacote sai pelo valor redondo (9 g = R$ 910). Quantidades no meio saem proporcionais ao pacote de baixo."
+            : "Quem leva menos que a primeira faixa paga o preço da primeira."}
+        </p>
       </div>
     </div>
   );

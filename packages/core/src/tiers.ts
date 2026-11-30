@@ -8,7 +8,24 @@ import { formatGrams, type Dg } from "./grams";
  */
 export interface Faixa {
   minDg: Dg;
+  /** Preço por grama (com pacote, é o pacote ÷ gramas, arredondado — só para mostrar e comparar). */
   precoCents: Cents;
+  /** Preço fechado do pacote de `minDg` (ex.: 3 g = R$ 255). Quando existe, manda no cálculo. */
+  pacoteCents?: Cents | null;
+}
+
+/** Faixa pelo preço do pacote: 3 g por R$ 255 → R$ 85/g. */
+export function faixaPacote(minDg: Dg, pacoteCents: Cents): Faixa {
+  return { minDg, pacoteCents, precoCents: Math.round((pacoteCents * 10) / minDg) };
+}
+
+/**
+ * Valor de `dg` decigramas numa faixa. Com pacote, é proporcional ao pacote
+ * (o próprio pacote sai redondo: 9 g por R$ 910 é R$ 910, não 9 × 101,11).
+ */
+export function subtotalNaFaixa(dg: Dg, f: Faixa): Cents {
+  if (f.pacoteCents !== undefined && f.pacoteCents !== null) return Math.round((f.pacoteCents * dg) / f.minDg);
+  return Math.round((dg * f.precoCents) / 10);
 }
 
 export type TabelaPreco = Faixa[];
@@ -44,6 +61,8 @@ export function validarFaixas(t: TabelaPreco): string | null {
   for (const f of o) {
     if (!Number.isSafeInteger(f.minDg) || f.minDg <= 0) return "Quantidade da faixa inválida.";
     if (!Number.isSafeInteger(f.precoCents) || f.precoCents < 0) return "Preço da faixa inválido.";
+    if (f.pacoteCents !== undefined && f.pacoteCents !== null && (!Number.isSafeInteger(f.pacoteCents) || f.pacoteCents < 0))
+      return "Preço do pacote inválido.";
   }
   for (let i = 1; i < o.length; i++)
     if (o[i]!.minDg === o[i - 1]!.minDg) return `Duas faixas a partir de ${formatGrams(o[i]!.minDg)}.`;

@@ -11,8 +11,8 @@ const gramas: Fmt = (v) => formatGrams(Number(v));
 const textoFmt: Fmt = (v) => (vazio(v) ? "vazio" : `"${String(v)}"`);
 const faixasFmt: Fmt = (v) =>
   Array.isArray(v) && v.length
-    ? (v as { min_dg: number; preco_cents: number }[])
-        .map((f) => `${formatGrams(f.min_dg)}+ ${formatBRL(f.preco_cents)}`)
+    ? (v as { min_dg: number; preco_cents: number; pacote_cents?: number | null }[])
+        .map((f) => (f.pacote_cents != null ? `${formatGrams(f.min_dg)} por ${formatBRL(f.pacote_cents)}` : `${formatGrams(f.min_dg)}+ ${formatBRL(f.preco_cents)}`))
         .join(" · ")
     : "nenhuma";
 const pessoa: Fmt = (v, n) => (vazio(v) ? "nenhum" : (n[String(v)] ?? "outro fornecedor"));
