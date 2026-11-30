@@ -8,3 +8,4 @@ export * from "./tiers";
 export * from "./venda";
 export * from "./contas";
 export * from "./clientes";
+export * from "./entregas";

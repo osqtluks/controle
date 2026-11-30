@@ -13,7 +13,9 @@ import {
   formatBRL,
   formatGrams,
   formatLucro,
+  parseBRL,
   parseGrams,
+  precoCustoMais,
   ordenarFaixas,
   ratear,
   rotuloFaixa,
@@ -50,14 +52,19 @@ type Calculo =
 const ATALHOS = ["1", "3,5", "5", "10", "30"];
 
 /** Preço pela tabela + custo EXATO pelos lotes que vão sair (mais antigos primeiro). */
-function calcular(l: Linha, p: ProdutoCardDados | undefined, lotes: SaldoDeLote[]): Calculo | null {
+function calcular(l: Linha, p: ProdutoCardDados | undefined, lotes: SaldoDeLote[], especialBps: number | null): Calculo | null {
   if (!p) return null;
   const dg = parseGrams(l.quantidade);
-  const desconto = lerDesconto(l.desconto);
+  const desconto = especialBps !== null ? { kind: "none" as const } : lerDesconto(l.desconto);
   if (!dg || !desconto) return { ok: false, erro: !dg ? "quantidade" : "desconto" };
   const c = calcularItem(dg, tabelaDe(p), desconto);
   const semEstoque = dg > p.estoque_dg;
   const custo = semEstoque ? 0 : consumirFifo(lotes, dg).reduce((s, x) => s + x.custoCents, 0);
+  if (especialBps !== null) {
+    // Preço especial: custo real + margem (o banco confere com os lotes na hora de gravar).
+    const t = precoCustoMais(custo, especialBps);
+    return { ok: true, dg, ...c, precoListaPorGrama: Math.round((t * 10) / dg), subtotalCents: t, descontoCents: 0, totalCents: t, custo, semEstoque };
+  }
   return { ok: true, dg, ...c, custo, semEstoque };
 }
 
@@ -83,11 +90,13 @@ function LinhaItem({
   rateio,
   mudar,
   remover,
+  especialBps,
 }: {
   l: Linha;
   p: ProdutoCardDados;
   c: Calculo | null;
   rateio: number;
+  especialBps: number | null;
   mudar: (l: Linha) => void;
   remover: () => void;
 }) {
@@ -133,6 +142,11 @@ function LinhaItem({
         </div>
       </div>
 
+      {especialBps !== null ? (
+        <p className="rounded-lg bg-teal-500/10 px-3 py-2 text-xs text-teal-200">
+          Preço de colaborador: custo real + {formatBps(especialBps)} (sem tabela e sem desconto).
+        </p>
+      ) : (
       <div className="grid grid-cols-2 gap-2">
         <Campo rotulo="Desconto">
           <select
@@ -157,12 +171,14 @@ function LinhaItem({
           </Campo>
         )}
       </div>
+      )}
 
       {c?.ok && (
         <div className="space-y-1.5 rounded-lg bg-bg/60 px-3 py-2 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span>
-              Faixa <b className="text-fg">{rotuloFaixa(c.faixaMinDg)}</b> · {formatBRL(c.precoListaPorGrama)}/g ·{" "}
+              {especialBps !== null ? "Custo + margem" : <>Faixa <b className="text-fg">{rotuloFaixa(c.faixaMinDg)}</b></>} ·{" "}
+              {formatBRL(c.precoListaPorGrama)}/g ·{" "}
               {formatBRL(c.subtotalCents)}
             </span>
             {c.descontoCents > 0 && <span className="text-orange-300">−{formatBRL(c.descontoCents)}</span>}
@@ -315,12 +331,14 @@ export function NovaVenda({
   lotes,
   infoClientes = {},
   clienteInicial = null,
+  entregadores = [],
 }: {
   produtos: ProdutoCardDados[];
   clientes: OpcaoFornecedor[];
   lotes: Record<string, SaldoDeLote[]>;
   infoClientes?: Record<string, InfoCliente>;
   clienteInicial?: string | null;
+  entregadores?: OpcaoFornecedor[];
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
@@ -328,6 +346,10 @@ export function NovaVenda({
   const [cliente, setCliente] = useState<string | null>(clienteInicial);
   /** % aplicado pelo bônus de indicação (para guardar o motivo, se não mudar). */
   const [pctBonus, setPctBonus] = useState<string | null>(null);
+  const [precoColab, setPrecoColab] = useState(true);
+  const [modoEntrega, setModoEntrega] = useState<"na_hora" | "retirada" | "entrega">("na_hora");
+  const [entregador, setEntregador] = useState("");
+  const [frete, setFrete] = useState("");
   const [pagamento, setPagamento] = useState<"pago" | "fiado">("pago");
   const [vencimento, setVencimento] = useState("");
   const [obs, setObs] = useState("");
@@ -358,13 +380,23 @@ export function NovaVenda({
     [produtos, linhas, busca],
   );
 
-  const calc = linhas.map((l) => calcular(l, porId.get(l.produto_id), lotes[l.produto_id] ?? []));
+  const info = cliente ? infoClientes[cliente] : undefined;
+  const especialBps = info?.colaboradorBps != null && precoColab ? info.colaboradorBps : null;
+  const calc = linhas.map((l) => calcular(l, porId.get(l.produto_id), lotes[l.produto_id] ?? [], especialBps));
   const okCalc = calc.map((c) => (c?.ok ? c : null));
   const somaItens = okCalc.reduce((s, c) => s + (c?.totalCents ?? 0), 0);
 
   const pctNum = Number(pctGeral.replace(",", "."));
   const bpsGeral =
-    modoGeral === "cupom" ? (cupom?.bps ?? 0) : Number.isFinite(pctNum) && pctNum > 0 && pctNum <= 100 ? Math.round(pctNum * 100) : 0;
+    especialBps !== null
+      ? 0
+      : modoGeral === "cupom"
+        ? (cupom?.bps ?? 0)
+        : Number.isFinite(pctNum) && pctNum > 0 && pctNum <= 100
+          ? Math.round(pctNum * 100)
+          : 0;
+  const freteCents = modoEntrega === "entrega" ? (parseBRL(frete) ?? 0) : 0;
+  const freteInvalido = modoEntrega === "entrega" && frete.trim() !== "" && parseBRL(frete) === null;
   const geralCents = descontoGeral(somaItens, bpsGeral);
   const rateios = ratear(okCalc.map((c) => c?.totalCents ?? 0), geralCents);
 
@@ -376,8 +408,8 @@ export function NovaVenda({
   const tudoOk =
     linhas.length > 0 &&
     okCalc.every((c) => c && !c.semEstoque) &&
-    !(modoGeral === "cupom" && codigo && !cupom) &&
-    !(modoGeral === "percent" && pctGeral && bpsGeral === 0);
+    !freteInvalido &&
+    (especialBps !== null || (!(modoGeral === "cupom" && codigo && !cupom) && !(modoGeral === "percent" && pctGeral && bpsGeral === 0)));
 
   // Linhas de desconto com o motivo: "15% em lennyrivis  −R$ 408,00"
   const linhasDesconto = linhas.flatMap((l, i) => {
@@ -419,6 +451,9 @@ export function NovaVenda({
         vencimento: vencimento || null,
         observacoes: obs,
         itens: linhas.map((l) => ({ produto_id: l.produto_id, quantidade: l.quantidade, desconto: l.desconto })),
+        tipo: especialBps !== null ? "colaborador" : "normal",
+        entrega:
+          modoEntrega === "na_hora" ? null : { modo: modoEntrega, entregador_id: modoEntrega === "entrega" ? entregador || null : null, frete },
         motivoDesconto: modoGeral === "percent" && pctBonus !== null && pctGeral === pctBonus ? "bônus de indicação" : null,
         geral:
           modoGeral === "cupom" && codigo
@@ -428,7 +463,7 @@ export function NovaVenda({
               : { modo: "none" },
       });
       if ("erro" in r) return setErro(r.erro);
-      toast.success(`Venda registrada: ${formatBRL(total)}`);
+      toast.success(`Venda registrada: ${formatBRL(total + freteCents)}`);
       router.push(`/vendas/${r.id}`);
     });
   }
@@ -446,6 +481,7 @@ export function NovaVenda({
               p={p}
               c={calc[i] ?? null}
               rateio={rateios[i] ?? 0}
+              especialBps={especialBps}
               mudar={(n) => setLinhas((ls) => ls.map((x) => (x.chave === l.chave ? n : x)))}
               remover={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}
             />
@@ -507,6 +543,13 @@ export function NovaVenda({
               }}
             />
           )}
+          {info?.colaboradorBps != null && (
+            <label className="flex items-center gap-2 rounded-lg bg-teal-500/10 px-3 py-2 text-xs text-teal-200">
+              <input type="checkbox" checked={precoColab} onChange={(e) => setPrecoColab(e.target.checked)} />
+              Preço de colaborador: custo + {formatBps(info.colaboradorBps)}
+            </label>
+          )}
+          {especialBps === null && (
           <DescontoGeral
             modo={modoGeral}
             setModo={setModoGeral}
@@ -517,6 +560,55 @@ export function NovaVenda({
             cupom={cupom}
             erroCupom={erroCupom}
           />
+          )}
+          <div className="space-y-2">
+            <span className="text-xs font-medium text-muted">Como o cliente recebe</span>
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-bg p-1 text-sm">
+              {(
+                [
+                  ["na_hora", "Na hora"],
+                  ["retirada", "Retirada"],
+                  ["entrega", "Entrega"],
+                ] as const
+              ).map(([v, r]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setModoEntrega(v)}
+                  className={cn("rounded-md py-2", modoEntrega === v ? "bg-hover font-medium text-fg" : "text-muted")}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            {modoEntrega === "retirada" && (
+              <p className="text-[11px] text-muted">Vou te avisar de 10 em 10 minutos até você marcar que o cliente retirou.</p>
+            )}
+            {modoEntrega === "entrega" && (
+              <div className="grid grid-cols-[1fr_110px] gap-2">
+                <Campo rotulo="Quem entrega">
+                  <select
+                    value={entregador}
+                    onChange={(e) => setEntregador(e.target.value)}
+                    className="w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-sm outline-none focus:border-accent"
+                  >
+                    <option value="">Escolher depois</option>
+                    {entregadores.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.nome}
+                      </option>
+                    ))}
+                  </select>
+                </Campo>
+                <Campo rotulo="Frete (R$)">
+                  <Input inputMode="decimal" value={frete} onChange={(e) => setFrete(e.target.value)} placeholder="0,00" className={cn(freteInvalido && "border-red-500")} />
+                </Campo>
+                {entregadores.length === 0 && (
+                  <p className="col-span-2 text-[11px] text-faint">Marque alguém como Entregador em Pessoas para escolher aqui.</p>
+                )}
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-bg p-1 text-sm">
             {(["pago", "fiado"] as const).map((v) => (
               <button
@@ -559,9 +651,21 @@ export function NovaVenda({
                 </div>
               ))}
               <div className="flex items-baseline justify-between gap-2 border-t border-line/60 pt-1">
-                <dt className="text-muted">Faturamento ({formatGrams(gramas)})</dt>
-                <dd className="text-lg font-semibold tabular-nums">{formatBRL(total)}</dd>
+                <dt className="text-muted">Produtos ({formatGrams(gramas)})</dt>
+                <dd className={cn("font-semibold tabular-nums", freteCents > 0 ? "text-base" : "text-lg")}>{formatBRL(total)}</dd>
               </div>
+              {freteCents > 0 && (
+                <>
+                  <div className="flex justify-between text-sm">
+                    <dt className="text-sky-300">+ Frete</dt>
+                    <dd className="tabular-nums text-sky-300">{formatBRL(freteCents)}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2 border-t border-line/60 pt-1">
+                    <dt className="font-medium">Total a receber</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{formatBRL(total + freteCents)}</dd>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between text-xs">
                 <dt className="text-faint">Lucro</dt>
                 <dd className={cn("font-semibold tabular-nums", lucro < 0 ? "text-red-400" : "text-emerald-400")}>

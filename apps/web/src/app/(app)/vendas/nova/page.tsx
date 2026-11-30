@@ -5,7 +5,7 @@ import { bonusIndicacao, brindeDoMes, descreverBonus, rankingIndicacoes } from "
 import { Cabecalho } from "@/components/ui/pagina";
 import { hojeISO } from "@/lib/datas";
 import { dadosIndicacoes } from "@/modules/pessoas/dados";
-import { descreverHorario } from "@/modules/pessoas/tipos";
+import { descreverHorario, margemDe } from "@/modules/pessoas/tipos";
 import { listarProdutos, lotesDisponiveis } from "@/modules/produtos/dados";
 import { NovaVenda } from "@/modules/vendas/componentes/nova-venda";
 import type { InfoCliente } from "@/modules/vendas/tipos";
@@ -35,6 +35,7 @@ async function Form({ searchParams }: { searchParams: Promise<{ cliente?: string
       brindeEntregue: br.entregue,
       horarios: p.horarios_entrega.map(descreverHorario),
       endereco: p.endereco,
+      colaboradorBps: p.flags.includes("colaborador") ? margemDe(p, "colaborador") : null,
     };
   }
   const inicial = sp.cliente && clientes.some((c) => c.id === sp.cliente) ? sp.cliente : null;
@@ -46,6 +47,7 @@ async function Form({ searchParams }: { searchParams: Promise<{ cliente?: string
       lotes={lotes}
       infoClientes={info}
       clienteInicial={inicial}
+      entregadores={ind.pessoas.filter((p) => p.flags.includes("entregador")).map((p) => ({ id: p.id, nome: p.nome }))}
     />
   );
 }

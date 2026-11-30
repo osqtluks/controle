@@ -9,6 +9,11 @@ export interface Venda {
   pagamento: "pago" | "fiado";
   /** Brinde: saiu do estoque sem valor; fora de faturamento e lucro. */
   brinde: boolean;
+  /** normal | colaborador (custo + margem) | pagamento_entrega (entregador recebe em produto) */
+  tipo: "normal" | "colaborador" | "pagamento_entrega";
+  margem_bps: number | null;
+  /** Frete cobrado do cliente (fora do faturamento dos produtos). */
+  frete_cents: number;
   desconto_geral_motivo: string | null;
   vencimento: string | null;
   observacoes: string | null;
@@ -92,4 +97,6 @@ export interface InfoCliente {
   brindeEntregue: boolean;
   horarios: string[];
   endereco: string | null;
+  /** Margem de colaborador (custo + X); null = não é colaborador. */
+  colaboradorBps: number | null;
 }

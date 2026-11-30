@@ -12,6 +12,28 @@ import type { Conta } from "@/modules/contas/tipos";
 import { SeloSituacao } from "@/modules/contas/componentes/lista-contas";
 import { totaisDesde } from "@/modules/vendas/dados";
 import { Plus } from "lucide-react";
+import { listarEntregadores, listarEntregas } from "@/modules/entregas/dados";
+import { AtivarAvisos } from "@/modules/entregas/componentes/ativar-avisos";
+import { ConfirmarEntrega } from "@/modules/entregas/componentes/confirmar-entrega";
+
+/** Entregas e retiradas esperando confirmação (com aviso push de 10 em 10 min). */
+async function EntregasPendentes() {
+  const [pendentes, entregadores] = await Promise.all([listarEntregas({ pendentes: true }), listarEntregadores()]);
+  if (!pendentes.length) return null;
+  return (
+    <section className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-sky-300">Entregas e retiradas ({pendentes.length})</h2>
+        <AtivarAvisos />
+      </div>
+      {[...pendentes]
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((e) => (
+          <ConfirmarEntrega key={e.id} e={e} entregadores={entregadores} />
+        ))}
+    </section>
+  );
+}
 
 function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -157,6 +179,10 @@ export default function Painel() {
           <Plus size={16} /> Nova venda
         </Link>
       </div>
+
+      <Suspense fallback={null}>
+        <EntregasPendentes />
+      </Suspense>
 
       <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border border-line bg-card" />}>
         <Atencao />

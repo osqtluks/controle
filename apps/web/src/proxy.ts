@@ -42,5 +42,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Tudo, menos arquivos estáticos, ícone e manifesto (o PWA precisa deles sem login).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)"],
+  // /api/push: chamado pelo agendador do banco (confere segredo lá); sw.js: service worker dos avisos.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|sw.js|api/push).*)"],
 };

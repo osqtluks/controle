@@ -6,7 +6,8 @@ import { Plus, X } from "lucide-react";
 import { Botao, Campo, Erro, Input, Select, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { criarPessoa, editarPessoa, type EstadoPessoa } from "../acoes";
-import { DIAS_CURTOS, TIPO_PESSOA, type HorarioEntrega, type Pessoa } from "../tipos";
+import { MARGEM_COLABORADOR_BPS, MARGEM_ENTREGADOR_BPS, type Flag } from "@ct/core";
+import { DIAS_CURTOS, FLAGS, TIPO_PESSOA, type HorarioEntrega, type Pessoa } from "../tipos";
 
 const ATALHOS: { rotulo: string; dias: number[] }[] = [
   { rotulo: "Seg–Sex", dias: [1, 2, 3, 4, 5] },
@@ -79,6 +80,7 @@ export function FormPessoa({
   const [horarios, setHorarios] = useState<HorarioEntrega[]>(pessoa?.horarios_entrega ?? []);
   const [indicadoPor, setIndicadoPor] = useState(pessoa?.indicado_por ?? "");
   const [mais, setMais] = useState(!!pessoa || !compacto);
+  const [flags, setFlags] = useState<Flag[]>(pessoa?.flags ?? []);
   const [chave, setChave] = useState(0);
   const [estado, acao, enviando] = useActionState<EstadoPessoa, FormData>(async (antes, f) => {
     const r = await (pessoa ? editarPessoa : criarPessoa)(antes, f);
@@ -87,6 +89,7 @@ export function FormPessoa({
       // Limpa o formulário de cadastro para o próximo.
       setHorarios([]);
       setIndicadoPor("");
+      setFlags([]);
       setChave((k) => k + 1);
     }
     return r;
@@ -117,6 +120,55 @@ export function FormPessoa({
         <Campo rotulo="Telefone / WhatsApp">
           <Input name="telefone" type="tel" inputMode="tel" defaultValue={pessoa?.telefone ?? ""} />
         </Campo>
+      </div>
+
+      <div className="space-y-2">
+        <span className="text-xs font-medium text-muted">Marcações especiais</span>
+        <div className="flex flex-wrap gap-2">
+          {FLAGS.map((f) => {
+            const on = flags.includes(f.id);
+            return (
+              <label
+                key={f.id}
+                className={cn("flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm", on ? "border-accent/60 bg-accent/10" : "border-line")}
+                title={f.dica}
+              >
+                <input
+                  type="checkbox"
+                  name="flags"
+                  value={f.id}
+                  checked={on}
+                  onChange={(e) => setFlags((xs) => (e.target.checked ? [...xs, f.id] : xs.filter((x) => x !== f.id)))}
+                />
+                {f.rotulo}
+              </label>
+            );
+          })}
+        </div>
+        {flags.length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {flags.includes("colaborador") && (
+              <Campo rotulo="Colaborador compra pelo custo +" dica={`Vazio = ${MARGEM_COLABORADOR_BPS / 100}% (padrão)`}>
+                <Input
+                  name="margem_colaborador"
+                  inputMode="decimal"
+                  placeholder={String(MARGEM_COLABORADOR_BPS / 100)}
+                  defaultValue={pessoa?.margem_colaborador_bps != null ? String(pessoa.margem_colaborador_bps / 100).replace(".", ",") : ""}
+                />
+              </Campo>
+            )}
+            {flags.includes("entregador") && (
+              <Campo rotulo="Recebe em produto pelo custo +" dica={`Vazio = ${MARGEM_ENTREGADOR_BPS / 100}% (padrão)`}>
+                <Input
+                  name="margem_entregador"
+                  inputMode="decimal"
+                  placeholder={String(MARGEM_ENTREGADOR_BPS / 100)}
+                  defaultValue={pessoa?.margem_entregador_bps != null ? String(pessoa.margem_entregador_bps / 100).replace(".", ",") : ""}
+                />
+              </Campo>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 rounded-lg border border-violet-500/25 bg-violet-500/5 p-3">

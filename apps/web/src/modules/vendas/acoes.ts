@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { calcularItem, descontoGeral, descontoParaBanco, parseGrams, ratear } from "@ct/core";
+import { calcularItem, descontoGeral, descontoParaBanco, parseBRL, parseGrams, ratear } from "@ct/core";
 import { createClient } from "@/lib/supabase/server";
 import { lerDesconto, type DescontoDigitado } from "./tipos";
 
@@ -16,6 +16,9 @@ export interface NovaVenda {
   geral: { modo: "none" } | { modo: "cupom"; codigo: string } | { modo: "percent"; valor: string };
   /** Por que o desconto geral (ex.: "bônus de indicação"). */
   motivoDesconto?: string | null;
+  /** colaborador = custo + margem da pessoa (o banco recalcula pelos lotes). */
+  tipo?: "normal" | "colaborador";
+  entrega?: { modo: "retirada" | "entrega"; entregador_id: string | null; frete: string } | null;
 }
 
 export type CupomValido = { id: string; codigo: string; bps: number; restam: number | null };
@@ -80,7 +83,10 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
 
   // Desconto geral (cupom ou %) rateado entre os itens.
   let geral: { tipo: "none" | "cupom" | "percent"; bps: number; cupom_id?: string } = { tipo: "none", bps: 0 };
-  if (v.geral.modo === "cupom") {
+  const especial = v.tipo === "colaborador";
+  if (especial) {
+    // preço especial não leva desconto
+  } else if (v.geral.modo === "cupom") {
     const c = await buscarCupom(v.geral.codigo);
     if ("erro" in c) return { erro: c.erro };
     geral = { tipo: "cupom", bps: c.bps, cupom_id: c.id };
@@ -93,8 +99,17 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
   const partes = ratear(itens.map((i) => i.total_cents), descontoGeral(soma, geral.bps));
   const itensComRateio = itens.map((i, k) => ({ ...i, desconto_geral_cents: partes[k] ?? 0 }));
 
+  let frete = 0;
+  if (v.entrega?.modo === "entrega" && v.entrega.frete.trim()) {
+    const f = parseBRL(v.entrega.frete);
+    if (f === null || f < 0) return { erro: "Frete inválido. Ex.: 15,00" };
+    frete = f;
+  }
+
   const { data, error } = await supabase.rpc("registrar_venda", {
     p: {
+      tipo: especial ? "colaborador" : "normal",
+      entrega: v.entrega ? { modo: v.entrega.modo, entregador_id: v.entrega.entregador_id || null, frete_cents: frete } : null,
       cliente_id: v.cliente_id || null,
       data: v.data || null,
       pagamento: v.pagamento,

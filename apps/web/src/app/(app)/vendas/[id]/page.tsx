@@ -7,6 +7,8 @@ import { connection } from "next/server";
 import { MensagemPronta } from "@/components/ui/copiar";
 import { hojeISO } from "@/lib/datas";
 import { dadosIndicacoes } from "@/modules/pessoas/dados";
+import { entregaDaVenda, listarEntregadores } from "@/modules/entregas/dados";
+import { EntregaDaVenda } from "@/modules/entregas/componentes/entrega-da-venda";
 import { Cabecalho, Secao } from "@/components/ui/pagina";
 import { cn } from "@/lib/cn";
 import { formatData, formatDataHora } from "@/lib/datas";
@@ -16,6 +18,13 @@ import { BotaoCancelarVenda, BotaoReativarVenda } from "@/modules/vendas/compone
 import { descreverDesconto, rotuloDaFaixa } from "@/modules/vendas/tipos";
 
 export const metadata: Metadata = { title: "Venda" };
+
+async function CardEntrega({ vendaId, freteCents, fiado }: { vendaId: string; freteCents: number; fiado: boolean }) {
+  const [e, entregadores] = await Promise.all([entregaDaVenda(vendaId), listarEntregadores()]);
+  return <EntregaDaVenda vendaId={vendaId} e={e} freteCents={freteCents} fiado={fiado} entregadores={entregadores} />;
+}
+
+const TITULO_TIPO = { normal: "Venda", colaborador: "Venda (colaborador)", pagamento_entrega: "Pagamento em produto" } as const;
 
 /** Depois da venda: cruza compras do mês, brinde e indicações e monta mensagens para copiar. */
 async function Mensagens({ vendaId, clienteId }: { vendaId: string; clienteId: string }) {
@@ -54,7 +63,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <Cabecalho
-        titulo={`${v.brinde ? "Brinde" : "Venda"} #${v.numero}`}
+        titulo={`${v.brinde ? "Brinde" : TITULO_TIPO[v.tipo]} #${v.numero}`}
         sub={`${formatDataHora(v.data)}${v.cliente ? ` · ${v.cliente.nome}` : ""}`}
         voltar="/vendas"
         acoes={!v.cancelada_em && <BotaoCancelarVenda id={v.id} numero={v.numero} />}
@@ -69,7 +78,20 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
-      {!v.cancelada_em && !v.brinde && v.cliente_id && (
+      {v.tipo !== "normal" && (
+        <div
+          className={cn(
+            "mb-4 rounded-xl border px-4 py-3 text-sm",
+            v.tipo === "colaborador" ? "border-teal-500/30 bg-teal-500/10 text-teal-100" : "border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-100",
+          )}
+        >
+          {v.tipo === "colaborador"
+            ? `Preço de colaborador: custo real + ${formatBps(v.margem_bps ?? 0)}.`
+            : `Pagamento de entregas em produto: custo real + ${formatBps(v.margem_bps ?? 0)}. O valor abateu o que você devia a ${v.cliente?.nome ?? "o entregador"} (sobra vira crédito).`}
+        </div>
+      )}
+
+      {!v.cancelada_em && !v.brinde && v.tipo !== "pagamento_entrega" && v.cliente_id && (
         <Suspense fallback={null}>
           <Mensagens vendaId={v.id} clienteId={v.cliente_id} />
         </Suspense>
@@ -95,6 +117,23 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           </div>
         ))}
       </div>
+      )}
+
+      {v.frete_cents > 0 && (
+        <div className="mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm">
+          <span>
+            <span className="text-[11px] text-faint">Produtos </span>
+            <b className="tabular-nums">{formatBRL(v.total_cents)}</b>
+          </span>
+          <span className="text-sky-300">
+            <span className="text-[11px]">+ Frete </span>
+            <b className="tabular-nums">{formatBRL(v.frete_cents)}</b>
+          </span>
+          <span>
+            <span className="text-[11px] text-faint">= Total a receber </span>
+            <b className="text-lg tabular-nums">{formatBRL(v.total_cents + v.frete_cents)}</b>
+          </span>
+        </div>
       )}
 
       <Secao titulo="Itens">
@@ -196,6 +235,11 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
             <span className="text-emerald-300">Recebido na hora</span>
           )}
         </div>
+        {!v.brinde && v.tipo !== "pagamento_entrega" && !v.cancelada_em && (
+          <Suspense fallback={<div className="h-20 animate-pulse rounded-xl border border-line bg-card" />}>
+            <CardEntrega vendaId={v.id} freteCents={v.frete_cents} fiado={v.pagamento === "fiado"} />
+          </Suspense>
+        )}
         {v.observacoes && (
           <div className="rounded-xl border border-line bg-card p-3">
             <div className="text-[11px] text-faint">Observações</div>

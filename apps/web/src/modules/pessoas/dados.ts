@@ -45,6 +45,7 @@ export async function comprasPorCliente(clienteId?: string): Promise<Map<string,
     .select("id, cliente_id, data, total_cents, brinde, itens:venda_itens(quantidade_dg, produto:produtos(nome))")
     .is("cancelada_em", null)
     .not("cliente_id", "is", null)
+    .neq("tipo", "pagamento_entrega")
     .order("data");
   if (clienteId) q = q.eq("cliente_id", clienteId);
   const { data, error } = await q;

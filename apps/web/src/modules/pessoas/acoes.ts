@@ -29,6 +29,16 @@ function lerPessoa(f: FormData) {
   if (horarios.some((h) => h.de >= h.ate)) return { erro: "No horário de entrega, o início tem que ser antes do fim." };
 
   const indicado_por = texto(f, "indicado_por", 40);
+  const flags = f.getAll("flags").map(String).filter((x) => x === "colaborador" || x === "entregador");
+  const margem = (k: string) => {
+    const t = String(f.get(k) ?? "").trim().replace(",", ".");
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) : NaN;
+  };
+  const mc = margem("margem_colaborador");
+  const me = margem("margem_entregador");
+  if (Number.isNaN(mc) || Number.isNaN(me)) return { erro: "Margem inválida (0 a 100%)." };
   return {
     dados: {
       nome: nome.slice(0, 120),
@@ -42,6 +52,9 @@ function lerPessoa(f: FormData) {
       aniversario: texto(f, "aniversario", 10),
       indicado_por,
       indicado_em: indicado_por ? texto(f, "indicado_em", 10) : null,
+      flags,
+      margem_colaborador_bps: flags.includes("colaborador") ? mc : null,
+      margem_entregador_bps: flags.includes("entregador") ? me : null,
     },
   };
 }

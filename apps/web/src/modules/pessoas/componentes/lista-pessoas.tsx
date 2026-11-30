@@ -6,7 +6,7 @@ import { Gift, Trophy } from "lucide-react";
 import { BRINDE_NA_COMPRA_DO_MES, formatBps, formatBRL, ROTULO_STATUS, type BrindeDoMes, type PerfilCliente } from "@ct/core";
 import { ControleOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
-import { COR_STATUS, TIPO_PESSOA, type Pessoa } from "../tipos";
+import { COR_STATUS, FLAGS, TIPO_PESSOA, type Pessoa } from "../tipos";
 
 export type ResumoPessoa = Pessoa & {
   perfil: PerfilCliente;
@@ -32,6 +32,8 @@ const FILTROS = [
   { id: "", rotulo: "Todos" },
   { id: "cliente", rotulo: "Clientes" },
   { id: "fornecedor", rotulo: "Fornecedores" },
+  { id: "colaborador", rotulo: "Colaboradores" },
+  { id: "entregador", rotulo: "Entregadores" },
 ] as const;
 
 const LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -60,12 +62,17 @@ function diasTexto(d: number | null) {
 }
 
 export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
-  const [filtro, setFiltro] = useState<"" | "cliente" | "fornecedor">("");
+  const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("");
   const [letra, setLetra] = useState("");
   const [busca, setBusca] = useState("");
 
   const doTipo = useMemo(
-    () => (filtro ? pessoas.filter((p) => p.tipo === filtro || p.tipo === "ambos") : pessoas),
+    () =>
+      !filtro
+        ? pessoas
+        : filtro === "colaborador" || filtro === "entregador"
+          ? pessoas.filter((p) => p.flags.includes(filtro))
+          : pessoas.filter((p) => p.tipo === filtro || p.tipo === "ambos"),
     [pessoas, filtro],
   );
   const comLetra = useMemo(() => new Set(doTipo.map((p) => letraDe(p.nome))), [doTipo]);
@@ -80,7 +87,7 @@ export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1 rounded-lg border border-line bg-card p-1 text-sm">
+        <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-card p-1 text-sm">
           {FILTROS.map((f) => (
             <button
               key={f.id}
@@ -186,6 +193,11 @@ export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
                       </span>
                     )}
                     {p.indicadoPorNome && <span>indicado por {p.indicadoPorNome}</span>}
+                    {FLAGS.filter((f) => p.flags.includes(f.id)).map((f) => (
+                      <span key={f.id} className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", f.cor)}>
+                        {f.rotulo}
+                      </span>
+                    ))}
                     {p.brinde.ganhou && !p.brinde.entregue && <span className="font-semibold text-amber-300">brinde pendente!</span>}
                   </div>
                 </Link>

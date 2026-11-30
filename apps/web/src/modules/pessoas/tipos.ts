@@ -1,4 +1,4 @@
-import type { StatusCliente } from "@ct/core";
+import { MARGEM_COLABORADOR_BPS, MARGEM_ENTREGADOR_BPS, type Flag, type StatusCliente } from "@ct/core";
 
 export interface HorarioEntrega {
   /** 0 = domingo … 6 = sábado */
@@ -20,11 +20,24 @@ export interface Pessoa {
   aniversario: string | null;
   indicado_por: string | null;
   indicado_em: string | null;
+  flags: Flag[];
+  margem_colaborador_bps: number | null;
+  margem_entregador_bps: number | null;
   created_at: string;
 }
 
+export const FLAGS: { id: Flag; rotulo: string; dica: string; cor: string }[] = [
+  { id: "colaborador", rotulo: "Colaborador", dica: "Compra pelo custo + margem pequena", cor: "bg-teal-500/15 text-teal-300" },
+  { id: "entregador", rotulo: "Entregador", dica: "Faz entregas; pode receber em produto", cor: "bg-fuchsia-500/15 text-fuchsia-300" },
+];
+
+/** Margem que vale para a pessoa (a dela ou a padrão). */
+export function margemDe(p: Pick<Pessoa, "margem_colaborador_bps" | "margem_entregador_bps">, f: Flag): number {
+  return f === "colaborador" ? (p.margem_colaborador_bps ?? MARGEM_COLABORADOR_BPS) : (p.margem_entregador_bps ?? MARGEM_ENTREGADOR_BPS);
+}
+
 export const CAMPOS_PESSOA =
-  "id, nome, apelido, tipo, telefone, observacoes, endereco, referencia, horarios_entrega, aniversario, indicado_por, indicado_em, created_at";
+  "id, nome, apelido, tipo, telefone, observacoes, endereco, referencia, horarios_entrega, aniversario, indicado_por, indicado_em, flags, margem_colaborador_bps, margem_entregador_bps, created_at";
 
 export const TIPO_PESSOA: Record<Pessoa["tipo"], string> = {
   cliente: "Cliente",
