@@ -13,7 +13,7 @@
 | 7 | Notificações | Push, e-mail, WhatsApp (escolha no app). Lembrete do fim do dia: "fulano já te pagou?". | parcial: push (entregas 10/10 min, lembretes, resumo do fim do dia) via pg_cron → /api/push/disparar; falta e-mail/WhatsApp |
 | 8 | Relatórios | Relatórios e previsão de vendas. | ✅ pronto (períodos com comparação, gráficos, rankings de produtos/clientes/fornecedores, projeção do mês, estoque, fluxo 30 dias, idade das dívidas) |
 | 9 | Finanças | Entradas/saídas pessoais, saldo, balanço do dia/semana/mês. | ✅ pronto (carteiras, transferências, categorias com orçamento, estorno reversível) |
-| 10 | Cultivo | Diário completo (plantas, fases, medições, fotos, calculadoras). | — |
+| 10 | Cultivo | Diário completo (plantas, fases, medições, fotos, calculadoras). | ✅ pronto (plantas/fases, diário com rega/nutrientes/medição/VPD/fotos/colheita, calculadoras VPD/DLI/EC↔PPM/diluição, desenho do espaço com retângulos medidos e mescláveis; colheita não vira estoque) |
 | 11 | Tomada | Status da tomada Coibeu Smart (a investigar: Tuya/Matter). | — |
 | 12 | WhatsApp | Envio automático de arquivos com link privado e expirável. | — |
 
