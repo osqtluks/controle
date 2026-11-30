@@ -25,6 +25,8 @@ import { formatData, hojeISO } from "@/lib/datas";
 import { listarProdutos } from "@/modules/produtos/dados";
 import { dadosIndicacoes } from "@/modules/pessoas/dados";
 import { ComprasCliente } from "@/modules/pessoas/componentes/compras-cliente";
+import { TudoQueRolou } from "@/modules/pessoas/componentes/tudo-que-rolou";
+import { linhaDoTempo } from "@/modules/pessoas/linha-do-tempo";
 import { FormBrinde } from "@/modules/pessoas/componentes/form-brinde";
 import { ProgressoBrinde } from "@/modules/pessoas/componentes/lista-pessoas";
 import { COR_STATUS, descreverHorario, TIPO_PESSOA } from "@/modules/pessoas/tipos";
@@ -50,6 +52,10 @@ function diasAteAniversario(aniv: string, hoje: string): number {
   let alvo = `${hoje.slice(0, 4)}-${md === "02-29" ? "02-28" : md}`;
   if (alvo < hoje) alvo = `${Number(hoje.slice(0, 4)) + 1}-${md === "02-29" ? "02-28" : md}`;
   return diasEntre(hoje, alvo);
+}
+
+async function Historia({ id }: { id: string }) {
+  return <TudoQueRolou pessoaId={id} eventos={await linhaDoTempo(id)} />;
 }
 
 function Numero({ rotulo, valor, sub, cor }: { rotulo: string; valor: string; sub?: string; cor?: string }) {
@@ -279,6 +285,9 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               <ComprasCliente compras={cs} />
             </Secao>
           )}
+          <Suspense fallback={<div className="h-40 animate-pulse rounded-xl border border-line bg-card" />}>
+            <Historia id={p.id} />
+          </Suspense>
         </div>
       </div>
     </>

@@ -97,3 +97,39 @@ export async function criarPessoaRapida(
   if (error) return { erro: `Não foi possível cadastrar: ${error.message}` };
   return data as { id: string; nome: string };
 }
+
+// ── Anotações ("me deu um presente", "me ajudou com X") ──
+
+export interface Anotacao {
+  id: string;
+  pessoa_id: string;
+  tipo: string;
+  texto: string;
+  em: string;
+}
+
+export async function criarAnotacao(pessoaId: string, tipo: string, texto: string, em: string): Promise<{ ok: true } | { erro: string }> {
+  const t = texto.trim();
+  if (!t) return { erro: "Escreva o que rolou." };
+  if (t.length > 1000) return { erro: "No máximo 1000 letras." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("pessoa_anotacoes").insert({ pessoa_id: pessoaId, tipo, texto: t, em: em || new Date().toISOString() });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
+/** Apaga a anotação; o "Desfazer" recria igual com recriarAnotacao. */
+export async function excluirAnotacao(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("pessoa_anotacoes").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  refresh();
+}
+
+export async function recriarAnotacao(a: Anotacao) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("pessoa_anotacoes").insert(a);
+  if (error) throw new Error(error.message);
+  refresh();
+}
