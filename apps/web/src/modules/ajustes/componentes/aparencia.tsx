@@ -92,7 +92,16 @@ function marcarValores(raiz: Node) {
 
 /** Atalho global Alt + D liga/desliga o modo discreto (montado no layout da área logada). */
 export function AtalhoDiscreto() {
+  const [discreto, setDiscreto] = useState(false);
   useEffect(() => {
+    const ler = () => setDiscreto(lerAparencia().discreto);
+    ler();
+    window.addEventListener("ct-aparencia", ler);
+    return () => window.removeEventListener("ct-aparencia", ler);
+  }, []);
+  // Só marca os valores com o modo discreto ligado (marcar mexe no HTML; desligado, não toca em nada).
+  useEffect(() => {
+    if (!discreto) return;
     marcarValores(document.body);
     const obs = new MutationObserver((ms) => {
       for (const m of ms) {
@@ -102,7 +111,7 @@ export function AtalhoDiscreto() {
     });
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     return () => obs.disconnect();
-  }, []);
+  }, [discreto]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "d" || e.key === "D")) {

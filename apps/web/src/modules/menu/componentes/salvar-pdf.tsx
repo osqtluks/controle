@@ -12,35 +12,34 @@ const aleatorio = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 /** Nome padrão: dois caracteres invisíveis (U+206C), para um arquivo de nome neutro. */
 export const NOME_INVISIVEL = String.fromCharCode(0x206c, 0x206c);
 
-type JanelaSalvar = (o: { suggestedName?: string }) => Promise<{ createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }>;
+type Destino = { createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> };
+type JanelaSalvar = (o: { suggestedName?: string }) => Promise<Destino>;
 
 /**
- * Salva o arquivo. Onde o navegador permite (Chrome/Edge no computador), abre a janela "Salvar como"
- * sem filtro de tipo ("Todos os arquivos") e grava exatamente o nome escolhido, mesmo sem extensão.
- * Nos outros (celular, Firefox, Safari) usa o download comum, que pode acrescentar ".pdf" por conta própria.
- * Retorna false se a pessoa cancelou a janela.
+ * Abre a janela "Salvar como" (Chrome/Edge no computador), sem filtro de tipo ("Todos os arquivos").
+ * PRECISA ser chamada logo no clique: depois de alguns segundos o navegador recusa ("user gesture").
+ * Retorna null se o navegador não tem a janela; "cancelou" se a pessoa fechou.
  */
-async function salvarArquivo(blob: Blob, nome: string): Promise<boolean> {
+async function escolherDestino(nome: string): Promise<Destino | null | "cancelou"> {
   const salvarComo = (window as unknown as { showSaveFilePicker?: JanelaSalvar }).showSaveFilePicker;
-  if (salvarComo) {
-    try {
-      const arq = await salvarComo({ suggestedName: nome });
-      const w = await arq.createWritable();
-      await w.write(blob);
-      await w.close();
-      return true;
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return false;
-      // Nome recusado pela janela (ex.: só invisíveis em algum sistema): cai no download comum.
-    }
+  if (!salvarComo) return null;
+  try {
+    return await salvarComo({ suggestedName: nome });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") return "cancelou";
+    toast.warning(`A janela de salvar recusou (${(e as Error).message}). Vou baixar do jeito comum.`);
+    return null;
   }
+}
+
+/** Download comum (celular, Firefox, Safari): o navegador pode acrescentar ".pdf" por conta própria. */
+function baixar(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = nome;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return true;
 }
 
 /** Altura máxima de página no PDF (200 polegadas = 14400 pt). */
@@ -112,15 +111,24 @@ export function SalvarPdf({
   async function gerar(e: React.FormEvent) {
     e.preventDefault();
     if (!ok) return;
+    const base = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\.pdf$/i, "") || NOME_INVISIVEL;
+    const nomeFinal = semExtensao ? base : `${base}.pdf`;
+    // Primeiro a janela (ainda dentro do clique); só depois gera o PDF, que leva alguns segundos.
+    const destino = await escolherDestino(nomeFinal);
+    if (destino === "cancelou") return;
     setGerando(true);
     try {
       const jpg = await capturarJpg();
       const bytes = await montarPdf(jpg, senha, titulo);
       // Sem extensão: tipo genérico, para o navegador não "corrigir" o nome com .pdf.
       const blob = new Blob([bytes as BlobPart], { type: semExtensao ? "application/octet-stream" : "application/pdf" });
-      const base = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\.pdf$/i, "") || NOME_INVISIVEL;
-      const salvo = await salvarArquivo(blob, semExtensao ? base : `${base}.pdf`);
-      if (!salvo) return;
+      if (destino) {
+        const w = await destino.createWritable();
+        await w.write(blob);
+        await w.close();
+      } else {
+        baixar(blob, nomeFinal);
+      }
       toast.success("PDF protegido salvo. Guarde a senha: sem ela ninguém abre, nem você.");
       setSenha("");
       onFechar();
