@@ -20,16 +20,12 @@ Corrigidos:
 - Uma preferência de aviso inválida derrubava os avisos de todos. Agora o banco recusa tipos inválidos (`preferencias_avisos_validos`), e há teste no `test:db`.
 - O uso de armazenamento mostrava o tamanho do banco inteiro. Agora mostra só o do usuário.
 
-Pendentes (importante antes de liberar o beta):
-1. **Referência a registro de outro usuário (FK cruzada).** As policies checam só o `owner_id` da própria linha. Com o UUID de um registro da vítima, dá para criar lote no produto dela, lembrete com a pessoa dela etc. Correção: checar o dono das referências (`WITH CHECK` ou FK composta `(id, owner_id)`), filtrar por dono nas funções DEFINER, revogar o insert direto em `movimentos_estoque` e criar cenários de FK cruzada no `test:db`.
-2. `pagar_entregador` não confere o dono de `p_venda`.
-3. Buckets sem limite de tamanho e tipo de arquivo.
-4. `push_inscricoes.endpoint` único no sistema todo; deveria ser `(owner_id, endpoint)`.
-5. Endurecimento:
-   - cabeçalhos CSP, `frame-ancestors` e Referrer-Policy;
-   - `lucide-react` fixado numa versão;
-   - limite de taxa em `/api/push`;
-   - comparação de segredo em tempo constante.
-6. Conferir no painel do Supabase:
-   - **cadastro aberto** (signup), senha mínima e confirmação de e-mail;
-   - **proteção contra senhas vazadas**, apontada pelo verificador.
+Corrigidos também (mesmo dia):
+- **Referência a registro de outro usuário (A1/A3):** gatilho `zz_checa_dono` em toda tabela com dono; toda chave estrangeira precisa apontar para registro do mesmo dono. O app não insere mais em `movimentos_estoque` direto. Cenários no `test:db`.
+- **Inscrição de aviso por usuário (A5):** único por `(owner_id, endpoint)`.
+- **Fotos (A4):** buckets aceitam só imagem (jpeg/png/webp) até 5 MB.
+- **Venda duplicada:** `registrar_venda_unica(p, chave)` — mesma chave de envio devolve a mesma venda (ideia da Idempotency-Key do DeskcommCRM).
+
+Pendentes:
+1. Endurecimento: cabeçalhos CSP/`frame-ancestors`/Referrer-Policy; `lucide-react` fixado numa versão; limite de taxa em `/api/push`; comparação de segredo em tempo constante.
+2. Conferir no painel do Supabase: **cadastro aberto** (signup), senha mínima, confirmação de e-mail e a **proteção contra senhas vazadas** (apontada pelo verificador).

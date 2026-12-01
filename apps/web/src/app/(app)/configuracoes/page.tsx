@@ -7,7 +7,7 @@ import { Cabecalho, Carregando, linkBotaoSec, Secao } from "@/components/ui/pagi
 import { formatData, FUSO } from "@/lib/datas";
 import { sair } from "@/app/login/actions";
 import { sairDeTodos } from "@/modules/ajustes/acoes";
-import { contaAtual, lerAvisosCompletos, usoArmazenamento } from "@/modules/ajustes/dados";
+import { contaAtual, lerAvisosCompletos, ultimoBackup, usoArmazenamento } from "@/modules/ajustes/dados";
 import { AjustesAparencia } from "@/modules/ajustes/componentes/aparencia";
 import { AjustesArmazenamento } from "@/modules/ajustes/componentes/armazenamento";
 import { AjustesAvisos } from "@/modules/ajustes/componentes/avisos";
@@ -26,6 +26,12 @@ async function Avisos() {
 async function Armazenamento() {
   await connection();
   return <AjustesArmazenamento uso={await usoArmazenamento()} />;
+}
+
+async function UltimoBackup() {
+  await connection();
+  const u = await ultimoBackup();
+  return <>{u ? `Último backup: ${dia(u)}.` : "Você ainda não baixou nenhum backup."}</>;
 }
 
 async function Conta() {
@@ -80,7 +86,15 @@ export default function AjustesPage() {
 
       <Secao titulo="Dados e backup">
         <div className="divide-y divide-line">
-          <LinhaAjuste titulo="Baixar backup" descricao="Um arquivo com tudo que é seu: vendas, estoque, pessoas, contas, finanças, cultivo e histórico. Guarde num lugar seguro: tem dados dos seus clientes.">
+          <LinhaAjuste titulo="Baixar backup" descricao={
+              <>
+                Um arquivo com tudo que é seu: vendas, estoque, pessoas, contas, finanças, cultivo e histórico. Guarde num lugar seguro: tem dados dos seus clientes.{" "}
+                <Suspense fallback={null}>
+                  <UltimoBackup />
+                </Suspense>
+              </>
+            }
+          >
             {/* Link comum (não <Link>): é um download, não uma página. */}
             <a href="/api/backup" download className={linkBotaoSec}>
               <Download size={15} /> Baixar backup

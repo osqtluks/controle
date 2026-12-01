@@ -57,6 +57,13 @@ export async function GET() {
     dados[t] = linhas;
   }
 
+  // Marca a data do backup (some o lembrete do Painel por 7 dias).
+  const uid = auth.claims.sub;
+  const agora = new Date().toISOString();
+  const { data: pref } = await sb.from("preferencias").select("owner_id").maybeSingle();
+  if (pref) await sb.from("preferencias").update({ ultimo_backup: agora }).eq("owner_id", uid);
+  else await sb.from("preferencias").insert({ owner_id: uid, ultimo_backup: agora });
+
   const corpo = JSON.stringify(
     {
       sistema: "Controle",

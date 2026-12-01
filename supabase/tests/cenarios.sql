@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid;
+  pz uuid; exz uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -203,6 +203,17 @@ begin
   t := pg_temp.erro(format($q$insert into preferencias (owner_id, avisos) values (%L, '{"entregas_min": 1}') on conflict (owner_id) do update set avisos = excluded.avisos$q$, o));
   r := r || jsonb_build_object('t', 'intervalo de aviso fora de 5–120 min é recusado', 'ok', t like '%avisos_validos%', 'msg', t);
 
+  -- ── venda sem duplicar (toque duplo / reenvio) ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Dup', 0, '[{"min_dg":10,"preco_cents":1000}]', 10, 20, 50, 100) returning id into pdup;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (o, pdup, 100, 10000, 'avista', current_date);
+  vdup1 := registrar_venda_unica(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pdup, 30, 3000))), kdup);
+  vdup2 := registrar_venda_unica(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pdup, 30, 3000))), kdup);
+  r := r || jsonb_build_object('t', 'mesma chave de envio = mesma venda (estoque baixa uma vez só)', 'ok',
+    vdup1 = vdup2 and (select estoque_dg from produtos_estoque where id = pdup) = 70);
+
   -- ── segurança: o que o app (papel authenticated) pode e não pode ──
   execute 'set local role authenticated';
   t := pg_temp.erro(format('update fin_lancamentos set valor_cents = 1 where id = %L', lan));
@@ -225,6 +236,12 @@ begin
   r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format('select registrar_pagamento(%L, 100, current_date, %L, null)', c, 'pix'));
   r := r || jsonb_build_object('t', 'outro usuário não registra pagamento na sua conta', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format($q$insert into lotes (produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (%L, 10, 100, 'avista', current_date - 400)$q$, prod));
+  r := r || jsonb_build_object('t', 'outro usuário não cria lote no seu produto', 'ok', t like '%referência inválida%', 'msg', t);
+  t := pg_temp.erro(format($q$insert into pessoas (nome, indicado_por) values ('x', %L)$q$, cli));
+  r := r || jsonb_build_object('t', 'outro usuário não liga pessoa dele à sua', 'ok', t like '%referência inválida%', 'msg', t);
+  t := pg_temp.erro(format($q$insert into movimentos_estoque (produto_id, tipo, quantidade_dg, custo_cents) values (%L, 'entrada', 10, 0)$q$, prod));
+  r := r || jsonb_build_object('t', 'app não insere movimento de estoque direto', 'ok', t is not null, 'msg', t);
   execute 'reset role';
 
   -- Mensagem curta (o banco corta mensagens longas): total + posição e erro só das falhas.

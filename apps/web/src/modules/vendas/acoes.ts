@@ -19,6 +19,8 @@ export interface NovaVenda {
   /** colaborador = custo + margem da pessoa (o banco recalcula pelos lotes). */
   tipo?: "normal" | "colaborador";
   entrega?: { modo: "retirada" | "entrega"; entregador_id: string | null; frete: string } | null;
+  /** Mesma chave = mesma venda (evita duplicar em toque duplo ou reenvio). Uma por formulário. */
+  chave: string;
 }
 
 export type CupomValido = { id: string; codigo: string; bps: number; restam: number | null };
@@ -110,7 +112,9 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     frete = f;
   }
 
-  const { data, error } = await supabase.rpc("registrar_venda", {
+  if (!/^[0-9a-f-]{36}$/i.test(v.chave)) return { erro: "Recarregue a página e tente de novo." };
+  const { data, error } = await supabase.rpc("registrar_venda_unica", {
+    p_chave: v.chave,
     p: {
       tipo: especial ? "colaborador" : "normal",
       entrega: v.entrega ? { modo: v.entrega.modo, entregador_id: v.entrega.entregador_id || null, frete_cents: frete } : null,

@@ -342,6 +342,8 @@ export function NovaVenda({
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
+  // Uma chave por venda: se o envio repetir (toque duplo, internet caindo), o banco devolve a mesma venda.
+  const [chave] = useState(() => crypto.randomUUID());
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [cliente, setCliente] = useState<string | null>(clienteInicial);
   /** % aplicado pelo bônus de indicação (para guardar o motivo, se não mudar). */
@@ -445,6 +447,7 @@ export function NovaVenda({
     setErro(null);
     iniciar(async () => {
       const r = await registrarVenda({
+        chave,
         cliente_id: cliente,
         data: null,
         pagamento,

@@ -20,3 +20,10 @@ export async function contaAtual(): Promise<{ email: string | null; criadaEm: st
   const { data } = await sb.auth.getUser();
   return { email: data.user?.email ?? null, criadaEm: data.user?.created_at ?? null, ultimoAcesso: data.user?.last_sign_in_at ?? null };
 }
+
+/** Quando foi o último backup baixado (null = nunca). */
+export async function ultimoBackup(): Promise<string | null> {
+  const sb = await createClient();
+  const { data } = await sb.from("preferencias").select("ultimo_backup").maybeSingle();
+  return (data?.ultimo_backup as string | null) ?? null;
+}

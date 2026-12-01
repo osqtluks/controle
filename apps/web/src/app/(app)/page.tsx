@@ -18,6 +18,29 @@ import { ConfirmarEntrega } from "@/modules/entregas/componentes/confirmar-entre
 import { lembretesDeHoje } from "@/modules/calendario/dados";
 import { AcoesLembrete } from "@/modules/calendario/componentes/acoes-lembrete";
 import { formatData } from "@/lib/datas";
+import { ultimoBackup } from "@/modules/ajustes/dados";
+import { diasEntre } from "@ct/core";
+import { HardDriveDownload } from "lucide-react";
+
+/** Lembra de baixar o backup a cada 7 dias (o plano grátis do Supabase não guarda cópias para baixar). */
+async function LembreteBackup() {
+  await connection();
+  const ultimo = await ultimoBackup();
+  const dias = ultimo ? diasEntre(new Date(ultimo).toLocaleDateString("en-CA", { timeZone: FUSO }), hojeISO()) : null;
+  if (dias !== null && dias < 7) return null;
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 px-4 py-3">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-sky-200">{dias === null ? "Você ainda não baixou nenhum backup" : `Último backup há ${dias} dias`}</div>
+        <div className="text-xs text-muted">Um arquivo com tudo, para guardar fora do sistema. Leva um segundo.</div>
+      </div>
+      {/* Link comum: é um download. */}
+      <a href="/api/backup" download className="inline-flex items-center gap-2 rounded-lg bg-sky-500/90 px-4 py-2 text-sm font-semibold text-black hover:opacity-90">
+        <HardDriveDownload size={16} /> Baixar backup
+      </a>
+    </section>
+  );
+}
 
 /** Lembretes de hoje e os que ficaram para trás. */
 async function LembretesHoje() {
@@ -224,6 +247,10 @@ export default function Painel() {
 
       <Suspense fallback={null}>
         <LembretesHoje />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <LembreteBackup />
       </Suspense>
 
       <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border border-line bg-card" />}>
