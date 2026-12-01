@@ -16,6 +16,7 @@ import { salvarPrefsMenu } from "../acoes";
 import type { DescricaoVitrine, PrefsMenu } from "../tipos";
 import { EscolherDescricao } from "./escolher-descricao";
 import { CardCardapio } from "./card-cardapio";
+import { CabecalhoCartaz, EditarCabecalho } from "./cabecalho-menu";
 import { EscolherCor } from "./escolher-cor";
 import { SalvarPdf } from "./salvar-pdf";
 
@@ -138,9 +139,10 @@ export function Catalogo({
 }) {
   const [personalizando, setPersonalizando] = useState(false);
   const [soComEstoque, setSoComEstoque] = useState(true);
-  const [titulo, setTitulo] = useState(prefs.titulo);
-  const [subtitulo, setSubtitulo] = useState(prefs.subtitulo);
-  const [mostrarEstoque, setMostrarEstoque] = useState(prefs.mostrar_estoque);
+  const [menu, setMenu] = useState(prefs);
+  /** Cópia sempre atual (o blur de um campo grava o que foi digitado, sem esperar o re-render). */
+  const menuAtual = useRef(prefs);
+  const { titulo, mostrar_estoque: mostrarEstoque } = menu;
   const [gerando, setGerando] = useState(false);
   const [pdfAberto, setPdfAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -151,9 +153,13 @@ export function Catalogo({
   );
   const ord = useOrdenacao(visiveis, ORDEM, "estilo");
 
+  function mudarPrefs(n: Partial<PrefsMenu>) {
+    menuAtual.current = { ...menuAtual.current, ...n };
+    setMenu(menuAtual.current);
+  }
   function salvarPrefs(n: Partial<PrefsMenu>) {
-    const novo = { titulo, subtitulo, mostrar_estoque: mostrarEstoque, ...n };
-    salvarPrefsMenu(novo).catch((e: Error) => toast.error(e.message));
+    mudarPrefs(n);
+    salvarPrefsMenu(menuAtual.current).catch((e: Error) => toast.error(e.message));
   }
 
   /** Opções de captura: o clone herda a margem do mx-auto e sai deslocado/cortado; na imagem não tem margem. */
@@ -272,43 +278,9 @@ export function Catalogo({
         ref={ref}
         className="mx-auto max-w-xl space-y-4 rounded-3xl bg-[radial-gradient(ellipse_at_top,rgba(52,211,153,0.12),transparent_60%),radial-gradient(ellipse_at_bottom,rgba(251,191,36,0.08),transparent_60%)] bg-bg p-4 sm:p-6"
       >
-        <header className="pb-1 text-center">
-          {personalizando ? (
-            <div data-nao-exportar className="space-y-2">
-              <input
-                value={titulo}
-                maxLength={60}
-                onChange={(e) => setTitulo(e.target.value)}
-                onBlur={() => salvarPrefs({ titulo })}
-                className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-center text-2xl font-black"
-              />
-              <input
-                value={subtitulo}
-                maxLength={120}
-                onChange={(e) => setSubtitulo(e.target.value)}
-                onBlur={() => salvarPrefs({ subtitulo })}
-                className="w-full rounded-lg border border-line bg-bg px-3 py-1.5 text-center text-sm"
-              />
-              <label className="inline-flex items-center gap-2 text-xs text-muted">
-                <input
-                  type="checkbox"
-                  checked={mostrarEstoque}
-                  onChange={(e) => {
-                    setMostrarEstoque(e.target.checked);
-                    salvarPrefs({ mostrar_estoque: e.target.checked });
-                  }}
-                />
-                Mostrar quantos gramas tem disponível
-              </label>
-            </div>
-          ) : (
-            <>
-              <h2 className="bg-gradient-to-r from-emerald-300 via-lime-200 to-amber-300 bg-clip-text text-3xl font-black tracking-tight text-transparent sm:text-4xl">
-                {titulo}
-              </h2>
-              {subtitulo && <p className="mt-1 text-sm text-muted">{subtitulo}</p>}
-            </>
-          )}
+        <header className="space-y-3 pb-1">
+          <CabecalhoCartaz prefs={menu} />
+          {personalizando && <EditarCabecalho prefs={menu} mudar={mudarPrefs} salvar={salvarPrefs} />}
         </header>
 
         {ord.ordenados.length === 0 ? (

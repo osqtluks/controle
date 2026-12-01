@@ -2,7 +2,24 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { DescricaoVitrine, PrefsMenu } from "./tipos";
+import { COR_VALIDA } from "./cores";
+import { CABECALHO_PADRAO, FONTES_TITULO, LETRAS_ASSINATURA, type CabecalhoMenu, type DescricaoVitrine, type PrefsMenu } from "./tipos";
+
+const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+function cabecalhoLimpo(c: Partial<CabecalhoMenu> | undefined): CabecalhoMenu {
+  const x = { ...CABECALHO_PADRAO, ...(c ?? {}) };
+  return {
+    estilo: x.estilo === "simples" ? "simples" : "cartaz",
+    chamada: texto(x.chamada, 40),
+    assinatura: texto(x.assinatura, 30),
+    fonte: FONTES_TITULO.some((f) => f.id === x.fonte) ? x.fonte : "cartaz",
+    letra: LETRAS_ASSINATURA.some((f) => f.id === x.letra) ? x.letra : "caneta",
+    cor: typeof x.cor === "string" && COR_VALIDA.test(x.cor) ? x.cor : null,
+    corAssinatura: typeof x.corAssinatura === "string" && /^#[0-9a-f]{6}$/.test(x.corAssinatura) ? x.corAssinatura : null,
+    inclinado: x.inclinado !== false,
+  };
+}
 
 export async function salvarPrefsMenu(menu: PrefsMenu) {
   const supabase = await createClient();
@@ -10,9 +27,10 @@ export async function salvarPrefsMenu(menu: PrefsMenu) {
   const uid = auth?.claims?.sub;
   if (!uid) throw new Error("Sessão expirada.");
   const limpo: PrefsMenu = {
-    titulo: menu.titulo.trim().slice(0, 60),
-    subtitulo: menu.subtitulo.trim().slice(0, 120),
+    titulo: texto(menu.titulo, 60),
+    subtitulo: texto(menu.subtitulo, 120).replace(/\n{3,}/g, "\n\n"),
     mostrar_estoque: !!menu.mostrar_estoque,
+    cabecalho: cabecalhoLimpo(menu.cabecalho),
   };
   const { error } = await supabase
     .from("preferencias")

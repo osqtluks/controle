@@ -27,25 +27,38 @@ function Amostra({ cor, ativa, nome, onClick }: { cor: CorCard; ativa: boolean; 
  * Cor do card Premium: pedras preciosas, degradês pastel ou qualquer cor no seletor.
  * Com "Degradê" ligado, escolhe duas cores (borda, botão em destaque e selo ficam em degradê).
  */
-export function EscolherCor({ cor, salvar }: { cor: CorCard | null; salvar: (c: CorCard | null) => void }) {
-  const [c1, c2] = (cor ?? "#f5b921").split(",") as [string, string | undefined];
+export function EscolherCor({
+  cor,
+  salvar,
+  rotulo = "Cor do card",
+  corPadrao = "#f5b921",
+  textoPadrao = "Voltar ao dourado",
+}: {
+  cor: CorCard | null;
+  salvar: (c: CorCard | null) => void;
+  rotulo?: string;
+  /** Cor usada quando nada foi escolhido (null). */
+  corPadrao?: CorCard;
+  textoPadrao?: string;
+}) {
+  const [c1, c2] = (cor ?? corPadrao).split(",") as [string, string | undefined];
   const [degrade, setDegrade] = useState(!!c2);
   const [segunda, setSegunda] = useState(c2 ?? "#a6c1ee");
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted">Cor do card</span>
+        <span className="text-xs text-muted">{rotulo}</span>
         {cor && (
           <button type="button" onClick={() => salvar(null)} className="text-[11px] text-muted underline hover:text-fg">
-            Voltar ao dourado
+            {textoPadrao}
           </button>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="w-14 text-[10px] uppercase tracking-wide text-faint">Gemas</span>
         {GEMAS.map((g) => (
-          <Amostra key={g.nome} nome={g.nome} cor={g.cor} ativa={cor === g.cor || (!cor && g.nome === "Ouro")} onClick={() => salvar(g.nome === "Ouro" ? null : g.cor)} />
+          <Amostra key={g.nome} nome={g.nome} cor={g.cor} ativa={cor === g.cor || (!cor && g.cor === corPadrao)} onClick={() => salvar(g.cor === corPadrao ? null : g.cor)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
