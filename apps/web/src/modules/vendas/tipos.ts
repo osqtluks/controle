@@ -95,6 +95,10 @@ export interface InfoCliente {
   comprasNoMes: number;
   brindeGanho: boolean;
   brindeEntregue: boolean;
+  /** Em qual compra do mês sai o brinde (0 = sem brinde). */
+  brindeAlvo: number;
+  /** Para as promoções (novos, sumidos, Nª compra, marcação...). */
+  promo: import("@/modules/promocoes/tipos").ClientePromo;
   horarios: string[];
   endereco: string | null;
   /** Margem de colaborador (custo + X); null = não é colaborador. */

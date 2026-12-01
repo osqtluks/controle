@@ -1,3 +1,4 @@
+import { lerRegras } from "@/modules/ajustes/dados";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -30,7 +31,7 @@ const TITULO_TIPO = { normal: "Venda", colaborador: "Venda (colaborador)", pagam
 async function Mensagens({ vendaId, clienteId }: { vendaId: string; clienteId: string }) {
   await connection();
   const hoje = hojeISO();
-  const { pessoas, base, vendas, compras } = await dadosIndicacoes();
+  const [{ pessoas, base, vendas, compras }, regras] = await Promise.all([dadosIndicacoes(), lerRegras()]);
   const cliente = pessoas.find((p) => p.id === clienteId);
   if (!cliente) return null;
   const ind = cliente.indicado_por ? pessoas.find((p) => p.id === cliente.indicado_por) : null;
@@ -39,8 +40,9 @@ async function Mensagens({ vendaId, clienteId }: { vendaId: string; clienteId: s
     compras: compras.get(clienteId) ?? [],
     vendaId,
     hoje,
-    bonusCliente: bonusIndicacao(clienteId, base, vendas, hoje),
-    indicador: ind ? { nome: ind.nome, telefone: ind.telefone, bonus: bonusIndicacao(ind.id, base, vendas, hoje) } : null,
+    bonusCliente: bonusIndicacao(clienteId, base, vendas, hoje, regras),
+    indicador: ind ? { nome: ind.nome, telefone: ind.telefone, bonus: bonusIndicacao(ind.id, base, vendas, hoje, regras) } : null,
+    regras,
   });
   if (!ms.length) return null;
   return (

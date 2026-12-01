@@ -10,6 +10,7 @@ import {
 } from "@ct/core";
 import { FUSO } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
+import { lerRegras } from "@/modules/ajustes/dados";
 import type { ResumoPessoa } from "./componentes/lista-pessoas";
 import { CAMPOS_PESSOA, type Pessoa } from "./tipos";
 
@@ -105,8 +106,8 @@ export async function dadosIndicacoes(): Promise<{
 
 /** Cada pessoa com perfil de compras, brinde do mês e situação no ranking de indicações. */
 export async function resumosDePessoas(hoje: string): Promise<ResumoPessoa[]> {
-  const { pessoas, base, vendas, compras } = await dadosIndicacoes();
-  const ranking = new Map(rankingIndicacoes(base, vendas, hoje).map((l) => [l.id, l]));
+  const [{ pessoas, base, vendas, compras }, regras] = await Promise.all([dadosIndicacoes(), lerRegras()]);
+  const ranking = new Map(rankingIndicacoes(base, vendas, hoje, regras).map((l) => [l.id, l]));
   const nomes = new Map(pessoas.map((p) => [p.id, p.nome]));
   return pessoas.map((p) => {
     const cs = compras.get(p.id) ?? [];
@@ -114,10 +115,10 @@ export async function resumosDePessoas(hoje: string): Promise<ResumoPessoa[]> {
     return {
       ...p,
       perfil: perfilCliente(cs, hoje),
-      brinde: brindeDoMes(cs, hoje),
+      brinde: brindeDoMes(cs, hoje, regras),
       posicao: r?.posicao ?? null,
       indicou: r?.indicados.length ?? 0,
-      bonusBps: r?.posicao && r.posicao <= 3 ? bonusIndicacao(p.id, base, vendas, hoje).totalBps : 0,
+      bonusBps: r?.posicao && r.posicao <= 3 ? bonusIndicacao(p.id, base, vendas, hoje, regras).totalBps : 0,
       indicadoPorNome: p.indicado_por ? (nomes.get(p.indicado_por) ?? null) : null,
     };
   });

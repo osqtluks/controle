@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Cake, Clock, Gift, MapPin, Pencil, ShoppingCart, Trophy, UserPlus } from "lucide-react";
 import {
-  BRINDE_NA_COMPRA_DO_MES,
   bonusIndicacao,
   brindeDoMes,
   conquistas,
@@ -23,6 +22,7 @@ import { Cabecalho, Carregando, linkBotao, linkBotaoSec, Secao } from "@/compone
 import { cn } from "@/lib/cn";
 import { formatData, FUSO, hojeISO } from "@/lib/datas";
 import { listarProdutos } from "@/modules/produtos/dados";
+import { lerRegras } from "@/modules/ajustes/dados";
 import { dadosIndicacoes, obterPessoa } from "@/modules/pessoas/dados";
 import { ArquivarExcluir } from "@/modules/pessoas/componentes/arquivar-excluir";
 import { ComprasCliente } from "@/modules/pessoas/componentes/compras-cliente";
@@ -80,15 +80,17 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
 
   const cs = compras.get(p.id) ?? [];
   const perfil = perfilCliente(cs, hoje);
-  const brinde = brindeDoMes(cs, hoje);
-  const ranking = rankingIndicacoes(base, vendas, hoje);
+  const regras = await lerRegras();
+  const brinde = brindeDoMes(cs, hoje, regras);
+  const ranking = rankingIndicacoes(base, vendas, hoje, regras);
   const minha = ranking.find((l) => l.id === p.id);
-  const bonus = bonusIndicacao(p.id, base, vendas, hoje);
+  const bonus = bonusIndicacao(p.id, base, vendas, hoje, regras);
   const indicador = p.indicado_por ? pessoas.find((x) => x.id === p.indicado_por) : null;
   const indicou = pessoas.filter((x) => x.indicado_por === p.id);
   const lista = conquistas(
     cs,
     indicou.map((x) => ({ nome: x.nome, data: x.indicado_em ?? x.created_at.slice(0, 10) })),
+    regras,
   );
   const comEstoque = produtos.filter((x) => x.estoque_dg > 0).map((x) => ({ id: x.id, nome: x.nome, estoque_dg: x.estoque_dg }));
   const cliente = p.tipo !== "fornecedor";
@@ -179,11 +181,11 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                   </span>
                 ) : (
                   <span className="text-muted">
-                    {brinde.comprasNoMes} de {BRINDE_NA_COMPRA_DO_MES} compras no mês. Faltam {brinde.faltam} para ganhar brinde.
+                    {brinde.comprasNoMes} de {brinde.alvo} compras no mês. Faltam {brinde.faltam} para ganhar brinde.
                   </span>
                 )}
               </p>
-              <FormBrinde clienteId={p.id} produtos={comEstoque} sugestao={`brinde da ${BRINDE_NA_COMPRA_DO_MES}ª compra de ${mes}`} />
+              <FormBrinde clienteId={p.id} produtos={comEstoque} sugestao={`brinde da ${brinde.alvo}ª compra de ${mes}`} />
             </Secao>
           )}
 

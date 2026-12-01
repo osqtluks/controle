@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Check, Clock, Gift, ImageOff, Plus, Ticket, Trophy, X } from "lucide-react";
+import { BadgePercent, Check, Clock, Gift, ImageOff, Plus, Ticket, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  BRINDE_NA_COMPRA_DO_MES,
+  avaliarPromocoes,
+  type Promocao,
   calcularItem,
   consumirFifo,
   descontoGeral,
@@ -29,6 +30,7 @@ import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/compo
 import { tabelaDe } from "@/modules/produtos/tipos";
 import type { ProdutoCardDados } from "@/modules/produtos/componentes/card";
 import { buscarCupom, registrarVenda, type CupomValido } from "../acoes";
+import { contextoPromo, type UsosPromo } from "@/modules/promocoes/tipos";
 import {
   descreverDesconto,
   lerDesconto,
@@ -304,16 +306,16 @@ function InfoDoCliente({ info, aplicado, aplicar }: { info: InfoCliente; aplicad
         <Gift size={14} /> Tem brinde do mês para receber (ainda não entregue).
       </div>,
     );
-  else if (esta === BRINDE_NA_COMPRA_DO_MES && !info.brindeEntregue)
+  else if (info.brindeAlvo > 0 && esta === info.brindeAlvo && !info.brindeEntregue)
     linhas.push(
       <div key="g" className="flex items-center gap-2 rounded-lg bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200">
         <Gift size={14} /> Esta é a {esta}ª compra do mês: ganha brinde! 🎁
       </div>,
     );
-  else if (esta < BRINDE_NA_COMPRA_DO_MES)
+  else if (info.brindeAlvo > 0 && esta < info.brindeAlvo)
     linhas.push(
       <p key="g" className="text-[11px] text-muted">
-        {esta}ª compra do mês · brinde na {BRINDE_NA_COMPRA_DO_MES}ª
+        {esta}ª compra do mês · brinde na {info.brindeAlvo}ª
       </p>,
     );
   if (info.horarios.length)
@@ -332,6 +334,8 @@ export function NovaVenda({
   infoClientes = {},
   clienteInicial = null,
   entregadores = [],
+  promocoes = [],
+  usosPromo = {},
 }: {
   produtos: ProdutoCardDados[];
   clientes: OpcaoFornecedor[];
@@ -339,6 +343,9 @@ export function NovaVenda({
   infoClientes?: Record<string, InfoCliente>;
   clienteInicial?: string | null;
   entregadores?: OpcaoFornecedor[];
+  /** Promoções ativas (o servidor recalcula ao registrar). */
+  promocoes?: Promocao[];
+  usosPromo?: UsosPromo;
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
@@ -351,6 +358,7 @@ export function NovaVenda({
   const [precoColab, setPrecoColab] = useState(true);
   const [modoEntrega, setModoEntrega] = useState<"na_hora" | "retirada" | "entrega">("na_hora");
   const [entregador, setEntregador] = useState("");
+  const [semPromo, setSemPromo] = useState(false);
   const [frete, setFrete] = useState("");
   const [pagamento, setPagamento] = useState<"pago" | "fiado">("pago");
   const [vencimento, setVencimento] = useState("");
@@ -386,7 +394,31 @@ export function NovaVenda({
   const especialBps = info?.colaboradorBps != null && precoColab ? info.colaboradorBps : null;
   const calc = linhas.map((l) => calcular(l, porId.get(l.produto_id), lotes[l.produto_id] ?? [], especialBps));
   const okCalc = calc.map((c) => (c?.ok ? c : null));
-  const somaItens = okCalc.reduce((s, c) => s + (c?.totalCents ?? 0), 0);
+  const freteBruto = modoEntrega === "entrega" ? (parseBRL(frete) ?? 0) : 0;
+  // Promoções automáticas (prévia; o servidor recalcula ao registrar). Preço especial não leva.
+  const promo =
+    especialBps === null && !semPromo && promocoes.length
+      ? avaliarPromocoes(
+          promocoes,
+          okCalc.flatMap((c, i) =>
+            c
+              ? [
+                  {
+                    chave: String(i),
+                    produtoId: linhas[i]!.produto_id,
+                    categoria: porId.get(linhas[i]!.produto_id)?.categoria ?? null,
+                    dg: c.dg,
+                    totalCents: c.totalCents,
+                    descontoManual: (lerDesconto(linhas[i]!.desconto)?.kind ?? "none") !== "none",
+                  },
+                ]
+              : [],
+          ),
+          contextoPromo(info?.promo ?? null, usosPromo, freteBruto),
+        )
+      : null;
+  const promoItem = (i: number) => promo?.porItem[String(i)] ?? 0;
+  const somaItens = okCalc.reduce((s, c, i) => s + (c ? c.totalCents - promoItem(i) : 0), 0);
 
   const pctNum = Number(pctGeral.replace(",", "."));
   const bpsGeral =
@@ -397,10 +429,10 @@ export function NovaVenda({
         : Number.isFinite(pctNum) && pctNum > 0 && pctNum <= 100
           ? Math.round(pctNum * 100)
           : 0;
-  const freteCents = modoEntrega === "entrega" ? (parseBRL(frete) ?? 0) : 0;
+  const freteCents = promo?.freteGratis ? 0 : freteBruto;
   const freteInvalido = modoEntrega === "entrega" && frete.trim() !== "" && parseBRL(frete) === null;
   const geralCents = descontoGeral(somaItens, bpsGeral);
-  const rateios = ratear(okCalc.map((c) => c?.totalCents ?? 0), geralCents);
+  const rateios = ratear(okCalc.map((c, i) => (c ? c.totalCents - promoItem(i) : 0)), geralCents);
 
   const subtotal = okCalc.reduce((s, c) => s + (c?.subtotalCents ?? 0), 0);
   const total = somaItens - geralCents;
@@ -427,6 +459,12 @@ export function NovaVenda({
           : "desconto";
     return [{ chave: `i${l.chave}`, valor: c.descontoCents, motivo: `${como} em ${p.nome}` }];
   });
+  for (const a of promo?.aplicadas ?? [])
+    linhasDesconto.push({
+      chave: `p${a.id}`,
+      valor: a.descontoCents + (a.freteGratis ? freteBruto : 0),
+      motivo: `🏷️ ${a.nome}${a.freteGratis ? " (frete grátis)" : ""}`,
+    });
   if (geralCents > 0)
     linhasDesconto.push({
       chave: "geral",
@@ -448,6 +486,7 @@ export function NovaVenda({
     iniciar(async () => {
       const r = await registrarVenda({
         chave,
+        semPromocoes: semPromo,
         cliente_id: cliente,
         data: null,
         pagamento,
@@ -677,6 +716,21 @@ export function NovaVenda({
                 </dd>
               </div>
             </dl>
+            {promocoes.length > 0 && especialBps === null && (
+              <div className="space-y-1 rounded-lg border border-fuchsia-400/20 bg-fuchsia-500/5 px-3 py-2 text-xs">
+                <label className="flex items-center gap-2 font-medium text-fuchsia-200">
+                  <input type="checkbox" checked={!semPromo} onChange={(e) => setSemPromo(!e.target.checked)} />
+                  <BadgePercent size={14} /> Promoções automáticas
+                  {promo && promo.aplicadas.length > 0 && <span className="ml-auto text-fuchsia-300">{promo.aplicadas.length} aplicada(s)</span>}
+                </label>
+                {!semPromo &&
+                  promo?.quase.slice(0, 3).map((q) => (
+                    <p key={q.id} className="text-[11px] text-muted">
+                      Quase: <span className="text-fg">{q.nome}</span> · {q.motivo}
+                    </p>
+                  ))}
+              </div>
+            )}
             <button
               type="button"
               onClick={registrar}

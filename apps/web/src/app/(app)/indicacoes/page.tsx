@@ -1,3 +1,4 @@
+import { lerRegras } from "@/modules/ajustes/dados";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -21,7 +22,8 @@ async function Conteudo() {
   await connection();
   const hoje = hojeISO();
   const { base, vendas } = await dadosIndicacoes();
-  const linhas = rankingIndicacoes(base, vendas, hoje).map((l) => ({ ...l, bonus: bonusIndicacao(l.id, base, vendas, hoje) }));
+  const r = await lerRegras();
+  const linhas = rankingIndicacoes(base, vendas, hoje, r).map((l) => ({ ...l, bonus: bonusIndicacao(l.id, base, vendas, hoje, r) }));
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <RankingIndicacoes linhas={linhas} />

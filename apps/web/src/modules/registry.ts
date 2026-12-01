@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   BarChart3,
   CalendarDays,
   HandCoins,
@@ -40,6 +41,7 @@ export const MODULOS: Modulo[] = [
   { slug: "vendas", label: "Vendas", icon: ShoppingCart, fase: 3, pronto: true, resumo: "Saídas, descontos e lucro" },
   { slug: "entregas", label: "Entregas", icon: Truck, fase: 3, pronto: true, resumo: "Retiradas, entregas e pagamento de entregadores" },
   { slug: "cupons", label: "Cupons", icon: Ticket, fase: 3, pronto: true, resumo: "Cupons de desconto da semana" },
+  { slug: "promocoes", label: "Promoções", icon: BadgePercent, fase: 12, pronto: true, resumo: "Descontos automáticos com agenda, público e limites" },
   { slug: "contas", label: "Contas", icon: HandCoins, fase: 4, pronto: true, resumo: "A pagar e a receber, fiado, parcelas" },
   { slug: "relatorios", label: "Relatórios", icon: BarChart3, fase: 8, pronto: true, resumo: "Períodos, rankings e previsão" },
   { slug: "calendario", label: "Calendário", icon: CalendarDays, fase: 6, pronto: true, resumo: "Vencimentos, entregas, aniversários e lembretes" },

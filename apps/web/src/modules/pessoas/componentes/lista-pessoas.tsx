@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Gift, Trophy } from "lucide-react";
-import { BRINDE_NA_COMPRA_DO_MES, formatBps, formatBRL, ROTULO_STATUS, type BrindeDoMes, type PerfilCliente } from "@ct/core";
+import { formatBps, formatBRL, ROTULO_STATUS, type BrindeDoMes, type PerfilCliente } from "@ct/core";
 import { ControleOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
 import { COR_STATUS, FLAGS, TIPO_PESSOA, type Pessoa } from "../tipos";
@@ -44,9 +44,10 @@ const letraDe = (nome: string) => {
 
 /** Bolinhas de progresso até o brinde do mês. */
 export function ProgressoBrinde({ b }: { b: BrindeDoMes }) {
+  if (!b.alvo) return null; // brinde desligado nas Regras de venda
   return (
     <span className="inline-flex items-center gap-1" title={`${b.comprasNoMes} compra(s) no mês`}>
-      {Array.from({ length: BRINDE_NA_COMPRA_DO_MES }, (_, i) => (
+      {Array.from({ length: b.alvo }, (_, i) => (
         <span key={i} className={cn("size-2 rounded-full", i < b.comprasNoMes ? "bg-amber-400" : "bg-white/15")} />
       ))}
       <Gift size={13} className={cn(b.ganhou ? (b.entregue ? "text-emerald-400" : "text-amber-400") : "text-faint")} />

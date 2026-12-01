@@ -71,6 +71,49 @@ export interface PerfilCliente {
   status: StatusCliente;
 }
 
+/**
+ * Regras de venda configuráveis (Ajustes › Regras de venda). Os valores padrão são os de sempre;
+ * toda função que usa uma regra recebe `r` opcional, para continuar pura e testável.
+ */
+export interface RegrasVenda {
+  /** Brinde na N-ésima compra do mês (0 = sem brinde). */
+  brindeNaCompra: number;
+  /** Bônus de indicação por posição no top 3 (bps), ex.: [500, 400, 300]. */
+  bonusPosicaoBps: number[];
+  /** Bônus por semanas seguidas no top 3 (bps), ex.: [500, 700, 900, 1200]. */
+  bonusSemanaBps: number[];
+  /** Indicado conta como "ativo" se comprou nos últimos N dias. */
+  diasIndicadoAtivo: number;
+  /** Margens padrão sobre o custo (quando a pessoa não tem a dela). */
+  margemColaboradorBps: number;
+  margemEntregadorBps: number;
+}
+
+export const REGRAS_PADRAO: RegrasVenda = {
+  brindeNaCompra: BRINDE_NA_COMPRA_DO_MES,
+  bonusPosicaoBps: BONUS_POSICAO_BPS,
+  bonusSemanaBps: BONUS_SEMANA_BPS,
+  diasIndicadoAtivo: DIAS_INDICADO_ATIVO,
+  margemColaboradorBps: 500,
+  margemEntregadorBps: 1000,
+};
+
+/** Junta o que veio do banco com o padrão, descartando valores fora do razoável. */
+export function regrasCom(p: Partial<RegrasVenda> | null | undefined): RegrasVenda {
+  const r = { ...REGRAS_PADRAO };
+  if (!p) return r;
+  const int = (v: unknown, min: number, max: number) => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null);
+  const lista = (v: unknown, n: number) =>
+    Array.isArray(v) && v.length === n && v.every((x) => int(x, 0, 10000) !== null) ? (v as number[]) : null;
+  r.brindeNaCompra = int(p.brindeNaCompra, 0, 31) ?? r.brindeNaCompra;
+  r.bonusPosicaoBps = lista(p.bonusPosicaoBps, 3) ?? r.bonusPosicaoBps;
+  r.bonusSemanaBps = lista(p.bonusSemanaBps, 4) ?? r.bonusSemanaBps;
+  r.diasIndicadoAtivo = int(p.diasIndicadoAtivo, 1, 365) ?? r.diasIndicadoAtivo;
+  r.margemColaboradorBps = int(p.margemColaboradorBps, 0, 10000) ?? r.margemColaboradorBps;
+  r.margemEntregadorBps = int(p.margemEntregadorBps, 0, 10000) ?? r.margemEntregadorBps;
+  return r;
+}
+
 export const ROTULO_STATUS: Record<StatusCliente, string> = {
   sem_compras: "Sem compras",
   novo: "Novo",
@@ -125,16 +168,20 @@ export interface BrindeDoMes {
   /** Já recebeu um brinde neste mês. */
   entregue: boolean;
   faltam: number;
+  /** Em qual compra do mês sai o brinde (0 = sem brinde). */
+  alvo: number;
 }
 
-export function brindeDoMes(todas: readonly CompraCliente[], hoje: DataISO): BrindeDoMes {
+export function brindeDoMes(todas: readonly CompraCliente[], hoje: DataISO, r: RegrasVenda = REGRAS_PADRAO): BrindeDoMes {
   const doMes = todas.filter((c) => mesDe(c.data) === mesDe(hoje));
   const n = doMes.filter((c) => !c.brinde).length;
+  const alvo = r.brindeNaCompra;
   return {
     comprasNoMes: n,
-    ganhou: n >= BRINDE_NA_COMPRA_DO_MES,
+    ganhou: alvo > 0 && n >= alvo,
     entregue: doMes.some((c) => c.brinde),
-    faltam: Math.max(0, BRINDE_NA_COMPRA_DO_MES - n),
+    faltam: alvo > 0 ? Math.max(0, alvo - n) : 0,
+    alvo,
   };
 }
 
@@ -151,7 +198,11 @@ export interface Conquista {
 const MARCOS = [5, 10, 20, 30, 50, 75, 100, 150, 200];
 const DIAS_RETORNO = 30;
 
-export function conquistas(todas: readonly CompraCliente[], indicou: readonly { nome: string; data: DataISO }[] = []): Conquista[] {
+export function conquistas(
+  todas: readonly CompraCliente[],
+  indicou: readonly { nome: string; data: DataISO }[] = [],
+  r: RegrasVenda = REGRAS_PADRAO,
+): Conquista[] {
   const out: Conquista[] = [];
   const porSemana = new Map<string, number>();
   const porMes = new Map<string, number>();
@@ -179,7 +230,7 @@ export function conquistas(todas: readonly CompraCliente[], indicou: readonly { 
     if (MARCOS.includes(total)) add("marco", `${total}ª compra no total`);
     if (ns >= 2) add("semana", `${ns}ª compra na semana`);
     if (nm >= 3) add("mes", `${nm}ª compra no mês`);
-    if (nm === BRINDE_NA_COMPRA_DO_MES) add("premio", `Ganhou direito a brinde (${nm}ª compra do mês)`);
+    if (r.brindeNaCompra > 0 && nm === r.brindeNaCompra) add("premio", `Ganhou direito a brinde (${nm}ª compra do mês)`);
     anterior = c.data;
   }
   for (const i of indicou) out.push({ data: i.data, em: `${i.data}T12:00:00`, tipo: "indicacao", texto: `Indicou ${i.nome}` });
@@ -223,7 +274,12 @@ function ultimasCompras(vendas: readonly VendaResumo[], dia: DataISO): Map<strin
 }
 
 /** Ranking de quem mais indicou clientes que continuam comprando (ativos no dia). */
-export function rankingIndicacoes(pessoas: readonly PessoaIndicacao[], vendas: readonly VendaResumo[], dia: DataISO): LinhaRanking[] {
+export function rankingIndicacoes(
+  pessoas: readonly PessoaIndicacao[],
+  vendas: readonly VendaResumo[],
+  dia: DataISO,
+  r: RegrasVenda = REGRAS_PADRAO,
+): LinhaRanking[] {
   const ultima = ultimasCompras(vendas, dia);
   const porId = new Map(pessoas.map((p) => [p.id, p]));
   const linhas = new Map<string, LinhaRanking>();
@@ -232,7 +288,7 @@ export function rankingIndicacoes(pessoas: readonly PessoaIndicacao[], vendas: r
     const ref = porId.get(p.indicadoPor)!;
     const l = linhas.get(ref.id) ?? { id: ref.id, nome: ref.nome, indicados: [], ativos: 0, posicao: null };
     const u = ultima.get(p.id) ?? null;
-    const ativo = u !== null && diasEntre(u, dia) < DIAS_INDICADO_ATIVO;
+    const ativo = u !== null && diasEntre(u, dia) < r.diasIndicadoAtivo;
     l.indicados.push({ id: p.id, nome: p.nome, ultimaCompra: u, ativo });
     if (ativo) l.ativos++;
     linhas.set(ref.id, l);
@@ -266,8 +322,9 @@ export function bonusIndicacao(
   pessoas: readonly PessoaIndicacao[],
   vendas: readonly VendaResumo[],
   hoje: DataISO,
+  r: RegrasVenda = REGRAS_PADRAO,
 ): BonusIndicacao {
-  const posicaoEm = (dia: DataISO) => rankingIndicacoes(pessoas, vendas, dia).find((l) => l.id === id)?.posicao ?? null;
+  const posicaoEm = (dia: DataISO) => rankingIndicacoes(pessoas, vendas, dia, r).find((l) => l.id === id)?.posicao ?? null;
   const posicao = posicaoEm(hoje);
   if (posicao === null || posicao > 3) return SEM_BONUS(posicao);
 
@@ -277,8 +334,8 @@ export function bonusIndicacao(
     if (p === null || p > 3) break;
     seguidas++;
   }
-  const posicaoBps = BONUS_POSICAO_BPS[posicao - 1] ?? 0;
-  const semanaBps = BONUS_SEMANA_BPS[Math.min(seguidas, BONUS_SEMANA_BPS.length) - 1] ?? 0;
+  const posicaoBps = r.bonusPosicaoBps[posicao - 1] ?? 0;
+  const semanaBps = r.bonusSemanaBps[Math.min(seguidas, r.bonusSemanaBps.length) - 1] ?? 0;
   return { posicao, semanasSeguidas: seguidas, posicaoBps, semanaBps, totalBps: posicaoBps + semanaBps };
 }
 
@@ -310,7 +367,9 @@ export function mensagensPosVenda(i: {
   hoje: DataISO;
   bonusCliente: BonusIndicacao;
   indicador: { nome: string; telefone: string | null; bonus: BonusIndicacao } | null;
+  regras?: RegrasVenda;
 }): Mensagem[] {
+  const alvo = (i.regras ?? REGRAS_PADRAO).brindeNaCompra;
   const nome = primeiroNome(i.cliente.nome);
   const venda = i.compras.find((c) => c.id === i.vendaId);
   if (!venda || venda.brinde) return [];
@@ -320,15 +379,13 @@ export function mensagensPosVenda(i: {
   const out: Mensagem[] = [];
 
   const partes = [`Oi, ${nome}! Obrigado pela compra 🙌`];
-  if (n === BRINDE_NA_COMPRA_DO_MES)
+  if (alvo > 0 && n === alvo)
     partes.push(`Essa foi sua ${ordinal(n)} compra este mês e você ganhou um BRINDE 🎁 Vou separar pra você!`);
-  else if (n > 0 && n < BRINDE_NA_COMPRA_DO_MES)
+  else if (alvo > 0 && n > 0 && n < alvo)
     partes.push(
-      `Essa foi sua ${ordinal(n)} compra este mês. ${
-        BRINDE_NA_COMPRA_DO_MES - n === 1 ? "Na próxima" : `Faltam ${BRINDE_NA_COMPRA_DO_MES - n}`
-      } pra ganhar um brinde 🎁`,
+      `Essa foi sua ${ordinal(n)} compra este mês. ${alvo - n === 1 ? "Na próxima" : `Faltam ${alvo - n}`} pra ganhar um brinde 🎁`,
     );
-  else if (n > BRINDE_NA_COMPRA_DO_MES) partes.push(`Já são ${n} compras este mês, valeu demais pela parceria!`);
+  else if (alvo > 0 && n > alvo) partes.push(`Já são ${n} compras este mês, valeu demais pela parceria!`);
   if (perfil.compras === 1) partes.push("Seja bem-vindo(a)! 🤝");
   if (i.bonusCliente.totalBps)
     partes.push(

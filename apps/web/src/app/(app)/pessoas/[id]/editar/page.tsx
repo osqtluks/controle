@@ -6,19 +6,20 @@ import { Cabecalho, Carregando } from "@/components/ui/pagina";
 import { hojeISO } from "@/lib/datas";
 import { listarPessoas, obterPessoa } from "@/modules/pessoas/dados";
 import { FormPessoa } from "@/modules/pessoas/componentes/form-pessoa";
+import { lerRegras } from "@/modules/ajustes/dados";
 
 export const metadata: Metadata = { title: "Editar pessoa" };
 
 async function Form({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await connection();
-  const [p, pessoas] = await Promise.all([obterPessoa(id), listarPessoas()]);
+  const [p, pessoas, regras] = await Promise.all([obterPessoa(id), listarPessoas(), lerRegras()]);
   if (!p) notFound();
   return (
     <>
       <Cabecalho titulo={`Editar ${p.nome}`} voltar={`/pessoas/${p.id}`} />
       <div className="rounded-xl border border-line bg-card p-4">
-        <FormPessoa pessoa={p} pessoas={pessoas.map((x) => ({ id: x.id, nome: x.nome }))} hoje={hojeISO()} />
+        <FormPessoa pessoa={p} pessoas={pessoas.map((x) => ({ id: x.id, nome: x.nome }))} hoje={hojeISO()} margens={{ colaborador: regras.margemColaboradorBps, entregador: regras.margemEntregadorBps }} />
       </div>
     </>
   );

@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -213,6 +213,39 @@ begin
         'itens', jsonb_build_array(pg_temp.item(pdup, 30, 3000))), kdup);
   r := r || jsonb_build_object('t', 'mesma chave de envio = mesma venda (estoque baixa uma vez só)', 'ok',
     vdup1 = vdup2 and (select estoque_dg from produtos_estoque where id = pdup) = 70);
+
+  -- ── regras de venda: margem padrão do colaborador vem das Regras ──
+  insert into preferencias (owner_id, regras) values (o, '{"margemColaboradorBps": 2000}')
+  on conflict (owner_id) do update set regras = excluded.regras;
+  vcol := registrar_venda(jsonb_build_object('tipo', 'colaborador', 'cliente_id', colab, 'pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pdup, 10, 0))));
+  r := r || jsonb_build_object('t', 'margem padrão do colaborador vem das Regras (20%)', 'ok',
+    (select total_cents = round(custo_cents * 1.2) and margem_bps = 2000 from vendas where id = vcol));
+  t := pg_temp.erro($q$update preferencias set regras = '{"brindeNaCompra": -3}' where owner_id = auth.uid()$q$);
+  r := r || jsonb_build_object('t', 'regra fora da faixa é recusada', 'ok', t like '%regras_validas%', 'msg', t);
+
+  -- ── promoções: registro do uso e limite conferido no banco ──
+  insert into promocoes (owner_id, nome, classe, valor, limite_total)
+  values (o, 'ZZTESTE Promo', 'produtos', '{"tipo":"percent","bps":1000}', 1) returning id into prm;
+  vp1 := registrar_venda_unica(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pdup, 10, 900)),
+        'promocoes', jsonb_build_array(jsonb_build_object('id', prm, 'desconto_cents', 100))), gen_random_uuid());
+  r := r || jsonb_build_object('t', 'venda guarda a promoção usada', 'ok',
+    exists (select 1 from venda_promocoes where venda_id = vp1 and promocao_id = prm and desconto_cents = 100));
+  t := pg_temp.erro(format('select registrar_venda_unica(%L::jsonb, gen_random_uuid())', jsonb_build_object('pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pdup, 10, 900)),
+        'promocoes', jsonb_build_array(jsonb_build_object('id', prm, 'desconto_cents', 100)))));
+  r := r || jsonb_build_object('t', 'promoção com limite de 1 uso esgota', 'ok', t like '%esgotou%', 'msg', t);
+  perform cancelar_venda(vp1);
+  vp2 := registrar_venda_unica(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pdup, 10, 900)),
+        'promocoes', jsonb_build_array(jsonb_build_object('id', prm, 'desconto_cents', 100))), gen_random_uuid());
+  r := r || jsonb_build_object('t', 'cancelar a venda devolve o uso da promoção', 'ok', vp2 is not null);
+  update promocoes set ativa = false where id = prm;
+  t := pg_temp.erro(format('select registrar_venda_unica(%L::jsonb, gen_random_uuid())', jsonb_build_object('pagamento', 'pago',
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pdup, 10, 900)),
+        'promocoes', jsonb_build_array(jsonb_build_object('id', prm, 'desconto_cents', 100)))));
+  r := r || jsonb_build_object('t', 'promoção pausada não entra na venda', 'ok', t like '%indisponível%', 'msg', t);
 
   -- ── segurança: o que o app (papel authenticated) pode e não pode ──
   execute 'set local role authenticated';

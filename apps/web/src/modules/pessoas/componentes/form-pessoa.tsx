@@ -70,11 +70,14 @@ export function FormPessoa({
   pessoas,
   hoje,
   compacto,
+  margens = { colaborador: MARGEM_COLABORADOR_BPS, entregador: MARGEM_ENTREGADOR_BPS },
 }: {
   pessoa?: Pessoa;
   pessoas: { id: string; nome: string }[];
   hoje: string;
   compacto?: boolean;
+  /** Margens padrão das Regras de venda (para mostrar no campo vazio). */
+  margens?: { colaborador: number; entregador: number };
 }) {
   const router = useRouter();
   const [horarios, setHorarios] = useState<HorarioEntrega[]>(pessoa?.horarios_entrega ?? []);
@@ -148,21 +151,21 @@ export function FormPessoa({
         {flags.length > 0 && (
           <div className="grid gap-2 sm:grid-cols-2">
             {flags.includes("colaborador") && (
-              <Campo rotulo="Colaborador compra pelo custo +" dica={`Vazio = ${MARGEM_COLABORADOR_BPS / 100}% (padrão)`}>
+              <Campo rotulo="Colaborador compra pelo custo +" dica={`Vazio = ${margens.colaborador / 100}% (padrão)`}>
                 <Input
                   name="margem_colaborador"
                   inputMode="decimal"
-                  placeholder={String(MARGEM_COLABORADOR_BPS / 100)}
+                  placeholder={String(margens.colaborador / 100)}
                   defaultValue={pessoa?.margem_colaborador_bps != null ? String(pessoa.margem_colaborador_bps / 100).replace(".", ",") : ""}
                 />
               </Campo>
             )}
             {flags.includes("entregador") && (
-              <Campo rotulo="Recebe em produto pelo custo +" dica={`Vazio = ${MARGEM_ENTREGADOR_BPS / 100}% (padrão)`}>
+              <Campo rotulo="Recebe em produto pelo custo +" dica={`Vazio = ${margens.entregador / 100}% (padrão)`}>
                 <Input
                   name="margem_entregador"
                   inputMode="decimal"
-                  placeholder={String(MARGEM_ENTREGADOR_BPS / 100)}
+                  placeholder={String(margens.entregador / 100)}
                   defaultValue={pessoa?.margem_entregador_bps != null ? String(pessoa.margem_entregador_bps / 100).replace(".", ",") : ""}
                 />
               </Campo>

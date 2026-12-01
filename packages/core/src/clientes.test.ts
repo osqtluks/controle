@@ -127,3 +127,30 @@ describe("mensagens", () => {
     expect(ms[1]!.texto).toContain("12%");
   });
 });
+
+describe("regras configuráveis", () => {
+  it("regrasCom aceita valores razoáveis e descarta o resto", async () => {
+    const { regrasCom, REGRAS_PADRAO } = await import("./clientes");
+    expect(regrasCom(null)).toEqual(REGRAS_PADRAO);
+    const r = regrasCom({ brindeNaCompra: 5, bonusPosicaoBps: [800, 600, 400], margemColaboradorBps: 700 });
+    expect(r.brindeNaCompra).toBe(5);
+    expect(r.bonusPosicaoBps).toEqual([800, 600, 400]);
+    expect(r.margemColaboradorBps).toBe(700);
+    const ruim = regrasCom({ brindeNaCompra: -1, bonusPosicaoBps: [1, 2] as number[], diasIndicadoAtivo: 9999 });
+    expect(ruim.brindeNaCompra).toBe(REGRAS_PADRAO.brindeNaCompra);
+    expect(ruim.bonusPosicaoBps).toEqual(REGRAS_PADRAO.bonusPosicaoBps);
+    expect(ruim.diasIndicadoAtivo).toBe(REGRAS_PADRAO.diasIndicadoAtivo);
+  });
+
+  it("brinde na 5ª compra e brinde desligado (0)", async () => {
+    const { brindeDoMes, regrasCom } = await import("./clientes");
+    const compras = [1, 2, 3, 4].map((d) => ({ id: String(d), data: `2026-12-0${d}`, em: `2026-12-0${d}T12:00:00`, totalCents: 1000, brinde: false, itens: [] }));
+    expect(brindeDoMes(compras, "2026-12-10").ganhou).toBe(true);
+    const cinco = brindeDoMes(compras, "2026-12-10", regrasCom({ brindeNaCompra: 5 }));
+    expect(cinco.ganhou).toBe(false);
+    expect(cinco.faltam).toBe(1);
+    const off = brindeDoMes(compras, "2026-12-10", regrasCom({ brindeNaCompra: 0 }));
+    expect(off.ganhou).toBe(false);
+    expect(off.faltam).toBe(0);
+  });
+});

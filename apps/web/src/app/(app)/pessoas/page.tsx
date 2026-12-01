@@ -6,6 +6,7 @@ import { hojeISO } from "@/lib/datas";
 import { listarArquivadas, resumosDePessoas } from "@/modules/pessoas/dados";
 import { BotaoArquivadas } from "@/modules/pessoas/componentes/arquivar-excluir";
 import { FormPessoa } from "@/modules/pessoas/componentes/form-pessoa";
+import { lerRegras } from "@/modules/ajustes/dados";
 import { ListaPessoas } from "@/modules/pessoas/componentes/lista-pessoas";
 
 export const metadata: Metadata = { title: "Pessoas" };
@@ -13,13 +14,13 @@ export const metadata: Metadata = { title: "Pessoas" };
 async function Conteudo() {
   await connection();
   const hoje = hojeISO();
-  const pessoas = await resumosDePessoas(hoje);
+  const [pessoas, regras] = await Promise.all([resumosDePessoas(hoje), lerRegras()]);
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
       <ListaPessoas pessoas={pessoas} />
       <aside className="lg:sticky lg:top-6 lg:self-start">
         <Secao titulo="Nova pessoa">
-          <FormPessoa pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} hoje={hoje} compacto />
+          <FormPessoa pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} hoje={hoje} compacto margens={{ colaborador: regras.margemColaboradorBps, entregador: regras.margemEntregadorBps }} />
         </Secao>
       </aside>
     </div>

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
+import { regrasCom, type RegrasVenda } from "@ct/core";
 import { createClient } from "@/lib/supabase/server";
 import { INTERVALOS_ENTREGA, type Avisos } from "./tipos";
 
@@ -38,4 +39,22 @@ export async function sairDeTodos() {
   const sb = await createClient();
   await sb.auth.signOut({ scope: "global" });
   redirect("/login");
+}
+
+/** Salva as Regras de venda (só campos conhecidos, com faixa conferida; o banco confere de novo). */
+export async function salvarRegras(r: RegrasVenda): Promise<{ ok: true } | { erro: string }> {
+  const limpo = regrasCom(r);
+  // regrasCom descarta o que está fora da faixa: se algo foi descartado, avisa em vez de salvar outro valor.
+  if (JSON.stringify(limpo) !== JSON.stringify({ ...limpo, ...r })) return { erro: "Algum valor está fora do permitido." };
+  const sb = await createClient();
+  const { data: auth } = await sb.auth.getClaims();
+  const uid = auth?.claims?.sub;
+  if (!uid) return { erro: "Sessão expirada." };
+  const { data: atual } = await sb.from("preferencias").select("owner_id").maybeSingle();
+  const { error } = atual
+    ? await sb.from("preferencias").update({ regras: limpo, updated_at: new Date().toISOString() }).eq("owner_id", uid)
+    : await sb.from("preferencias").insert({ owner_id: uid, regras: limpo });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
 }

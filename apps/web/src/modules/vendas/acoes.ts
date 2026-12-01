@@ -1,8 +1,11 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { calcularItem, descontoGeral, descontoParaBanco, parseBRL, parseGrams, ratear } from "@ct/core";
+import { avaliarPromocoes, calcularItem, descontoGeral, descontoParaBanco, parseBRL, parseGrams, ratear } from "@ct/core";
 import { createClient } from "@/lib/supabase/server";
+import { comprasPorCliente } from "@/modules/pessoas/dados";
+import { clientePromo, listarPromocoes, usosPromocoes } from "@/modules/promocoes/dados";
+import { contextoPromo, paraCore } from "@/modules/promocoes/tipos";
 import { lerDesconto, type DescontoDigitado } from "./tipos";
 
 export interface NovaVenda {
@@ -21,6 +24,8 @@ export interface NovaVenda {
   entrega?: { modo: "retirada" | "entrega"; entregador_id: string | null; frete: string } | null;
   /** Mesma chave = mesma venda (evita duplicar em toque duplo ou reenvio). Uma por formulário. */
   chave: string;
+  /** Desliga as promoções automáticas nesta venda. */
+  semPromocoes?: boolean;
 }
 
 export type CupomValido = { id: string; codigo: string; bps: number; restam: number | null };
@@ -51,7 +56,7 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
   const ids = [...new Set(v.itens.map((i) => i.produto_id))];
   const { data: produtos, error: e1 } = await supabase
     .from("produtos")
-    .select("id, nome, faixas")
+    .select("id, nome, faixas, categoria")
     .in("id", ids);
   if (e1) return { erro: e1.message };
   const porId = new Map(produtos.map((p) => [p.id as string, p]));
@@ -87,9 +92,55 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     });
   }
 
+  const especial = v.tipo === "colaborador";
+
+  let frete = 0;
+  if (v.entrega?.modo === "entrega" && v.entrega.frete.trim()) {
+    const f = parseBRL(v.entrega.frete);
+    if (f === null || f < 0) return { erro: "Frete inválido. Ex.: 15,00" };
+    frete = f;
+  }
+
+  // Promoções automáticas (antes do cupom/% geral). Preço especial não leva promoção.
+  const promocoes: { id: string; desconto_cents: number; frete_gratis: boolean }[] = [];
+  if (!especial && !v.semPromocoes) {
+    const [lista, usos] = await Promise.all([listarPromocoes(), usosPromocoes()]);
+    const ativas = lista.filter((x) => x.ativa).map(paraCore);
+    if (ativas.length) {
+      let cli = null;
+      if (v.cliente_id) {
+        const [compras, { data: pes }] = await Promise.all([comprasPorCliente(v.cliente_id), supabase.from("pessoas").select("flags").eq("id", v.cliente_id).maybeSingle()]);
+        cli = clientePromo(v.cliente_id, compras.get(v.cliente_id) ?? [], (pes?.flags as string[] | null) ?? []);
+      }
+      const r = avaliarPromocoes(
+        ativas,
+        itens.map((it, k) => ({
+          chave: String(k),
+          produtoId: it.produto_id,
+          categoria: (porId.get(it.produto_id)?.categoria as string | null) ?? null,
+          dg: it.quantidade_dg,
+          totalCents: it.total_cents,
+          descontoManual: it.desconto_tipo !== "none",
+        })),
+        contextoPromo(cli, usos, frete),
+      );
+      itens.forEach((it, k) => {
+        const d = r.porItem[String(k)] ?? 0;
+        if (!d) return;
+        it.total_cents -= d;
+        it.desconto_cents += d;
+        if (it.desconto_tipo === "none") {
+          it.desconto_tipo = "fixed";
+          it.desconto_valor = d;
+        }
+      });
+      if (r.freteGratis) frete = 0;
+      for (const a of r.aplicadas) promocoes.push({ id: a.id, desconto_cents: a.descontoCents, frete_gratis: a.freteGratis });
+    }
+  }
+
   // Desconto geral (cupom ou %) rateado entre os itens.
   let geral: { tipo: "none" | "cupom" | "percent"; bps: number; cupom_id?: string } = { tipo: "none", bps: 0 };
-  const especial = v.tipo === "colaborador";
   if (especial) {
     // preço especial não leva desconto
   } else if (v.geral.modo === "cupom") {
@@ -105,13 +156,6 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
   const partes = ratear(itens.map((i) => i.total_cents), descontoGeral(soma, geral.bps));
   const itensComRateio = itens.map((i, k) => ({ ...i, desconto_geral_cents: partes[k] ?? 0 }));
 
-  let frete = 0;
-  if (v.entrega?.modo === "entrega" && v.entrega.frete.trim()) {
-    const f = parseBRL(v.entrega.frete);
-    if (f === null || f < 0) return { erro: "Frete inválido. Ex.: 15,00" };
-    frete = f;
-  }
-
   if (!/^[0-9a-f-]{36}$/i.test(v.chave)) return { erro: "Recarregue a página e tente de novo." };
   const { data, error } = await supabase.rpc("registrar_venda_unica", {
     p_chave: v.chave,
@@ -126,6 +170,7 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
       desconto_geral: geral,
       desconto_motivo: geral.tipo === "percent" ? (v.motivoDesconto ?? null) : null,
       itens: itensComRateio,
+      promocoes,
     },
   });
   if (error) return { erro: error.message };

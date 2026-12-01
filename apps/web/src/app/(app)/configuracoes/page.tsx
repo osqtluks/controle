@@ -7,7 +7,8 @@ import { Cabecalho, Carregando, linkBotaoSec, Secao } from "@/components/ui/pagi
 import { formatData, FUSO } from "@/lib/datas";
 import { sair } from "@/app/login/actions";
 import { sairDeTodos } from "@/modules/ajustes/acoes";
-import { contaAtual, lerAvisosCompletos, ultimoBackup, usoArmazenamento } from "@/modules/ajustes/dados";
+import { contaAtual, lerAvisosCompletos, lerRegras, ultimoBackup, usoArmazenamento } from "@/modules/ajustes/dados";
+import { AjustesRegras } from "@/modules/ajustes/componentes/regras";
 import { AjustesAparencia } from "@/modules/ajustes/componentes/aparencia";
 import { AjustesArmazenamento } from "@/modules/ajustes/componentes/armazenamento";
 import { AjustesAvisos } from "@/modules/ajustes/componentes/avisos";
@@ -21,6 +22,11 @@ const dia = (iso: string | null) => (iso ? formatData(new Date(iso).toLocaleDate
 async function Avisos() {
   await connection();
   return <AjustesAvisos inicial={await lerAvisosCompletos()} />;
+}
+
+async function Regras() {
+  await connection();
+  return <AjustesRegras inicial={await lerRegras()} />;
 }
 
 async function Armazenamento() {
@@ -63,7 +69,7 @@ export default function AjustesPage() {
   const versao = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local";
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Cabecalho titulo="Ajustes" sub="Aparência, avisos, armazenamento, backup e conta." />
+      <Cabecalho titulo="Ajustes" sub="Aparência, avisos, regras de venda, armazenamento, backup e conta." />
 
       <Secao titulo="Aparência">
         <AjustesAparencia />
@@ -75,6 +81,12 @@ export default function AjustesPage() {
         </div>
         <Suspense fallback={<Carregando linhas={3} />}>
           <Avisos />
+        </Suspense>
+      </Secao>
+
+      <Secao titulo="Regras de venda">
+        <Suspense fallback={<Carregando linhas={3} />}>
+          <Regras />
         </Suspense>
       </Secao>
 

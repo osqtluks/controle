@@ -1,4 +1,4 @@
-import { MARGEM_COLABORADOR_BPS, MARGEM_ENTREGADOR_BPS, type Flag, type StatusCliente } from "@ct/core";
+import { REGRAS_PADRAO, type Flag, type RegrasVenda, type StatusCliente } from "@ct/core";
 
 export interface HorarioEntrega {
   /** 0 = domingo … 6 = sábado */
@@ -35,9 +35,9 @@ export const FLAGS: { id: Flag; rotulo: string; dica: string; cor: string }[] = 
   { id: "entregador", rotulo: "Entregador", dica: "Faz entregas; pode receber em produto", cor: "bg-fuchsia-500/15 text-fuchsia-300" },
 ];
 
-/** Margem que vale para a pessoa (a dela ou a padrão). */
-export function margemDe(p: Pick<Pessoa, "margem_colaborador_bps" | "margem_entregador_bps">, f: Flag): number {
-  return f === "colaborador" ? (p.margem_colaborador_bps ?? MARGEM_COLABORADOR_BPS) : (p.margem_entregador_bps ?? MARGEM_ENTREGADOR_BPS);
+/** Margem que vale para a pessoa (a dela ou a padrão das Regras de venda). */
+export function margemDe(p: Pick<Pessoa, "margem_colaborador_bps" | "margem_entregador_bps">, f: Flag, r: RegrasVenda = REGRAS_PADRAO): number {
+  return f === "colaborador" ? (p.margem_colaborador_bps ?? r.margemColaboradorBps) : (p.margem_entregador_bps ?? r.margemEntregadorBps);
 }
 
 export const CAMPOS_PESSOA =
