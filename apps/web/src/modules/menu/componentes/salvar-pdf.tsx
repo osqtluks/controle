@@ -9,8 +9,10 @@ import { cn } from "@/lib/cn";
 const CORES = ["bg-red-500", "bg-orange-500", "bg-yellow-400", "bg-lime-400", "bg-emerald-500"];
 const aleatorio = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
-/** Nome padrão: dois caracteres invisíveis (U+206C), para um arquivo de nome neutro. */
-export const NOME_INVISIVEL = String.fromCharCode(0x206c, 0x206c);
+/** Nome padrão: um caractere invisível (U+206C), igual ao arquivo de exemplo; nome neutro, sem extensão. */
+export const NOME_INVISIVEL = String.fromCharCode(0x206c);
+/** Caracteres de formatação invisíveis (Cf), que o navegador troca por "_" quando o site sugere o nome. */
+const TEM_INVISIVEL = /\p{Cf}/u;
 
 type Destino = { createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> };
 type JanelaSalvar = (o: { suggestedName?: string }) => Promise<Destino>;
@@ -113,6 +115,12 @@ export function SalvarPdf({
     if (!ok) return;
     const base = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\.pdf$/i, "") || NOME_INVISIVEL;
     const nomeFinal = semExtensao ? base : `${base}.pdf`;
+    // O Chrome troca caracteres invisíveis (categoria Cf, como U+206C) por "_" no nome que o SITE sugere,
+    // mas respeita o que a pessoa cola na janela. Então o nome vai para a área de transferência.
+    if (TEM_INVISIVEL.test(nomeFinal)) {
+      navigator.clipboard?.writeText(nomeFinal).catch(() => {});
+      toast.info("Nome invisível copiado. Na janela de salvar, apague o “_” e cole com Ctrl+V.", { duration: 12_000 });
+    }
     // Primeiro a janela (ainda dentro do clique); só depois gera o PDF, que leva alguns segundos.
     const destino = await escolherDestino(nomeFinal);
     if (destino === "cancelou") return;
@@ -167,13 +175,13 @@ export function SalvarPdf({
             type="button"
             onClick={() => setNome(NOME_INVISIVEL)}
             className="shrink-0 rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-fg"
-            title="Volta ao nome invisível (dois caracteres U+206C)"
+            title="Volta ao nome invisível (caractere U+206C)"
           >
             Invisível
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
-          <span>{nome === NOME_INVISIVEL ? "Nome invisível (o arquivo aparece sem nome)." : nome ? `Arquivo: ${nome}${semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
+          <span>{nome === NOME_INVISIVEL ? "Nome invisível. No Chrome: ao salvar, cole o nome (Ctrl+V) na janela." : nome ? `Arquivo: ${nome}${semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
           <label className="flex items-center gap-1.5">
             <input type="checkbox" checked={semExtensao} onChange={(e) => setSemExtensao(e.target.checked)} />
             Salvar sem extensão
