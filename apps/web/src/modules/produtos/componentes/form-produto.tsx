@@ -7,6 +7,7 @@ import { Botao, Campo, Erro, Input, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { comprimirImagem } from "@/lib/imagem";
 import { CamposPreco } from "./campos-preco";
+import { RecortarFoto } from "./recortar-foto";
 import { tabelaDe } from "../tipos";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 import { ReguaNiveis, errosDeNivel } from "./regua-niveis";
@@ -37,6 +38,8 @@ export function FormProduto({
   const [foto, setFoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(produto?.foto_url ?? null);
   const [processando, setProcessando] = useState(false);
+  /** Foto escolhida, esperando a escolha no diálogo (original ou sem fundo). */
+  const [escolhida, setEscolhida] = useState<File | null>(null);
   const [lim, setLim] = useState<Record<keyof StockThresholds, string>>({
     cheio: produto ? g(produto.lim_cheio_dg) : "50",
     metade: produto ? g(produto.lim_metade_dg) : "25",
@@ -53,12 +56,18 @@ export function FormProduto({
   };
   const errosLim = errosDeNivel(limDg);
 
-  async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
+  function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
-    if (!f) return;
+    e.target.value = "";
+    if (f) setEscolhida(f);
+  }
+
+  /** Sem fundo: usa o recorte como veio (WebP/PNG com transparência). Original: reduz para JPEG. */
+  async function usarFoto(f: Blob, semFundo: boolean) {
+    setEscolhida(null);
     setProcessando(true);
     try {
-      const c = await comprimirImagem(f);
+      const c = semFundo ? new File([f], f.type === "image/png" ? "foto.png" : "foto.webp", { type: f.type }) : await comprimirImagem(f as File);
       setFoto(c);
       setPreview(URL.createObjectURL(c));
     } finally {
@@ -89,6 +98,7 @@ export function FormProduto({
           )}
           <input name="foto_original" type="file" accept="image/*" className="sr-only" onChange={escolherFoto} />
         </label>
+        {escolhida && <RecortarFoto arquivo={escolhida} onUsar={usarFoto} onCancelar={() => setEscolhida(null)} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo rotulo="Nome *" className="sm:col-span-2">
             <Input name="nome" required defaultValue={produto?.nome} maxLength={120} />
