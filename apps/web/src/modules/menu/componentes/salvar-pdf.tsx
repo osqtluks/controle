@@ -9,6 +9,40 @@ import { cn } from "@/lib/cn";
 const CORES = ["bg-red-500", "bg-orange-500", "bg-yellow-400", "bg-lime-400", "bg-emerald-500"];
 const aleatorio = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
+/** Nome padrão: dois caracteres invisíveis (U+206C), para um arquivo de nome neutro. */
+export const NOME_INVISIVEL = String.fromCharCode(0x206c, 0x206c);
+
+type JanelaSalvar = (o: { suggestedName?: string }) => Promise<{ createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }>;
+
+/**
+ * Salva o arquivo. Onde o navegador permite (Chrome/Edge no computador), abre a janela "Salvar como"
+ * sem filtro de tipo ("Todos os arquivos") e grava exatamente o nome escolhido, mesmo sem extensão.
+ * Nos outros (celular, Firefox, Safari) usa o download comum, que pode acrescentar ".pdf" por conta própria.
+ * Retorna false se a pessoa cancelou a janela.
+ */
+async function salvarArquivo(blob: Blob, nome: string): Promise<boolean> {
+  const salvarComo = (window as unknown as { showSaveFilePicker?: JanelaSalvar }).showSaveFilePicker;
+  if (salvarComo) {
+    try {
+      const arq = await salvarComo({ suggestedName: nome });
+      const w = await arq.createWritable();
+      await w.write(blob);
+      await w.close();
+      return true;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return false;
+      // Nome recusado pela janela (ex.: só invisíveis em algum sistema): cai no download comum.
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return true;
+}
+
 /** Altura máxima de página no PDF (200 polegadas = 14400 pt). */
 const PAGINA_MAX = 14400;
 
@@ -44,16 +78,16 @@ async function montarPdf(jpg: ArrayBuffer, senha: string, titulo: string): Promi
 
 export function SalvarPdf({
   titulo,
-  nomeArquivo,
   capturarJpg,
   onFechar,
 }: {
   titulo: string;
-  nomeArquivo: string;
   capturarJpg: () => Promise<ArrayBuffer>;
   onFechar: () => void;
 }) {
   const [senha, setSenha] = useState("");
+  const [nome, setNome] = useState(NOME_INVISIVEL);
+  const [semExtensao, setSemExtensao] = useState(true);
   const [ver, setVer] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -82,13 +116,11 @@ export function SalvarPdf({
     try {
       const jpg = await capturarJpg();
       const bytes = await montarPdf(jpg, senha, titulo);
-      const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = nomeArquivo;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      // Sem extensão: tipo genérico, para o navegador não "corrigir" o nome com .pdf.
+      const blob = new Blob([bytes as BlobPart], { type: semExtensao ? "application/octet-stream" : "application/pdf" });
+      const base = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\.pdf$/i, "") || NOME_INVISIVEL;
+      const salvo = await salvarArquivo(blob, semExtensao ? base : `${base}.pdf`);
+      if (!salvo) return;
       toast.success("PDF protegido salvo. Guarde a senha: sem ela ninguém abre, nem você.");
       setSenha("");
       onFechar();
@@ -111,6 +143,34 @@ export function SalvarPdf({
         <button type="button" onClick={onFechar} className="rounded p-1 text-muted hover:text-fg" aria-label="Fechar">
           <X size={16} />
         </button>
+      </div>
+
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            spellCheck={false}
+            aria-label="Nome do arquivo"
+            placeholder="Nome do arquivo"
+            className="min-w-0 flex-1 rounded-lg border border-line bg-black/30 px-3 py-2 font-mono text-sm outline-none focus:border-accent/60"
+          />
+          <button
+            type="button"
+            onClick={() => setNome(NOME_INVISIVEL)}
+            className="shrink-0 rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-fg"
+            title="Volta ao nome invisível (dois caracteres U+206C)"
+          >
+            Invisível
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+          <span>{nome === NOME_INVISIVEL ? "Nome invisível (o arquivo aparece sem nome)." : nome ? `Arquivo: ${nome}${semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={semExtensao} onChange={(e) => setSemExtensao(e.target.checked)} />
+            Salvar sem extensão
+          </label>
+        </div>
       </div>
 
       <div className="flex gap-2">

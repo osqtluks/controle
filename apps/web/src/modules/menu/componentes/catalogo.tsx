@@ -235,7 +235,7 @@ export function Catalogo({
       </div>
       {pdfAberto && !personalizando && (
         <div className="mx-auto max-w-xl">
-          <SalvarPdf titulo={titulo} nomeArquivo={`cardapio-${hojeISO()}.pdf`} capturarJpg={capturarJpg} onFechar={() => setPdfAberto(false)} />
+          <SalvarPdf titulo={titulo} capturarJpg={capturarJpg} onFechar={() => setPdfAberto(false)} />
         </div>
       )}
       {personalizando && (
