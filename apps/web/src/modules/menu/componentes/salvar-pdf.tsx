@@ -136,6 +136,11 @@ export function SalvarPdf({
         await w.close();
       } else {
         baixar(blob, nomeFinal);
+        // Sem a janela "Salvar como" (celular, Firefox, Safari, navegadores embutidos): diz onde foi parar.
+        toast.info(
+          "Este navegador não tem a janela de salvar: o arquivo foi direto para Downloads (o nome pode aparecer como “_”). Renomeie colando o nome copiado.",
+          { duration: 15_000 },
+        );
       }
       toast.success("PDF protegido salvo. Guarde a senha: sem ela ninguém abre, nem você.");
       setSenha("");
