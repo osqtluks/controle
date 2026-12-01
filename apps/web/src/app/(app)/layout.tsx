@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Toaster } from "sonner";
 import { BottomNav, BottomNavView, Sidebar, SidebarView } from "@/components/shell/nav";
+import { SoltarImagem } from "@/components/soltar-imagem";
 import { AtalhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
 
 // Área logada. Quem não tem sessão é barrado antes, no `src/proxy.ts`,
@@ -18,6 +19,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       {/* Avisos (ex.: "foi para a Lixeira · Desfazer"); no celular, acima da barra inferior. */}
       <AtalhoDiscreto />
+      {/* Arrastar/colar imagem em qualquer página com campo de foto. */}
+      <SoltarImagem />
       <Toaster theme="dark" position="bottom-center" richColors closeButton mobileOffset={{ bottom: 80 }} />
     </>
   );
