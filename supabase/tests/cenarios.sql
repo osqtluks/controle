@@ -29,6 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
+  pz uuid; exz uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -178,6 +179,23 @@ begin
   r := r || jsonb_build_object('t', 'não estorna duas vezes', 'ok', t is not null, 'msg', t);
   t := pg_temp.erro(format($q$insert into fin_lancamentos (owner_id, tipo, carteira_id, valor_cents, data) values (%L, 'transferencia', %L, 100, current_date)$q$, o, car));
   r := r || jsonb_build_object('t', 'transferência exige carteira de destino', 'ok', t is not null, 'msg', t);
+
+  -- ── pessoas: arquivar ("gelo") e excluir com desfazer ──
+  t := pg_temp.erro(format('select excluir_pessoa(%L)', cli));
+  r := r || jsonb_build_object('t', 'não exclui pessoa com conta em aberto', 'ok', t like '%contas em aberto%', 'msg', t);
+  insert into pessoas (owner_id, nome) values (o, 'ZZTESTE Gelo') returning id into pz;
+  update pessoas set arquivada = true where id = pz;
+  r := r || jsonb_build_object('t', 'arquivar tira da lista mas não exclui', 'ok', (select arquivada and excluida_em is null from pessoas where id = pz));
+  exz := excluir_pessoa(pz);
+  r := r || jsonb_build_object('t', 'excluir pessoa registra em Exclusões', 'ok',
+    (select entidade = 'pessoa' and restaurado_em is null from exclusoes where id = exz) and (select excluida_em is not null from pessoas where id = pz));
+  update pessoas set arquivada = false where id = pz;
+  r := r || jsonb_build_object('t', 'pessoa excluída não volta por desarquivar', 'ok', (select arquivada from pessoas where id = pz));
+  perform restaurar_exclusao(exz);
+  r := r || jsonb_build_object('t', 'desfazer exclusão volta como estava (arquivada)', 'ok',
+    (select arquivada and excluida_em is null from pessoas where id = pz) and (select restaurado_em is not null from exclusoes where id = exz));
+  t := pg_temp.erro(format('select restaurar_exclusao(%L)', exz));
+  r := r || jsonb_build_object('t', 'não desfaz a mesma exclusão duas vezes', 'ok', t is not null, 'msg', t);
 
   -- ── segurança: o que o app (papel authenticated) pode e não pode ──
   execute 'set local role authenticated';

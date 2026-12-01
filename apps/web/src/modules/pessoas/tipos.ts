@@ -24,6 +24,10 @@ export interface Pessoa {
   margem_colaborador_bps: number | null;
   margem_entregador_bps: number | null;
   created_at: string;
+  /** "Gelo": some das listas, mas continua acessível pela lista de arquivadas. */
+  arquivada: boolean;
+  /** Excluída: some de tudo; volta pelo Histórico de exclusões. */
+  excluida_em: string | null;
 }
 
 export const FLAGS: { id: Flag; rotulo: string; dica: string; cor: string }[] = [
@@ -37,7 +41,7 @@ export function margemDe(p: Pick<Pessoa, "margem_colaborador_bps" | "margem_entr
 }
 
 export const CAMPOS_PESSOA =
-  "id, nome, apelido, tipo, telefone, observacoes, endereco, referencia, horarios_entrega, aniversario, indicado_por, indicado_em, flags, margem_colaborador_bps, margem_entregador_bps, created_at";
+  "id, nome, apelido, tipo, telefone, observacoes, endereco, referencia, horarios_entrega, aniversario, indicado_por, indicado_em, flags, margem_colaborador_bps, margem_entregador_bps, created_at, arquivada, excluida_em";
 
 export const TIPO_PESSOA: Record<Pessoa["tipo"], string> = {
   cliente: "Cliente",

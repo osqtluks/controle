@@ -133,3 +133,35 @@ export async function recriarAnotacao(a: Anotacao) {
   if (error) throw new Error(error.message);
   refresh();
 }
+
+// ── Arquivar ("dar um gelo") e excluir ──
+
+/** Arquiva (some das listas e seletores) ou desarquiva. */
+export async function arquivarPessoa(id: string, arquivar: boolean): Promise<void> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pessoas")
+    .update({ arquivada: arquivar, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("excluida_em", null)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Pessoa não encontrada (ou já excluída).");
+  refresh();
+}
+
+/** Exclui (some de tudo; vendas e contas antigas não mudam). Retorna o id da exclusão para "Desfazer". */
+export async function excluirPessoa(id: string): Promise<{ exclusao: string } | { erro: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("excluir_pessoa", { p_id: id });
+  if (error) return { erro: error.message };
+  refresh();
+  return { exclusao: data as string };
+}
+
+export async function desfazerExclusaoPessoa(exclusao: string): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("restaurar_exclusao", { p_exclusao: exclusao });
+  if (error) throw new Error(error.message);
+  refresh();
+}

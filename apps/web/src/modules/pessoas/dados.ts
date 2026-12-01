@@ -25,6 +25,19 @@ export async function listarPessoas(filtro?: "fornecedores" | "clientes"): Promi
   return (data ?? []) as Pessoa[];
 }
 
+/** Pessoas "no gelo" (arquivadas, não excluídas). */
+export async function listarArquivadas(): Promise<Pick<Pessoa, "id" | "nome" | "apelido" | "tipo">[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pessoas")
+    .select("id, nome, apelido, tipo")
+    .eq("arquivada", true)
+    .is("excluida_em", null)
+    .order("nome");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 export async function obterPessoa(id: string): Promise<Pessoa | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("pessoas").select(CAMPOS_PESSOA).eq("id", id).maybeSingle();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Download, Paintbrush, Share2 } from "lucide-react";
+import { Download, FileLock2, Paintbrush, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatGrams, ordenarFaixas, stockLevel } from "@ct/core";
 import { ControleOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
@@ -15,6 +15,7 @@ import { salvarPrefsMenu } from "../acoes";
 import type { DescricaoVitrine, PrefsMenu } from "../tipos";
 import { EscolherDescricao } from "./escolher-descricao";
 import { CardCardapio } from "./card-cardapio";
+import { SalvarPdf } from "./salvar-pdf";
 
 const ORDEM: OpcaoOrdem<ProdutoCardDados>[] = [
   { id: "estilo", rotulo: "Premium primeiro", valor: (p) => ({ premium: 0, top: 1, simples: 2 })[p.menu_estilo] },
@@ -118,6 +119,7 @@ export function Catalogo({
   const [subtitulo, setSubtitulo] = useState(prefs.subtitulo);
   const [mostrarEstoque, setMostrarEstoque] = useState(prefs.mostrar_estoque);
   const [gerando, setGerando] = useState(false);
+  const [pdfAberto, setPdfAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   const visiveis = useMemo(
@@ -131,20 +133,30 @@ export function Catalogo({
     salvarPrefsMenu(novo).catch((e: Error) => toast.error(e.message));
   }
 
+  /** Opções de captura: o clone herda a margem do mx-auto e sai deslocado/cortado; na imagem não tem margem. */
+  const opcoesCaptura = {
+    pixelRatio: 2,
+    cacheBust: true,
+    backgroundColor: "#0b0d10",
+    style: { margin: "0" },
+    filter: (n: HTMLElement) => !(n instanceof HTMLElement && n.dataset.naoExportar !== undefined),
+  };
+
+  /** Cardápio inteiro em JPG (para o PDF protegido). */
+  async function capturarJpg(): Promise<ArrayBuffer> {
+    if (!ref.current) throw new Error("Cardápio não encontrado.");
+    const { toJpeg } = await import("html-to-image");
+    const url = await toJpeg(ref.current, { ...opcoesCaptura, quality: 0.92 });
+    return (await fetch(url)).arrayBuffer();
+  }
+
   /** Gera uma imagem do catálogo inteiro (mesmo maior que a tela) e compartilha/baixa. */
   async function exportar(modo: "compartilhar" | "baixar") {
     if (!ref.current) return;
     setGerando(true);
     try {
       const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(ref.current, {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: "#0b0d10",
-        // o clone herda a margem do mx-auto e sai deslocado/cortado; na imagem não tem margem.
-        style: { margin: "0" },
-        filter: (n) => !(n instanceof HTMLElement && n.dataset.naoExportar !== undefined),
-      });
+      const blob = await toBlob(ref.current, opcoesCaptura);
       if (!blob) throw new Error("Não consegui gerar a imagem.");
       const nome = `cardapio-${hojeISO()}.png`;
       const arquivo = new File([blob], nome, { type: "image/png" });
@@ -189,6 +201,18 @@ export function Catalogo({
           </button>
           <button
             type="button"
+            onClick={() => setPdfAberto((v) => !v)}
+            disabled={gerando || personalizando}
+            title="Salvar o cardápio inteiro em PDF com senha"
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50",
+              pdfAberto ? "border-accent/50 bg-accent/10 text-accent" : "border-line bg-card text-muted",
+            )}
+          >
+            <FileLock2 size={16} /> PDF com senha
+          </button>
+          <button
+            type="button"
             onClick={() => setPersonalizando((v) => !v)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm",
@@ -209,6 +233,11 @@ export function Catalogo({
           <ControleOrdem opcoes={ORDEM} {...ord} />
         </div>
       </div>
+      {pdfAberto && !personalizando && (
+        <div className="mx-auto max-w-xl">
+          <SalvarPdf titulo={titulo} nomeArquivo={`cardapio-${hojeISO()}.pdf`} capturarJpg={capturarJpg} onFechar={() => setPdfAberto(false)} />
+        </div>
+      )}
       {personalizando && (
         <p className="text-xs text-muted">
           Escolha o estilo de cada card, a faixa em destaque e um selo. Os controles tracejados não aparecem na imagem.

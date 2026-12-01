@@ -21,9 +21,10 @@ import {
 } from "@ct/core";
 import { Cabecalho, Carregando, linkBotao, linkBotaoSec, Secao } from "@/components/ui/pagina";
 import { cn } from "@/lib/cn";
-import { formatData, hojeISO } from "@/lib/datas";
+import { formatData, FUSO, hojeISO } from "@/lib/datas";
 import { listarProdutos } from "@/modules/produtos/dados";
-import { dadosIndicacoes } from "@/modules/pessoas/dados";
+import { dadosIndicacoes, obterPessoa } from "@/modules/pessoas/dados";
+import { ArquivarExcluir } from "@/modules/pessoas/componentes/arquivar-excluir";
 import { ComprasCliente } from "@/modules/pessoas/componentes/compras-cliente";
 import { TudoQueRolou } from "@/modules/pessoas/componentes/tudo-que-rolou";
 import { linhaDoTempo } from "@/modules/pessoas/linha-do-tempo";
@@ -73,7 +74,8 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const hoje = hojeISO();
   const [{ pessoas, base, vendas, compras }, produtos] = await Promise.all([dadosIndicacoes(), listarProdutos()]);
-  const p = pessoas.find((x) => x.id === id);
+  // Arquivada não está na lista normal, mas a página dela continua abrindo.
+  const p = pessoas.find((x) => x.id === id) ?? (await obterPessoa(id));
   if (!p) notFound();
 
   const cs = compras.get(p.id) ?? [];
@@ -109,9 +111,26 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
             <Link href={`/pessoas/${p.id}/editar`} className={linkBotaoSec}>
               <Pencil size={15} /> Editar
             </Link>
+            {!p.excluida_em && <ArquivarExcluir id={p.id} nome={p.nome} arquivada={p.arquivada} />}
           </>
         }
       />
+
+      {p.excluida_em ? (
+        <p className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          Pessoa excluída em {formatData(new Date(p.excluida_em).toLocaleDateString("en-CA", { timeZone: FUSO }))}. Para trazer de volta, use{" "}
+          <Link href="/exclusoes" className="underline">
+            Histórico de exclusões
+          </Link>
+          .
+        </p>
+      ) : (
+        p.arquivada && (
+          <p className="mb-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
+            ❄️ Arquivada (no gelo): não aparece nas listas nem nos seletores. Toque em “Desarquivar” para trazer de volta.
+          </p>
+        )
+      )}
 
       {cliente && (
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
