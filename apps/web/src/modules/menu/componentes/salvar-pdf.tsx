@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Eye, EyeOff, FileLock2, RefreshCw, X } from "lucide-react";
+import { Check, Copy, Download, Eye, EyeOff, FileLock2, RefreshCw, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import { forcaSenha, gerarSenha, SENHA_MINIMA, senhaAceitavel } from "@ct/core";
 import { cn } from "@/lib/cn";
@@ -92,7 +92,30 @@ export function SalvarPdf({
   const [ver, setVer] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  /** PDF já gerado, esperando o toque em Compartilhar/Baixar (celular: o compartilhar precisa de um toque novo). */
+  const [pronto, setPronto] = useState<File | null>(null);
   const f = forcaSenha(senha);
+
+  async function compartilhar() {
+    if (!pronto) return;
+    try {
+      await navigator.share({ files: [pronto], title: titulo });
+      setPronto(null);
+      setSenha("");
+      onFechar();
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") toast.error(`Não deu para compartilhar (${(e as Error).message}). Use Baixar.`);
+    }
+  }
+
+  function baixarPronto() {
+    if (!pronto) return;
+    baixar(pronto, pronto.name);
+    toast.info("Foi para Downloads (o nome pode aparecer como “_.pdf”). Renomeie colando o nome copiado.", { duration: 15_000 });
+    setPronto(null);
+    setSenha("");
+    onFechar();
+  }
   const ok = senhaAceitavel(senha);
 
   function sugerir() {
@@ -114,12 +137,20 @@ export function SalvarPdf({
     e.preventDefault();
     if (!ok) return;
     const base = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\.pdf$/i, "") || NOME_INVISIVEL;
-    const nomeFinal = semExtensao ? base : `${base}.pdf`;
-    // O Chrome troca caracteres invisíveis (categoria Cf, como U+206C) por "_" no nome que o SITE sugere,
-    // mas respeita o que a pessoa cola na janela. Então o nome vai para a área de transferência.
+    // Com a janela "Salvar como" (Chrome/Edge no PC) dá para salvar sem extensão. Sem ela (celular),
+    // o arquivo PRECISA ir como .pdf: sem extensão o Android chama de ".bin" e não abre.
+    const temJanela = "showSaveFilePicker" in window;
+    const nomeFinal = temJanela && semExtensao ? base : `${base}.pdf`;
+    // O navegador troca caracteres invisíveis (categoria Cf, como U+206C) por "_" no nome que o SITE sugere,
+    // mas respeita o que a pessoa cola. Então o nome certo vai para a área de transferência.
     if (TEM_INVISIVEL.test(nomeFinal)) {
       navigator.clipboard?.writeText(nomeFinal).catch(() => {});
-      toast.info("Nome invisível copiado. Na janela de salvar, apague o “_” e cole com Ctrl+V.", { duration: 12_000 });
+      toast.info(
+        temJanela
+          ? "Nome invisível copiado. Na janela de salvar, apague o “_” e cole com Ctrl+V."
+          : "Nome invisível + “.pdf” copiado. Para renomear, apague o nome e cole.",
+        { duration: 12_000 },
+      );
     }
     // Primeiro a janela (ainda dentro do clique); só depois gera o PDF, que leva alguns segundos.
     const destino = await escolherDestino(nomeFinal);
@@ -129,22 +160,28 @@ export function SalvarPdf({
       const jpg = await capturarJpg();
       const bytes = await montarPdf(jpg, senha, titulo);
       // Sem extensão: tipo genérico, para o navegador não "corrigir" o nome com .pdf.
-      const blob = new Blob([bytes as BlobPart], { type: semExtensao ? "application/octet-stream" : "application/pdf" });
+      const semExt = !nomeFinal.toLowerCase().endsWith(".pdf");
+      const blob = new Blob([bytes as BlobPart], { type: semExt ? "application/octet-stream" : "application/pdf" });
       if (destino) {
         const w = await destino.createWritable();
         await w.write(blob);
         await w.close();
+        toast.success("PDF protegido salvo. Guarde a senha: sem ela ninguém abre, nem você.");
+        setSenha("");
+        onFechar();
+        return;
+      }
+      // Sem a janela (celular): oferece Compartilhar (WhatsApp, Drive, Arquivos...) ou Baixar.
+      const arquivo = new File([blob], nomeFinal, { type: "application/pdf" });
+      if (navigator.canShare?.({ files: [arquivo] })) {
+        setPronto(arquivo);
+        toast.success("PDF pronto. Toque em Compartilhar ou Baixar.");
       } else {
         baixar(blob, nomeFinal);
-        // Sem a janela "Salvar como" (celular, Firefox, Safari, navegadores embutidos): diz onde foi parar.
-        toast.info(
-          "Este navegador não tem a janela de salvar: o arquivo foi direto para Downloads (o nome pode aparecer como “_”). Renomeie colando o nome copiado.",
-          { duration: 15_000 },
-        );
+        toast.info("O arquivo foi para Downloads (o nome pode aparecer como “_.pdf”). Renomeie colando o nome copiado.", { duration: 15_000 });
+        setSenha("");
+        onFechar();
       }
-      toast.success("PDF protegido salvo. Guarde a senha: sem ela ninguém abre, nem você.");
-      setSenha("");
-      onFechar();
     } catch (err) {
       toast.error((err as Error).message || "Falha ao gerar o PDF.");
     } finally {
@@ -189,7 +226,7 @@ export function SalvarPdf({
           <span>{nome === NOME_INVISIVEL ? "Nome invisível. No Chrome: ao salvar, cole o nome (Ctrl+V) na janela." : nome ? `Arquivo: ${nome}${semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
           <label className="flex items-center gap-1.5">
             <input type="checkbox" checked={semExtensao} onChange={(e) => setSemExtensao(e.target.checked)} />
-            Salvar sem extensão
+            Salvar sem extensão (só no PC)
           </label>
         </div>
       </div>
@@ -246,13 +283,28 @@ export function SalvarPdf({
         </div>
       )}
 
-      <button
-        type="submit"
-        disabled={!ok || gerando}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-40"
-      >
-        <FileLock2 size={16} /> {gerando ? "Gerando PDF…" : "Salvar PDF protegido"}
-      </button>
+      {pronto ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={compartilhar}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black"
+          >
+            <Share2 size={16} /> Compartilhar
+          </button>
+          <button type="button" onClick={baixarPronto} className="inline-flex items-center justify-center gap-2 rounded-lg border border-line px-4 py-2 text-sm text-muted hover:text-fg">
+            <Download size={16} /> Baixar
+          </button>
+        </div>
+      ) : (
+        <button
+          type="submit"
+          disabled={!ok || gerando}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-40"
+        >
+          <FileLock2 size={16} /> {gerando ? "Gerando PDF…" : "Salvar PDF protegido"}
+        </button>
+      )}
     </form>
   );
 }
