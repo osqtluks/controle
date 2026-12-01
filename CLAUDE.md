@@ -6,7 +6,7 @@ Sistema pessoal (1 usuário) de vendas, estoque, contas a pagar/receber, calend�
 - `packages/core` — regras de negócio PURAS (sem React, sem banco). Todo cálculo mora aqui e tem teste.
 - `apps/web` — Next.js 16 (App Router, `cacheComponents` ligado) + Tailwind 4. Só tela e acesso a dados.
 - `apps/web/src/modules/registry.ts` — lista de módulos (menu, fase, pronto/em breve). Módulo novo entra aqui.
-- `apps/web/src/app/[modulo]` — página "em breve" para módulos sem rota própria.
+- Todo módulo tem rota própria em `apps/web/src/app/(app)/<slug>`. (A página genérica "em breve" foi removida quando o último módulo ficou pronto; recrie-a se voltar a ter módulo planejado.)
 
 ## Regras que não se quebram
 - Dinheiro: inteiro em **centavos** (`Cents`). Nunca float.

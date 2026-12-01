@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Toaster } from "sonner";
 import { BottomNav, BottomNavView, Sidebar, SidebarView } from "@/components/shell/nav";
+import { AtalhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
 
 // Área logada. Quem não tem sessão é barrado antes, no `src/proxy.ts`,
 // e os dados em si são protegidos por RLS no banco.
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <BottomNav />
       </Suspense>
       {/* Avisos (ex.: "foi para a Lixeira · Desfazer"); no celular, acima da barra inferior. */}
+      <AtalhoDiscreto />
       <Toaster theme="dark" position="bottom-center" richColors closeButton mobileOffset={{ bottom: 80 }} />
     </>
   );

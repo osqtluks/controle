@@ -134,10 +134,13 @@ export async function salvarAvisos(a: { resumo_ativo: boolean; resumo_hora: stri
   const { data: auth } = await sb.auth.getClaims();
   const uid = auth?.claims?.sub;
   if (!uid) return { erro: "Sessão expirada." };
-  const { data: atual } = await sb.from("preferencias").select("owner_id").maybeSingle();
+  // Junta com o que já existe (os Ajustes guardam outras chaves no mesmo lugar).
+  const { data: atual } = await sb.from("preferencias").select("owner_id, avisos").maybeSingle();
+  // Campos explícitos e tipados (nunca o objeto do cliente inteiro).
+  const avisos = { ...((atual?.avisos as Record<string, unknown>) ?? {}), resumo_ativo: a.resumo_ativo === true, resumo_hora: a.resumo_hora };
   const { error } = atual
-    ? await sb.from("preferencias").update({ avisos: a }).eq("owner_id", uid)
-    : await sb.from("preferencias").insert({ owner_id: uid, avisos: a });
+    ? await sb.from("preferencias").update({ avisos }).eq("owner_id", uid)
+    : await sb.from("preferencias").insert({ owner_id: uid, avisos });
   if (error) return { erro: error.message };
   refresh();
   return { ok: true };

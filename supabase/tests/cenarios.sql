@@ -197,6 +197,12 @@ begin
   t := pg_temp.erro(format('select restaurar_exclusao(%L)', exz));
   r := r || jsonb_build_object('t', 'não desfaz a mesma exclusão duas vezes', 'ok', t is not null, 'msg', t);
 
+  -- ── avisos: valor inválido não entra (derrubaria os avisos de todos) ──
+  t := pg_temp.erro(format($q$insert into preferencias (owner_id, avisos) values (%L, '{"resumo_ativo": "x"}') on conflict (owner_id) do update set avisos = excluded.avisos$q$, o));
+  r := r || jsonb_build_object('t', 'preferência de aviso inválida é recusada', 'ok', t like '%avisos_validos%', 'msg', t);
+  t := pg_temp.erro(format($q$insert into preferencias (owner_id, avisos) values (%L, '{"entregas_min": 1}') on conflict (owner_id) do update set avisos = excluded.avisos$q$, o));
+  r := r || jsonb_build_object('t', 'intervalo de aviso fora de 5–120 min é recusado', 'ok', t like '%avisos_validos%', 'msg', t);
+
   -- ── segurança: o que o app (papel authenticated) pode e não pode ──
   execute 'set local role authenticated';
   t := pg_temp.erro(format('update fin_lancamentos set valor_cents = 1 where id = %L', lan));

@@ -45,7 +45,7 @@ export const MODULOS: Modulo[] = [
   { slug: "financas", label: "Finanças", icon: Wallet, fase: 9, pronto: true, resumo: "Carteiras, gastos, orçamento e balanço" },
   { slug: "cultivo", label: "Cultivo", icon: Leaf, fase: 10, pronto: true, resumo: "Plantas, diário, medições e desenho do espaço" },
   { slug: "exclusoes", label: "Exclusões", icon: History, fase: 1, pronto: true, resumo: "Histórico de exclusões e restauração" },
-  { slug: "configuracoes", label: "Ajustes", icon: Settings, fase: 7, pronto: false, resumo: "Notificações e preferências" },
+  { slug: "configuracoes", label: "Ajustes", icon: Settings, fase: 7, pronto: true, resumo: "Aparência, avisos, armazenamento, backup e conta" },
 ];
 
 export const href = (m: Modulo) => `/${m.slug}`;

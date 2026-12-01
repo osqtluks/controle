@@ -29,6 +29,45 @@
   }
 }
 
+/* Tema escolhido nos Ajustes (vence o do sistema). */
+:root[data-tema="escuro"] {
+  --bg: #0b0d10;
+  --panel: #111418;
+  --card: #151a1f;
+  --hover: #1c2228;
+  --line: #232a31;
+  --fg: #e8ecef;
+  --muted: #9aa5ae;
+  --faint: #5d6872;
+  --accent: #34d399;
+  color-scheme: dark;
+}
+:root[data-tema="claro"] {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --hover: #eef1f4;
+  --line: #e3e7eb;
+  --fg: #14181c;
+  --muted: #5b6670;
+  --faint: #9aa4ad;
+  --accent: #059669;
+  color-scheme: light;
+}
+
+/* Modo discreto: borra números/valores; passar o mouse ou tocar mostra. */
+html.discreto .tabular-nums,
+html.discreto [data-valor] {
+  filter: blur(7px);
+  transition: filter 0.15s;
+}
+html.discreto .tabular-nums:hover,
+html.discreto .tabular-nums:active,
+html.discreto [data-valor]:hover,
+html.discreto [data-valor]:active {
+  filter: none;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
