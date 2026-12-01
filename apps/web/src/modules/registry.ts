@@ -8,6 +8,7 @@ import {
   ScrollText,
   Leaf,
   Package,
+  Plug,
   Settings,
   ShoppingCart,
   Truck,
@@ -44,6 +45,7 @@ export const MODULOS: Modulo[] = [
   { slug: "calendario", label: "Calendário", icon: CalendarDays, fase: 6, pronto: true, resumo: "Vencimentos, entregas, aniversários e lembretes" },
   { slug: "financas", label: "Finanças", icon: Wallet, fase: 9, pronto: true, resumo: "Carteiras, gastos, orçamento e balanço" },
   { slug: "cultivo", label: "Cultivo", icon: Leaf, fase: 10, pronto: true, resumo: "Plantas, diário, medições e desenho do espaço" },
+  { slug: "tomadas", label: "Tomadas", icon: Plug, fase: 11, pronto: true, resumo: "Liga e desliga das tomadas inteligentes (Smart Life/Tuya)" },
   { slug: "exclusoes", label: "Exclusões", icon: History, fase: 1, pronto: true, resumo: "Histórico de exclusões e restauração" },
   { slug: "configuracoes", label: "Ajustes", icon: Settings, fase: 7, pronto: true, resumo: "Aparência, avisos, armazenamento, backup e conta" },
 ];
