@@ -18,6 +18,10 @@ export interface ProdutoEstoque {
   /** Descrição vitrine escolhida para o Menu (null = a padrão). */
   menu_descricao_id: string | null;
   menu_sem_descricao: boolean;
+  /** Cor do card Premium: "#rrggbb" ou degradê "#rrggbb,#rrggbb" (null = dourado). */
+  menu_cor: string | null;
+  menu_foto_destaque: boolean;
+  menu_efeito: "nenhum" | "espectral";
   lim_acabou_dg: number;
   lim_muito_baixo_dg: number;
   lim_acabando_dg: number;

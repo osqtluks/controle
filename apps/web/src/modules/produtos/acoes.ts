@@ -263,10 +263,32 @@ export async function atualizarMenuProduto(
     menu_selo?: string | null;
     menu_descricao_id?: string | null;
     menu_sem_descricao?: boolean;
+    menu_cor?: string | null;
+    menu_foto_destaque?: boolean;
+    menu_efeito?: "nenhum" | "espectral";
   },
 ) {
+  // Só os campos conhecidos, com tipo conferido (nunca o objeto do cliente inteiro).
+  const limpo: Record<string, unknown> = {};
+  if (dados.menu_estilo !== undefined) {
+    if (!["simples", "top", "premium"].includes(dados.menu_estilo)) throw new Error("Estilo inválido.");
+    limpo.menu_estilo = dados.menu_estilo;
+  }
+  if (dados.menu_destaque_dg !== undefined) limpo.menu_destaque_dg = dados.menu_destaque_dg === null ? null : Math.round(Number(dados.menu_destaque_dg));
+  if (dados.menu_selo !== undefined) limpo.menu_selo = dados.menu_selo === null ? null : String(dados.menu_selo).slice(0, 40);
+  if (dados.menu_descricao_id !== undefined) limpo.menu_descricao_id = dados.menu_descricao_id;
+  if (dados.menu_sem_descricao !== undefined) limpo.menu_sem_descricao = dados.menu_sem_descricao === true;
+  if (dados.menu_cor !== undefined) {
+    if (dados.menu_cor !== null && !/^#[0-9a-f]{6}(,#[0-9a-f]{6}){0,2}$/.test(dados.menu_cor)) throw new Error("Cor inválida.");
+    limpo.menu_cor = dados.menu_cor;
+  }
+  if (dados.menu_foto_destaque !== undefined) limpo.menu_foto_destaque = dados.menu_foto_destaque === true;
+  if (dados.menu_efeito !== undefined) {
+    if (!["nenhum", "espectral"].includes(dados.menu_efeito)) throw new Error("Efeito inválido.");
+    limpo.menu_efeito = dados.menu_efeito;
+  }
   const supabase = await createClient();
-  const { error } = await supabase.from("produtos").update(dados).eq("id", id);
+  const { error } = await supabase.from("produtos").update(limpo).eq("id", id);
   if (error) throw new Error(error.message);
   refresh();
 }

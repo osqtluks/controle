@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/cn";
 import { comprimirImagem } from "@/lib/imagem";
 import { trocarFoto, voltarFoto } from "../acoes";
+import { RecortarFoto } from "./recortar-foto";
 
 /**
  * Foto do produto: passando o mouse aparece "Trocar foto" (no celular, um botão de câmera no canto).
@@ -26,6 +27,8 @@ export function FotoTrocavel({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  /** Foto escolhida, esperando a escolha no diálogo (original ou sem fundo). */
+  const [escolhida, setEscolhida] = useState<File | null>(null);
   const [pendente, iniciar] = useTransition();
   const mostrada = preview ?? url;
 
@@ -38,10 +41,17 @@ export function FotoTrocavel({
   function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = "";
-    if (!f) return;
+    if (f) setEscolhida(f);
+  }
+
+  /** Sem fundo: envia o recorte como veio (WebP/PNG com transparência). Original: reduz para JPEG. */
+  function enviar(f: Blob, semFundo: boolean) {
+    setEscolhida(null);
     iniciar(async () => {
       try {
-        const pequena = await comprimirImagem(f);
+        const pequena = semFundo
+          ? new File([f], f.type === "image/png" ? "foto.png" : "foto.webp", { type: f.type })
+          : await comprimirImagem(f as File);
         setPreview(URL.createObjectURL(pequena));
         const fd = new FormData();
         fd.set("foto", pequena);
@@ -101,6 +111,7 @@ export function FotoTrocavel({
         <Camera size={12} />
       </button>
       <input ref={input} type="file" accept="image/*" className="sr-only" onChange={escolher} onClick={(e) => e.stopPropagation()} />
+      {escolhida && <RecortarFoto arquivo={escolhida} onUsar={enviar} onCancelar={() => setEscolhida(null)} />}
     </div>
   );
 }

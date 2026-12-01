@@ -1,11 +1,11 @@
 import { descontoDaFaixaBps, formatBps, formatBRL, formatGrams, ordenarFaixas, priceFor, type TabelaPreco } from "@ct/core";
 import { cn } from "@/lib/cn";
 import type { EstiloMenu } from "@/modules/produtos/tipos";
+import { COR_PADRAO, corPrincipal, varsDaCor } from "../cores";
+import { Espectral } from "./espectral";
 
 /** Cores de cada estilo de card. "simples" segue o tema do app; "top" brilha; "premium" é dourado. */
-const ESTILO: Record<
-  EstiloMenu,
-  {
+type Visual = {
     moldura: string; // borda/fundo externo
     corpo: string;
     nome: string;
@@ -19,8 +19,9 @@ const ESTILO: Record<
     descricao: string;
     desconto: string;
     desconto_dest: string;
-  }
-> = {
+};
+
+const ESTILO: Record<EstiloMenu, Visual> = {
   simples: {
     moldura: "rounded-2xl border border-line bg-card",
     corpo: "rounded-2xl",
@@ -70,6 +71,23 @@ const ESTILO: Record<
   },
 };
 
+/** Premium com cor escolhida (sólida ou degradê): tudo vem das variáveis CSS de varsDaCor. */
+const PREMIUM_COR: Visual = {
+  moldura: "rounded-2xl bg-[linear-gradient(135deg,var(--c1),var(--c2),var(--c3))] p-[2px] shadow-[0_0_44px_-8px_var(--brilho)]",
+  corpo: "rounded-[14px] bg-gradient-to-b from-[#121214] via-[#0b0b0d] to-[#060607]",
+  nome: "bg-[linear-gradient(90deg,var(--c1),var(--c2),var(--c3))] bg-clip-text text-transparent",
+  sub: "text-[color:var(--suave)]",
+  linha: "bg-white/[0.035] ring-1 ring-[color:var(--anel)]",
+  destaque: "bg-[linear-gradient(90deg,var(--c1),var(--c2),var(--c3))] text-[color:var(--texto-dest)] shadow-[0_0_26px_var(--brilho)]",
+  destaqueSub: "opacity-70",
+  preco: "text-white",
+  rotulo: "text-[color:var(--suave)]",
+  selo: "bg-[linear-gradient(90deg,var(--c1),var(--c3))] text-[color:var(--texto-dest)] font-bold",
+  descricao: "text-white/80 italic",
+  desconto: "bg-[color:var(--fundo-desc)] text-[color:var(--c1)]",
+  desconto_dest: "bg-black/15",
+};
+
 export interface DadosCardapio {
   nome: string;
   categoria: string | null;
@@ -80,6 +98,11 @@ export interface DadosCardapio {
   destaqueDg: number | null;
   selo: string | null;
   descricao: string | null;
+  /** Só no Premium: "#rrggbb" ou "#rrggbb,#rrggbb" (null = dourado). */
+  cor: string | null;
+  /** Foto grande, saltando para fora do card (fica melhor com fundo transparente). */
+  fotoDestaque: boolean;
+  efeito: "nenhum" | "espectral";
 }
 
 function precoCurto(cents: number) {
@@ -89,19 +112,37 @@ function precoCurto(cents: number) {
 
 /** Card de um produto no cardápio: uma linha por faixa (preço/g, a partir de, total e % de desconto). */
 export function CardCardapio({ d, mostrarEstoque, children }: { d: DadosCardapio; mostrarEstoque: boolean; children?: React.ReactNode }) {
-  const e = ESTILO[d.estilo];
+  const comCor = d.estilo === "premium" && !!d.cor;
+  const e = comCor ? PREMIUM_COR : ESTILO[d.estilo];
   const faixas = ordenarFaixas(d.faixas);
+  const brilho = d.cor && d.estilo === "premium" ? corPrincipal(d.cor) : COR_PADRAO[d.estilo];
+  const saltada = d.fotoDestaque && !!d.foto_url;
 
   return (
-    <article className={e.moldura}>
+    <div className={cn("relative", saltada && "pt-8")} style={comCor ? varsDaCor(d.cor!) : undefined}>
+      {d.efeito === "espectral" && (
+        <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 z-20", saltada ? "top-8" : "top-0")}>
+          <Espectral cores={comCor ? d.cor!.split(",") : [brilho]} />
+        </div>
+      )}
+      {saltada && (
+        // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+        <img
+          src={d.foto_url!}
+          alt=""
+          className="absolute -left-2 top-0 z-30 size-28 object-contain sm:size-32"
+          style={{ filter: `drop-shadow(0 10px 18px rgba(0,0,0,0.7)) drop-shadow(0 0 14px ${brilho}88)` }}
+        />
+      )}
+    <article className={cn("relative", e.moldura)}>
       <div className={cn("p-4 sm:p-5", e.corpo)}>
-        <header className="mb-4 flex items-center gap-3">
-          {d.foto_url && (
+        <header className={cn("mb-4 flex items-center gap-3", saltada && "pl-24 sm:pl-28")}>
+          {d.foto_url && !saltada && (
             // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
             <img
               src={d.foto_url}
               alt=""
-              className={cn("size-14 shrink-0 rounded-xl object-cover", d.estilo === "premium" && "ring-2 ring-amber-400/70")}
+              className={cn("size-14 shrink-0 rounded-xl object-cover", d.estilo === "premium" && (comCor ? "ring-2 ring-[color:var(--c2)]" : "ring-2 ring-amber-400/70"))}
             />
           )}
           <div className="min-w-0 flex-1">
@@ -165,5 +206,6 @@ export function CardCardapio({ d, mostrarEstoque, children }: { d: DadosCardapio
         {children}
       </div>
     </article>
+    </div>
   );
 }

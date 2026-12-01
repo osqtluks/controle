@@ -10,11 +10,13 @@ import { hojeISO } from "@/lib/datas";
 import { atualizarMenuProduto } from "@/modules/produtos/acoes";
 import type { ProdutoCardDados } from "@/modules/produtos/componentes/card";
 import { EditarPrecos } from "@/modules/produtos/componentes/editar-precos";
+import { FotoTrocavel } from "@/modules/produtos/componentes/foto-trocavel";
 import { limitesDe, tabelaDe, type EstiloMenu } from "@/modules/produtos/tipos";
 import { salvarPrefsMenu } from "../acoes";
 import type { DescricaoVitrine, PrefsMenu } from "../tipos";
 import { EscolherDescricao } from "./escolher-descricao";
 import { CardCardapio } from "./card-cardapio";
+import { EscolherCor } from "./escolher-cor";
 import { SalvarPdf } from "./salvar-pdf";
 
 const ORDEM: OpcaoOrdem<ProdutoCardDados>[] = [
@@ -62,6 +64,27 @@ function AjustesCard({ p, descricoes }: { p: ProdutoCardDados; descricoes: Descr
             {e.rotulo}
           </button>
         ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <FotoTrocavel produtoId={p.id} url={p.foto_url} className="size-16 rounded-lg" />
+        <p className="text-xs text-muted">
+          Toque na foto para trocar. Dá para <strong className="text-fg">remover o fundo com IA</strong>, e ela fica ótima com “Foto saltada”.
+        </p>
+      </div>
+      {p.menu_estilo === "premium" && <EscolherCor cor={p.menu_cor} salvar={(c) => salvar({ menu_cor: c })} />}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={p.menu_foto_destaque} onChange={(e) => salvar({ menu_foto_destaque: e.target.checked })} />
+          Foto saltada (grande, para fora do card)
+        </label>
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={p.menu_efeito === "espectral"}
+            onChange={(e) => salvar({ menu_efeito: e.target.checked ? "espectral" : "nenhum" })}
+          />
+          Efeito espectral ✨ (animado na tela; parado na imagem e no PDF)
+        </label>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1">
@@ -305,6 +328,9 @@ export function Catalogo({
                 destaqueDg: p.menu_destaque_dg,
                 selo: p.menu_selo,
                 descricao: descricaoDoMenu(p, descricoes),
+                cor: p.menu_cor,
+                fotoDestaque: p.menu_foto_destaque,
+                efeito: p.menu_efeito,
               }}
             >
               {personalizando && <AjustesCard p={p} descricoes={descricoes.filter((d) => d.produto_id === p.id)} />}
