@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ImagePlus } from "lucide-react";
-import { dgToGrams, FAIXAS_PADRAO_G, formatBRL, type StockThresholds } from "@ct/core";
+import { dgToGrams, FAIXAS_PADRAO_G, gramsToDg, parseGrams, formatBRL, type StockThresholds } from "@ct/core";
 import { Botao, Campo, Erro, Input, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { comprimirImagem } from "@/lib/imagem";
@@ -23,7 +23,7 @@ const NIVEIS: { nome: keyof StockThresholds; campo: string; rotulo: string; cor:
 ];
 
 const g = (dg: number) => String(dgToGrams(dg)).replace(".", ",");
-const lerG = (s: string) => Math.round(Number(s.replace(",", ".")) * 10) || 0;
+const lerG = (s: string) => parseGrams(s) ?? 0;
 
 export function FormProduto({
   produto,
@@ -122,10 +122,33 @@ export function FormProduto({
         <CamposPreco
           iniciais={{
             custo: produto?.custo_ref_cents_por_grama ?? null,
-            faixas: produto ? tabelaDe(produto) : FAIXAS_PADRAO_G.map((g) => ({ minDg: g * 10, precoCents: 0 })),
+            faixas: produto ? tabelaDe(produto) : FAIXAS_PADRAO_G.map((g) => ({ minDg: gramsToDg(g), precoCents: 0 })),
           }}
         />
       </section>
+
+      {!produto && (
+        <section className="space-y-3 rounded-xl border border-accent/30 bg-card p-4">
+          <div>
+            <h2 className="font-medium">Estoque inicial</h2>
+            <p className="text-xs text-muted">
+              Opcional. Ex.: chegou <b>100</b>, mas agora só tem <b>71,38</b>: o sistema guarda a compra inteira (com o custo) e desconta o que já saiu. Depois, mais entradas
+              são feitas na página do produto.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Campo rotulo="Chegou (g)">
+              <Input name="estoque_chegou" inputMode="decimal" placeholder="100" />
+            </Campo>
+            <Campo rotulo="Tem agora (g)" dica="Vazio = tudo">
+              <Input name="estoque_tem" inputMode="decimal" placeholder="71,38" />
+            </Campo>
+            <Campo rotulo="Total pago (R$)" dica="Vazio = chegou × pago por grama">
+              <Input name="estoque_total" inputMode="decimal" placeholder="0,00" />
+            </Campo>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3 rounded-xl border border-line bg-card p-4">
         <div>

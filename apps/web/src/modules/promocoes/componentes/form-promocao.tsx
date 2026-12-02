@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { descreverPromo, parseBRL, parseGrams, type ClassePromo, type ClientesPromo, type MinimoPromo, type ValorPromo } from "@ct/core";
+import { descreverPromo, dgToGrams, parseBRL, parseGrams, type ClassePromo, type ClientesPromo, type MinimoPromo, type ValorPromo } from "@ct/core";
 import { cn } from "@/lib/cn";
 import { salvarPromocao, type PromocaoForm } from "../acoes";
 import { DIAS_SEMANA, NOME_CLASSE, type PromocaoLinha } from "../tipos";
@@ -10,7 +10,7 @@ import { DIAS_SEMANA, NOME_CLASSE, type PromocaoLinha } from "../tipos";
 const campo = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm";
 const rotulo = "text-xs text-muted";
 const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-const gramas = (dg: number) => (dg / 10).toLocaleString("pt-BR");
+const gramas = (dg: number) => dgToGrams(dg).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 function Pilula<T extends string>({ valor, atual, onClick, children }: { valor: T; atual: T; onClick: (v: T) => void; children: React.ReactNode }) {
   return (

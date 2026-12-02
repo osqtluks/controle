@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -147,9 +147,9 @@ begin
 
   -- ── faixa com preço de pacote (3 g por R$ 255) ──
   insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
-  values (o, 'ZZTESTE Pacote', 0, '[{"min_dg":90,"pacote_cents":91000},{"min_dg":30,"pacote_cents":25500}]', 50, 100, 300, 600) returning id into prod2;
+  values (o, 'ZZTESTE Pacote', 0, '[{"min_dg":900,"pacote_cents":91000},{"min_dg":300,"pacote_cents":25500}]', 50, 100, 300, 600) returning id into prod2;
   r := r || jsonb_build_object('t', 'pacote: guarda o preço fechado e calcula o R$/g', 'ok',
-    (select faixas = '[{"min_dg":30,"preco_cents":8500,"pacote_cents":25500},{"min_dg":90,"preco_cents":10111,"pacote_cents":91000}]'::jsonb
+    (select faixas = '[{"min_dg":300,"preco_cents":8500,"pacote_cents":25500},{"min_dg":900,"preco_cents":10111,"pacote_cents":91000}]'::jsonb
             and preco_cents_por_grama = 8500 from produtos where id = prod2));
 
   -- ── lixeira do produto ──
@@ -260,6 +260,28 @@ begin
   t := pg_temp.erro('select count(*) from privado.segredos');
   r := r || jsonb_build_object('t', 'segredos não são legíveis pelo app', 'ok', t is not null, 'msg', t);
   -- outro usuário (conta beta) não enxerga nem mexe nos seus dados
+  -- ── conferência de estoque (peso em centigramas: 71,38 g = 7138) ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Balança', 0, '[{"min_dg":300,"preco_cents":10000}]', 500, 1000, 3000, 6000) returning id into pbal;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pbal, 10000, 100000, 'avista', current_date - 2) returning id into lb1;   -- chegou 100 g por R$ 1.000
+  perform ajustar_lote(lb1, 7138, null);
+  r := r || jsonb_build_object('t', 'chegou 100 g, tem 71,38 g: estoque fica 71,38 g', 'ok', (select estoque_dg from produtos_estoque where id = pbal) = 7138);
+  r := r || jsonb_build_object('t', 'o que restou guarda o custo proporcional (R$ 713,80)', 'ok', (select restante_custo_cents from lotes_saldo where id = lb1) = 71380);
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pbal, 5000, 60000, 'avista', current_date - 1) returning id into lb2;     -- mais 50 g
+  perform ajustar_estoque(pbal, 10000, null);                                           -- conferi: tenho 100 g
+  r := r || jsonb_build_object('t', 'conferência na balança tira do lote mais antigo', 'ok',
+    (select restante_dg from lotes_saldo where id = lb1) = 5000 and (select restante_dg from lotes_saldo where id = lb2) = 5000);
+  t := pg_temp.erro(format('select ajustar_estoque(%L, 20000, null)', pbal));
+  r := r || jsonb_build_object('t', 'conferência acima do que entrou é recusada', 'ok', t like '%registre uma entrada%', 'msg', t);
+  t := pg_temp.erro(format('select ajustar_lote(%L, 10001, null)', lb1));
+  r := r || jsonb_build_object('t', 'lote não fica com mais do que chegou', 'ok', t like '%só teve 100 g%', 'msg', t);
+  perform ajustar_lote(lb2, 4962, null);
+  t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pbal, 20000, 1000)))));
+  r := r || jsonb_build_object('t', 'gramas com 2 casas no aviso (tem só 99,62 g)', 'ok', t like '%tem só 99,62 g%', 'msg', t);
+
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);
   r := r || jsonb_build_object('t', 'outro usuário não vê suas vendas', 'ok', (select count(*) from vendas) = 0);

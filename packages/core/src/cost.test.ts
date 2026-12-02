@@ -3,7 +3,7 @@ import { consumirFifo, custoPorGrama, margemBps, ordenar } from "./index";
 
 describe("custo", () => {
   it("custo por grama", () => {
-    expect(custoPorGrama(10000, 70)).toBe(1429); // R$ 100 por 7 g
+    expect(custoPorGrama(10000, 700)).toBe(1429); // R$ 100 por 7 g
     expect(custoPorGrama(500, 0)).toBeNull();
   });
   it("margem", () => {

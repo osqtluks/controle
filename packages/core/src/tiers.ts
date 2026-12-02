@@ -1,5 +1,5 @@
 import type { Cents } from "./money";
-import { formatGrams, type Dg } from "./grams";
+import { DG_POR_GRAMA, formatGrams, type Dg } from "./grams";
 
 /**
  * Faixas de preço por quantidade, definidas por produto (1 a 6).
@@ -16,7 +16,7 @@ export interface Faixa {
 
 /** Faixa pelo preço do pacote: 3 g por R$ 255 → R$ 85/g. */
 export function faixaPacote(minDg: Dg, pacoteCents: Cents): Faixa {
-  return { minDg, pacoteCents, precoCents: Math.round((pacoteCents * 10) / minDg) };
+  return { minDg, pacoteCents, precoCents: Math.round((pacoteCents * DG_POR_GRAMA) / minDg) };
 }
 
 /**
@@ -25,7 +25,7 @@ export function faixaPacote(minDg: Dg, pacoteCents: Cents): Faixa {
  */
 export function subtotalNaFaixa(dg: Dg, f: Faixa): Cents {
   if (f.pacoteCents !== undefined && f.pacoteCents !== null) return Math.round((f.pacoteCents * dg) / f.minDg);
-  return Math.round((dg * f.precoCents) / 10);
+  return Math.round((dg * f.precoCents) / DG_POR_GRAMA);
 }
 
 export type TabelaPreco = Faixa[];

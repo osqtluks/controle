@@ -10,7 +10,7 @@
  * promoção de produto (o manual manda), brinde fica de fora.
  */
 import type { Cents } from "./money";
-import type { Dg } from "./grams";
+import { DG_POR_GRAMA, formatGrams, type Dg } from "./grams";
 import type { DataISO } from "./contas";
 import { ratear } from "./venda";
 
@@ -192,7 +192,7 @@ function calcular(p: Promocao, itens: ItemPromo[], atual: Record<string, Cents>,
     let d = 0;
     if (v.tipo === "percent") d = Math.round((t * v.bps) / 10000);
     else if (v.tipo === "fixo") d = v.cents;
-    else if (v.tipo === "porGrama") d = t - Math.round((i.dg * v.centsPorGrama) / 10);
+    else if (v.tipo === "porGrama") d = t - Math.round((i.dg * v.centsPorGrama) / DG_POR_GRAMA);
     else if (v.tipo === "leveGanhe" && v.compraDg > 0 && v.ganhaDg > 0) {
       const gratis = Math.floor(i.dg / (v.compraDg + v.ganhaDg)) * v.ganhaDg;
       d = Math.round(((t * gratis) / i.dg) * (v.bps / 10000));
@@ -206,7 +206,7 @@ function calcular(p: Promocao, itens: ItemPromo[], atual: Record<string, Cents>,
 function faltaMinimo(p: Promocao, alvo: ItemPromo[], atual: Record<string, Cents>): string | null {
   if (p.minimo.tipo === "gramas") {
     const dg = alvo.reduce((s, i) => s + i.dg, 0);
-    if (dg < p.minimo.dg) return `faltam ${((p.minimo.dg - dg) / 10).toLocaleString("pt-BR")} g`;
+    if (dg < p.minimo.dg) return `faltam ${formatGrams(p.minimo.dg - dg)}`;
   } else if (p.minimo.tipo === "valor") {
     const v = alvo.reduce((s, i) => s + (atual[i.chave] ?? 0), 0);
     if (v < p.minimo.cents) return `faltam R$ ${((p.minimo.cents - v) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
@@ -289,6 +289,6 @@ export function descreverPromo(p: Pick<Promocao, "classe" | "valor" | "alvo" | "
             ? `leve ${v.compraDg / 10} g, ganhe ${v.ganhaDg / 10} g${v.bps < 10000 ? ` com ${v.bps / 100}% off` : ""}`
             : "frete grátis";
   const onde = p.classe === "pedido" ? "no pedido" : p.alvo.tipo === "todos" ? (p.classe === "frete" ? "" : "em tudo") : p.alvo.tipo === "produtos" ? `em ${p.alvo.ids.length} produto(s)` : `em ${p.alvo.nomes.join(", ")}`;
-  const min = p.minimo.tipo === "gramas" ? ` a partir de ${p.minimo.dg / 10} g` : p.minimo.tipo === "valor" ? ` acima de R$ ${(p.minimo.cents / 100).toLocaleString("pt-BR")}` : "";
+  const min = p.minimo.tipo === "gramas" ? ` a partir de ${formatGrams(p.minimo.dg)}` : p.minimo.tipo === "valor" ? ` acima de R$ ${(p.minimo.cents / 100).toLocaleString("pt-BR")}` : "";
   return `${quanto} ${onde}${min}`.replace(/\s+/g, " ").trim();
 }

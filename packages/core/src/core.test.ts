@@ -27,15 +27,17 @@ describe("dinheiro", () => {
 
 describe("gramas", () => {
   it("formata, lê e calcula preço", () => {
-    expect(formatGrams(35)).toBe("3,5 g");
-    expect(parseGrams("3,5")).toBe(35);
-    expect(parseGrams("3,55")).toBeNull();
-    expect(priceFor(35, 1250)).toBe(4375); // 3,5 g × R$ 12,50
+    expect(formatGrams(350)).toBe("3,5 g");
+    expect(formatGrams(7138)).toBe("71,38 g");
+    expect(parseGrams("3,5")).toBe(350);
+    expect(parseGrams("71,38")).toBe(7138);
+    expect(parseGrams("3,555")).toBeNull();
+    expect(priceFor(350, 1250)).toBe(4375); // 3,5 g × R$ 12,50
   });
 });
 
 describe("descontos", () => {
-  const dg = 35, preco = 1250; // subtotal R$ 43,75
+  const dg = 350, preco = 1250; // subtotal R$ 43,75
   it("percentual", () => {
     expect(priceLine(dg, preco, { kind: "percent", bps: 1000 })).toEqual({
       subtotalCents: 4375, discountCents: 438, totalCents: 3937,

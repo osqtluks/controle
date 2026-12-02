@@ -12,6 +12,7 @@ import { listarPessoas } from "@/modules/pessoas/dados";
 import { historicoDe, listarLotes, obterProduto } from "@/modules/produtos/dados";
 import { SeloVencimento } from "@/modules/produtos/componentes/card";
 import { FormEntrada } from "@/modules/produtos/componentes/form-entrada";
+import { ConferirEstoque } from "@/modules/produtos/componentes/conferir-estoque";
 import { Historico } from "@/modules/produtos/componentes/historico";
 import { TabelaLotes } from "@/modules/produtos/componentes/tabela-lotes";
 import { FornecedorProduto } from "@/modules/produtos/componentes/fornecedor-produto";
@@ -65,6 +66,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               <FotoTrocavel produtoId={p.id} url={p.foto_url} alt={p.nome} className="size-24 rounded-xl sm:size-32" icone={24} />
               <div className="min-w-0 flex-1 space-y-3">
                 <StockBar qty={p.estoque_dg} limites={lim} />
+                {lotes.length > 0 && <ConferirEstoque produtoId={p.id} estoqueDg={p.estoque_dg} />}
                 <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">
                   <span>Cheio {formatGrams(lim.cheio)}</span>·<span>Metade {formatGrams(lim.metade)}</span>·
                   <span>Fim {formatGrams(lim.acabando)}</span>·<span>Muito baixo {formatGrams(lim.muitoBaixo)}</span>·

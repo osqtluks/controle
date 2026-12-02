@@ -2,22 +2,22 @@ import { describe, expect, it } from "vitest";
 import { calcularItem, desempenho, potencialDoEstoque } from "./index";
 
 const tabela = [
-  { minDg: 30, precoCents: 10000 },
-  { minDg: 100, precoCents: 9500 },
-  { minDg: 300, precoCents: 8500 },
+  { minDg: 300, precoCents: 10000 },
+  { minDg: 1000, precoCents: 9500 },
+  { minDg: 3000, precoCents: 8500 },
 ]; // 3 g+ R$ 100 · 10 g+ R$ 95 · 30 g+ R$ 85
 
 describe("item de venda", () => {
   it("escolhe a faixa pela quantidade", () => {
-    expect(calcularItem(35, tabela, { kind: "none" })).toMatchObject({ faixaMinDg: 30, totalCents: 35000 });
-    expect(calcularItem(100, tabela, { kind: "none" })).toMatchObject({ faixaMinDg: 100, totalCents: 95000 });
-    expect(calcularItem(300, tabela, { kind: "none" })).toMatchObject({ faixaMinDg: 300, totalCents: 255000 });
+    expect(calcularItem(350, tabela, { kind: "none" })).toMatchObject({ faixaMinDg: 300, totalCents: 35000 });
+    expect(calcularItem(1000, tabela, { kind: "none" })).toMatchObject({ faixaMinDg: 1000, totalCents: 95000 });
+    expect(calcularItem(3000, tabela, { kind: "none" })).toMatchObject({ faixaMinDg: 3000, totalCents: 255000 });
   });
   it("aplica desconto sobre o preço da faixa", () => {
-    const i = calcularItem(50, tabela, { kind: "percent", bps: 1000 }); // 5 g, 10%
-    expect(i).toEqual({ faixaMinDg: 30, precoListaPorGrama: 10000, subtotalCents: 50000, descontoCents: 5000, totalCents: 45000 });
-    expect(calcularItem(50, tabela, { kind: "perGram", centsPerGram: 9000 }).totalCents).toBe(45000);
-    expect(calcularItem(50, tabela, { kind: "fixed", cents: 2000 }).totalCents).toBe(48000);
+    const i = calcularItem(500, tabela, { kind: "percent", bps: 1000 }); // 5 g, 10%
+    expect(i).toEqual({ faixaMinDg: 300, precoListaPorGrama: 10000, subtotalCents: 50000, descontoCents: 5000, totalCents: 45000 });
+    expect(calcularItem(500, tabela, { kind: "perGram", centsPerGram: 9000 }).totalCents).toBe(45000);
+    expect(calcularItem(500, tabela, { kind: "fixed", cents: 2000 }).totalCents).toBe(48000);
   });
 });
 
@@ -27,7 +27,7 @@ describe("desempenho", () => {
     expect(desempenho(0, 0, 0)).toEqual({ lucroCents: 0, margemBps: null, recuperadoBps: null });
   });
   it("potencial do estoque restante", () => {
-    expect(potencialDoEstoque(1500, tabela)).toEqual({ minCents: 1275000, maxCents: 1500000 });
+    expect(potencialDoEstoque(15000, tabela)).toEqual({ minCents: 1275000, maxCents: 1500000 });
   });
 });
 

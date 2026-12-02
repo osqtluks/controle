@@ -72,8 +72,11 @@ export function FormEntrada({
         <Campo rotulo="Data da compra">
           <Input name="data_compra" type="date" defaultValue={hojeISO()} />
         </Campo>
-        <Campo rotulo="Quantidade (g) *" dica="Ex.: 25 ou 3,5" className="sm:col-span-2">
+        <Campo rotulo="Chegou (g) *" dica="Quanto veio na compra. Ex.: 100 ou 3,5">
           <Input name="quantidade" required inputMode="decimal" value={qtd} onChange={(e) => mudarQtd(e.target.value)} />
+        </Campo>
+        <Campo rotulo="Tem agora (g)" dica="Se já saiu parte antes de lançar. Vazio = tudo.">
+          <Input name="tem_agora" inputMode="decimal" placeholder={qtd || "ex.: 71,38"} />
         </Campo>
         <Campo rotulo="Paguei por grama (R$)" dica={custoRef !== null ? `Último: ${formatBRL(custoRef)}` : "Ex.: 9,80"}>
           <Input inputMode="decimal" value={porG} onChange={(e) => mudarPorG(e.target.value)} />

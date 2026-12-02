@@ -29,8 +29,8 @@ const ctx = (c: Partial<ContextoPromo> = {}): ContextoPromo => ({
 });
 
 const itens: ItemPromo[] = [
-  { chave: "a", produtoId: "p1", categoria: "Ouro", dg: 30, totalCents: 28500, descontoManual: false },
-  { chave: "b", produtoId: "p2", categoria: "Clássica", dg: 50, totalCents: 17500, descontoManual: false },
+  { chave: "a", produtoId: "p1", categoria: "Ouro", dg: 300, totalCents: 28500, descontoManual: false },
+  { chave: "b", produtoId: "p2", categoria: "Clássica", dg: 500, totalCents: 17500, descontoManual: false },
 ];
 
 describe("avaliarPromocoes", () => {
@@ -62,7 +62,7 @@ describe("avaliarPromocoes", () => {
   });
 
   it("leve X ganhe Y (gramas grátis)", () => {
-    const lg = promo("lg", { classe: "produtos", valor: { tipo: "leveGanhe", compraDg: 20, ganhaDg: 10, bps: 10000 } });
+    const lg = promo("lg", { classe: "produtos", valor: { tipo: "leveGanhe", compraDg: 200, ganhaDg: 100, bps: 10000 } });
     // item a: 3 g → 1 grupo de (2+1) → 1 g grátis de 28500/3 g = 9500
     expect(avaliarPromocoes([lg], [itens[0]!], ctx()).porItem).toEqual({ a: 9500 });
   });
@@ -79,7 +79,7 @@ describe("avaliarPromocoes", () => {
   });
 
   it("mínimo em gramas avisa quanto falta", () => {
-    const g = promo("g", { classe: "produtos", valor: { tipo: "percent", bps: 500 }, minimo: { tipo: "gramas", dg: 100 } });
+    const g = promo("g", { classe: "produtos", valor: { tipo: "percent", bps: 500 }, minimo: { tipo: "gramas", dg: 1000 } });
     const r = avaliarPromocoes([g], itens, ctx());
     expect(r.aplicadas).toEqual([]);
     expect(r.quase).toEqual([{ id: "g", nome: "g", motivo: "faltam 2 g" }]);
@@ -144,7 +144,7 @@ describe("quem pode usar e quando", () => {
 
 describe("descreverPromo", () => {
   it("texto curto", () => {
-    expect(descreverPromo({ classe: "produtos", valor: { tipo: "percent", bps: 1000 }, alvo: { tipo: "todos" }, minimo: { tipo: "gramas", dg: 50 } })).toBe(
+    expect(descreverPromo({ classe: "produtos", valor: { tipo: "percent", bps: 1000 }, alvo: { tipo: "todos" }, minimo: { tipo: "gramas", dg: 500 } })).toBe(
       "10% off em tudo a partir de 5 g",
     );
     expect(descreverPromo({ classe: "frete", valor: { tipo: "freteGratis" }, alvo: { tipo: "todos" }, minimo: { tipo: "nenhum" } })).toBe("frete grátis");

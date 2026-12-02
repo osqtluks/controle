@@ -10,7 +10,8 @@ Sistema pessoal (1 usuário) de vendas, estoque, contas a pagar/receber, calend�
 
 ## Regras que não se quebram
 - Dinheiro: inteiro em **centavos** (`Cents`). Nunca float.
-- Peso: inteiro em **decigramas** (`Dg`, 1 dg = 0,1 g). Preço é **centavos por grama**.
+- Peso: inteiro em **centigramas** (0,01 g; 71,38 g = 7138). O tipo `Dg` e as colunas `_dg` mantêm o nome antigo (era decigrama até 02/12/2026) — sempre converter via `DG_POR_GRAMA`/`gramsToDg`/`parseGrams`, nunca ×10/×100 na mão. Preço é **centavos por grama**.
+- Estoque não se edita: correção é `ajustar_lote`/`ajustar_estoque` (movimento 'ajuste').
 - Lucro = valor recebido − custo real das gramas que saíram (custo vem do lote de entrada).
 - Descontos: `percent` (pontos-base), `fixed` (centavos) ou `perGram` (novo preço/grama). Nunca vira acréscimo.
 - Lançamentos financeiros e histórico de dívidas são **só de acrescentar**: corrigir = novo registro (estorno/evento), nunca UPDATE/DELETE do passado.

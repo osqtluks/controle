@@ -7,6 +7,7 @@ import {
   ordenarFaixas,
   parseBRL,
   parseGrams,
+  priceFor,
   validarFaixas,
   validateThresholds,
   type TabelaPreco, faixaPacote } from "@ct/core";
@@ -113,6 +114,19 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
     lim_cheio_dg: limites.cheio,
   };
 
+  // Estoque inicial (só no cadastro): chegou, tem agora e quanto pagou.
+  let inicial: { chegou: number; tem: number | null; custo: number } | null = null;
+  if (!id && String(f.get("estoque_chegou") ?? "").trim()) {
+    const chegou = parseGrams(String(f.get("estoque_chegou")));
+    if (!chegou || chegou <= 0) return { erro: "Estoque inicial: quanto chegou é inválido. Ex.: 100 ou 71,38" };
+    const tem = lerTemAgora(f, chegou, "estoque_tem");
+    if ("erro" in tem) return { erro: `Estoque inicial: ${tem.erro}` };
+    const totalTxt = String(f.get("estoque_total") ?? "").trim();
+    const custo = totalTxt ? parseBRL(totalTxt) : precos.custo_ref_cents_por_grama !== null ? priceFor(chegou, precos.custo_ref_cents_por_grama) : null;
+    if (custo === null || custo < 0) return { erro: "Estoque inicial: diga quanto pagou (total ou o \"Pago por grama\")." };
+    inicial = { chegou, tem: tem.tem, custo };
+  }
+
   const supabase = await createClient();
   let produtoId = id;
   if (id) {
@@ -122,6 +136,22 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
     const { data, error } = await supabase.from("produtos").insert(linha).select("id").single();
     if (error) return { erro: `Não foi possível criar: ${error.message}` };
     produtoId = data.id as string;
+    if (inicial) {
+      const erro = await criarLote(
+        supabase,
+        {
+          produto_id: produtoId,
+          fornecedor_id: linha.fornecedor_id,
+          quantidade_dg: inicial.chegou,
+          custo_total_cents: inicial.custo,
+          pagamento: "avista",
+          vencimento: null,
+          observacoes: "estoque inicial (cadastro do produto)",
+        },
+        inicial.tem,
+      );
+      if (erro) return { erro: `Produto criado, mas: ${erro}` };
+    }
   }
 
   const foto = f.get("foto");
@@ -165,6 +195,47 @@ export async function restaurarExclusao(exclusaoId: string) {
   refresh();
 }
 
+/**
+ * Cria o lote e, se "tem agora" for menor que o que chegou, registra a diferença como ajuste
+ * (saiu antes de lançar no sistema). Nada é apagado: o lote guarda o que chegou e o custo cheio.
+ */
+async function criarLote(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  l: { produto_id: string; fornecedor_id: string | null; data_compra?: string; quantidade_dg: number; custo_total_cents: number; pagamento: "avista" | "prazo"; vencimento: string | null; observacoes: string | null },
+  temAgora: number | null,
+): Promise<string | null> {
+  const { data, error } = await supabase.from("lotes").insert(l).select("id").single();
+  if (error) return `Não foi possível registrar a entrada: ${error.message}`;
+  if (temAgora !== null && temAgora < l.quantidade_dg) {
+    const { error: e2 } = await supabase.rpc("ajustar_lote", { p_lote: data.id, p_restante: temAgora, p_motivo: "já tinha saído antes de lançar" });
+    if (e2) return `Entrada registrada, mas não consegui ajustar o que tem agora: ${e2.message}`;
+  }
+  const porGrama = custoPorGrama(l.custo_total_cents, l.quantidade_dg);
+  if (porGrama !== null) await supabase.from("produtos").update({ custo_ref_cents_por_grama: porGrama }).eq("id", l.produto_id);
+  return null;
+}
+
+/** "Tem agora" opcional: vazio = tudo o que chegou. */
+function lerTemAgora(f: FormData, chegou: number, campo = "tem_agora"): { tem: number | null } | { erro: string } {
+  const t = String(f.get(campo) ?? "").trim();
+  if (!t) return { tem: null };
+  const tem = parseGrams(t);
+  if (tem === null) return { erro: "\"Tem agora\" inválido. Ex.: 71,38" };
+  if (tem > chegou) return { erro: "\"Tem agora\" não pode ser mais do que chegou." };
+  return { tem };
+}
+
+/** Conferi na balança: "desse produto tenho X g" (ajusta a diferença, sem apagar nada). */
+export async function conferirEstoque(produtoId: string, texto: string): Promise<{ ok: true; diferenca: number } | { erro: string }> {
+  const total = parseGrams(texto.trim());
+  if (total === null) return { erro: "Quantidade inválida. Ex.: 71,38" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("ajustar_estoque", { p_produto: produtoId, p_total: total, p_motivo: "conferência na balança" });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true, diferenca: Number(data) };
+}
+
 /** Entrada de estoque (lote). À vista ou a prazo com vencimento. */
 export async function darEntrada(_: EstadoForm, f: FormData): Promise<EstadoForm> {
   const produtoId = texto(f, "produto_id");
@@ -180,23 +251,25 @@ export async function darEntrada(_: EstadoForm, f: FormData): Promise<EstadoForm
   const vencimento = texto(f, "vencimento");
   if (pagamento === "prazo" && !vencimento) return { erro: "Compra a prazo precisa de data de vencimento." };
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("lotes").insert({
-    produto_id: produtoId,
-    fornecedor_id: texto(f, "fornecedor_id"),
-    data_compra: texto(f, "data_compra") ?? undefined,
-    quantidade_dg: qtd,
-    custo_total_cents: custo,
-    pagamento,
-    vencimento: pagamento === "prazo" ? vencimento : null,
-    observacoes: texto(f, "observacoes"),
-  });
-  if (error) return { erro: `Não foi possível registrar a entrada: ${error.message}` };
+  const tem = lerTemAgora(f, qtd);
+  if ("erro" in tem) return tem;
 
-  // O "pago por grama" do produto passa a ser o desta última compra.
-  const porGrama = custoPorGrama(custo, qtd);
-  if (porGrama !== null)
-    await supabase.from("produtos").update({ custo_ref_cents_por_grama: porGrama }).eq("id", produtoId);
+  const supabase = await createClient();
+  const erro = await criarLote(
+    supabase,
+    {
+      produto_id: produtoId,
+      fornecedor_id: texto(f, "fornecedor_id"),
+      data_compra: texto(f, "data_compra") ?? undefined,
+      quantidade_dg: qtd,
+      custo_total_cents: custo,
+      pagamento,
+      vencimento: pagamento === "prazo" ? vencimento : null,
+      observacoes: texto(f, "observacoes"),
+    },
+    tem.tem,
+  );
+  if (erro) return { erro };
 
   refresh();
   return { ok: true };

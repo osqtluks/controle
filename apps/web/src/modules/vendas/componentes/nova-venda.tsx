@@ -22,6 +22,7 @@ import {
   rotuloFaixa,
   type ItemCalculado,
   type SaldoDeLote,
+  DG_POR_GRAMA,
 } from "@ct/core";
 import { Campo, Input, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
@@ -65,7 +66,7 @@ function calcular(l: Linha, p: ProdutoCardDados | undefined, lotes: SaldoDeLote[
   if (especialBps !== null) {
     // Preço especial: custo real + margem (o banco confere com os lotes na hora de gravar).
     const t = precoCustoMais(custo, especialBps);
-    return { ok: true, dg, ...c, precoListaPorGrama: Math.round((t * 10) / dg), subtotalCents: t, descontoCents: 0, totalCents: t, custo, semEstoque };
+    return { ok: true, dg, ...c, precoListaPorGrama: Math.round((t * DG_POR_GRAMA) / dg), subtotalCents: t, descontoCents: 0, totalCents: t, custo, semEstoque };
   }
   return { ok: true, dg, ...c, custo, semEstoque };
 }

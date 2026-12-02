@@ -13,6 +13,9 @@ import {
   parseGrams,
   PRESETS_FAIXAS,
   type TabelaPreco,
+  DG_POR_GRAMA,
+  dgToGrams,
+  gramsToDg,
 } from "@ct/core";
 import { Input } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
@@ -22,7 +25,7 @@ import type { ModeloFaixas } from "../tipos";
 export const centsParaTexto = (c: number | null | undefined) =>
   c === null || c === undefined ? "" : (c / 100).toFixed(2).replace(".", ",");
 
-const dgParaTexto = (dg: number) => String(dg / 10).replace(".", ",");
+const dgParaTexto = (dg: number) => String(dgToGrams(dg)).replace(".", ",");
 
 export interface PrecosIniciais {
   custo: number | null;
@@ -45,7 +48,7 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
   /** Como digita o preço: por grama ("R$ 85/g") ou pelo pacote ("3 g por R$ 255"). */
   const [modo, setModo] = useState<"grama" | "pacote">(iniciais.faixas.some((f) => f.pacoteCents != null) ? "pacote" : "grama");
   const [linhas, setLinhas] = useState<LinhaFaixa[]>(() =>
-    (iniciais.faixas.length ? iniciais.faixas : [{ minDg: 30, precoCents: 0 }]).map((f, i) => ({
+    (iniciais.faixas.length ? iniciais.faixas : [{ minDg: gramsToDg(3), precoCents: 0 }]).map((f, i) => ({
       chave: i,
       g: dgParaTexto(f.minDg),
       preco:
@@ -65,7 +68,7 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
         const dg = parseGrams(l.g);
         const v = parseBRL(l.preco);
         if (!dg || v === null) return l;
-        const conv = novo === "pacote" ? Math.round((v * dg) / 10) : Math.round((v * 10) / dg);
+        const conv = novo === "pacote" ? Math.round((v * dg) / DG_POR_GRAMA) : Math.round((v * DG_POR_GRAMA) / dg);
         return { ...l, preco: centsParaTexto(conv) };
       }),
     );
@@ -76,7 +79,7 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
     const v = parseBRL(l.preco);
     const dg = parseGrams(l.g);
     if (v === null) return null;
-    return modo === "pacote" ? (dg ? Math.round((v * 10) / dg) : null) : v;
+    return modo === "pacote" ? (dg ? Math.round((v * DG_POR_GRAMA) / dg) : null) : v;
   };
 
   const c = parseBRL(custo);
@@ -95,7 +98,7 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
       m.faixas.map((f, i) => ({
         chave: seq + i,
         g: dgParaTexto(f.min_dg),
-        preco: centsParaTexto(pac ? (f.pacote_cents ?? Math.round((f.preco_cents * f.min_dg) / 10)) : f.preco_cents),
+        preco: centsParaTexto(pac ? (f.pacote_cents ?? Math.round((f.preco_cents * f.min_dg) / DG_POR_GRAMA)) : f.preco_cents),
       })),
     );
     setSeq((s) => s + m.faixas.length);
