@@ -25,8 +25,8 @@ import {
   DG_POR_GRAMA,
 } from "@ct/core";
 import { Campo, Input, Textarea } from "@/components/ui/form";
+import { PlanoPagamento, REGRA_INICIAL, regraParaEnvio, type RegraPlano } from "@/components/plano-pagamento";
 import { cn } from "@/lib/cn";
-import { hojeISO } from "@/lib/datas";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 import { tabelaDe } from "@/modules/produtos/tipos";
 import type { ProdutoCardDados } from "@/modules/produtos/componentes/card";
@@ -362,7 +362,7 @@ export function NovaVenda({
   const [semPromo, setSemPromo] = useState(false);
   const [frete, setFrete] = useState("");
   const [pagamento, setPagamento] = useState<"pago" | "fiado">("pago");
-  const [vencimento, setVencimento] = useState("");
+  const [regra, setRegra] = useState<RegraPlano>(REGRA_INICIAL);
   const [obs, setObs] = useState("");
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -491,7 +491,8 @@ export function NovaVenda({
         cliente_id: cliente,
         data: null,
         pagamento,
-        vencimento: vencimento || null,
+        vencimento: regra.data || null,
+        plano: pagamento === "fiado" ? regraParaEnvio(regra) : null,
         observacoes: obs,
         itens: linhas.map((l) => ({ produto_id: l.produto_id, quantidade: l.quantidade, desconto: l.desconto })),
         tipo: especialBps !== null ? "colaborador" : "normal",
@@ -667,11 +668,7 @@ export function NovaVenda({
               </button>
             ))}
           </div>
-          {pagamento === "fiado" && (
-            <Campo rotulo="Combinou pagar em" dica="Parcelas e baixas chegam na fase de Contas.">
-              <Input type="date" min={hojeISO()} value={vencimento} onChange={(e) => setVencimento(e.target.value)} />
-            </Campo>
-          )}
+          {pagamento === "fiado" && <PlanoPagamento regra={regra} mudar={setRegra} total={total + freteCents} />}
           <Campo rotulo="Observações">
             <Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
           </Campo>

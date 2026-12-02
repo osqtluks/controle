@@ -57,6 +57,26 @@ export function gerarParcelas(total: Cents, n: number, primeiro: DataISO, interv
   }));
 }
 
+function dataDaVez(primeiro: DataISO, i: number, intervalo: Intervalo): DataISO {
+  return intervalo === "mensal" ? somarMeses(primeiro, i) : somarDias(primeiro, i * (intervalo === "quinzenal" ? 15 : 7));
+}
+
+/**
+ * "R$ X por vez até quitar": parcelas de `porVez`, e a última leva o que sobrar.
+ * R$ 350,00 a R$ 100,00 por semana → 100 + 100 + 100 + 50.
+ */
+export function gerarParcelasPorValor(total: Cents, porVez: Cents, primeiro: DataISO, intervalo: Intervalo): ParcelaPlano[] {
+  if (!Number.isSafeInteger(total) || total <= 0) throw new Error("valor inválido");
+  if (!Number.isSafeInteger(porVez) || porVez <= 0) throw new Error("valor por vez inválido");
+  const n = Math.ceil(total / porVez);
+  if (n > 120) throw new Error("passa de 120 vezes: aumente o valor por vez");
+  return Array.from({ length: n }, (_, i) => ({
+    numero: i + 1,
+    valorCents: i < n - 1 ? porVez : total - porVez * (n - 1),
+    vencimento: dataDaVez(primeiro, i, intervalo),
+  }));
+}
+
 export interface ParcelaAberta {
   id: string;
   restanteCents: Cents;

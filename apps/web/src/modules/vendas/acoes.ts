@@ -13,6 +13,8 @@ export interface NovaVenda {
   data: string | null; // ISO; vazio = agora
   pagamento: "pago" | "fiado";
   vencimento: string | null;
+  /** Fiado aos poucos: o banco monta as parcelas com o total real. Null = paga tudo em `vencimento`. */
+  plano?: { intervalo: "semanal" | "quinzenal" | "mensal"; primeiro: string; vezes?: number; por_vez_cents?: number } | null;
   observacoes: string;
   itens: { produto_id: string; quantidade: string; desconto: DescontoDigitado }[];
   /** Desconto da venda toda: código de cupom ou % digitada. */
@@ -157,6 +159,12 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
   const itensComRateio = itens.map((i, k) => ({ ...i, desconto_geral_cents: partes[k] ?? 0 }));
 
   if (!/^[0-9a-f-]{36}$/i.test(v.chave)) return { erro: "Recarregue a página e tente de novo." };
+  if (v.pagamento === "fiado" && v.plano) {
+    const pl = v.plano;
+    if (!["semanal", "quinzenal", "mensal"].includes(pl.intervalo) || !/^\d{4}-\d{2}-\d{2}$/.test(pl.primeiro)) return { erro: "Plano de pagamento inválido." };
+    if (pl.por_vez_cents == null && !(Number.isInteger(pl.vezes) && pl.vezes! >= 1 && pl.vezes! <= 120)) return { erro: "Número de parcelas inválido (1 a 120)." };
+    if (pl.por_vez_cents != null && !(Number.isSafeInteger(pl.por_vez_cents) && pl.por_vez_cents > 0)) return { erro: "Valor por vez inválido." };
+  }
   const { data, error } = await supabase.rpc("registrar_venda_unica", {
     p_chave: v.chave,
     p: {
@@ -166,6 +174,7 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
       data: v.data || null,
       pagamento: v.pagamento,
       vencimento: v.pagamento === "fiado" ? v.vencimento || null : null,
+      plano: v.pagamento === "fiado" && v.plano ? v.plano : null,
       observacoes: v.observacoes.trim() || null,
       desconto_geral: geral,
       desconto_motivo: geral.tipo === "percent" ? (v.motivoDesconto ?? null) : null,

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { formatBRL, gerarParcelas, parseBRL, type Intervalo } from "@ct/core";
+import { formatBRL, gerarParcelas, gerarParcelasPorValor, parseBRL, type Intervalo } from "@ct/core";
 import { Botao, Campo, Erro, Input, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { hojeISO } from "@/lib/datas";
@@ -22,6 +22,9 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
   const [modo, setModo] = useState<"livre" | "fixas">("livre");
   const [vencimento, setVencimento] = useState("");
   const [n, setN] = useState(2);
+  /** Dividir por número de vezes ou por "R$ X por vez" (o nº de parcelas sai sozinho). */
+  const [dividir, setDividir] = useState<"vezes" | "valor">("vezes");
+  const [porVez, setPorVez] = useState("");
   const [primeiro, setPrimeiro] = useState(hoje);
   const [intervalo, setIntervalo] = useState<Intervalo>("mensal");
   const [ajustes, setAjustes] = useState<Record<number, { valor?: string; vencimento?: string }>>({});
@@ -32,11 +35,15 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
   const plano = useMemo(() => {
     if (modo !== "fixas" || !total || total <= 0 || !primeiro) return [];
     try {
+      if (dividir === "valor") {
+        const v = parseBRL(porVez);
+        return v && v > 0 ? gerarParcelasPorValor(total, v, primeiro, intervalo) : [];
+      }
       return gerarParcelas(total, n, primeiro, intervalo);
     } catch {
       return [];
     }
-  }, [modo, total, n, primeiro, intervalo]);
+  }, [modo, total, n, primeiro, intervalo, dividir, porVez]);
   const linhas = plano.map((p) => ({
     numero: p.numero,
     valor: ajustes[p.numero]?.valor ?? centsParaTexto(p.valorCents),
@@ -59,7 +66,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
         parcelas: n,
         primeiro,
         intervalo,
-        ajustadas: ajustado ? linhas.map((l) => ({ valor: l.valor, vencimento: l.vencimento })) : undefined,
+        ajustadas: ajustado || dividir === "valor" ? linhas.map((l) => ({ valor: l.valor, vencimento: l.vencimento })) : undefined,
       });
       if ("erro" in r) return setErro(r.erro);
       toast.success("Conta criada.");
@@ -126,16 +133,34 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
           </>
         ) : (
           <>
+            <div className="flex gap-1 text-xs">
+              {(["vezes", "valor"] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => { setDividir(d); setAjustes({}); }}
+                  className={cn("rounded-md border px-2.5 py-1", dividir === d ? "border-accent/60 bg-accent/10 text-accent" : "border-line text-muted")}
+                >
+                  {d === "vezes" ? "Dividir em N vezes" : "Valor por vez (ex.: R$ 100 por semana)"}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-3 gap-2">
-              <Campo rotulo="Parcelas">
-                <Input
-                  type="number"
-                  min={2}
-                  max={120}
-                  value={n}
-                  onChange={(e) => { setN(Math.max(1, Math.min(120, Number(e.target.value) || 1))); setAjustes({}); }}
-                />
-              </Campo>
+              {dividir === "vezes" ? (
+                <Campo rotulo="Parcelas">
+                  <Input
+                    type="number"
+                    min={2}
+                    max={120}
+                    value={n}
+                    onChange={(e) => { setN(Math.max(1, Math.min(120, Number(e.target.value) || 1))); setAjustes({}); }}
+                  />
+                </Campo>
+              ) : (
+                <Campo rotulo="Valor por vez (R$)">
+                  <Input inputMode="decimal" value={porVez} onChange={(e) => { setPorVez(e.target.value); setAjustes({}); }} placeholder="100,00" />
+                </Campo>
+              )}
               <Campo rotulo="1ª parcela">
                 <Input type="date" value={primeiro} onChange={(e) => { setPrimeiro(e.target.value); setAjustes({}); }} />
               </Campo>
@@ -153,7 +178,9 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
             </div>
             {linhas.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[11px] text-faint">Dá para ajustar valor e data de cada parcela.</p>
+                <p className="text-[11px] text-faint">
+                  {linhas.length} parcela{linhas.length > 1 ? "s" : ""}. Dá para ajustar valor e data de cada uma.
+                </p>
                 {linhas.map((l) => (
                   <div key={l.numero} className="grid grid-cols-[2rem_1fr_1fr] items-center gap-2">
                     <span className="text-xs text-muted">{l.numero}ª</span>

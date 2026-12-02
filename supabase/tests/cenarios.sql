@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -281,6 +281,37 @@ begin
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
         'itens', jsonb_build_array(pg_temp.item(pbal, 20000, 1000)))));
   r := r || jsonb_build_object('t', 'gramas com 2 casas no aviso (tem só 99,62 g)', 'ok', t like '%tem só 99,62 g%', 'msg', t);
+
+  -- ── fiado com plano: R$ 350 a R$ 100 por semana ──
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento) values (o, pbal, 10000, 100000, 'avista');
+  vpl := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7, 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pbal, 350, 35000)),
+        'plano', jsonb_build_array(
+          jsonb_build_object('valor_cents', 10000, 'vencimento', current_date + 7), jsonb_build_object('valor_cents', 10000, 'vencimento', current_date + 14),
+          jsonb_build_object('valor_cents', 10000, 'vencimento', current_date + 21), jsonb_build_object('valor_cents', 5000, 'vencimento', current_date + 28))));
+  select id into cpl from contas where venda_id = vpl;
+  r := r || jsonb_build_object('t', 'fiado com plano: 4 parcelas semanais (100+100+100+50)', 'ok',
+    (select array_agg(valor_cents order by numero) from parcelas where conta_id = cpl) = array[10000,10000,10000,5000]::bigint[]
+    and (select max(vencimento_original) from parcelas where conta_id = cpl) = current_date + 28);
+  perform registrar_pagamento(cpl, 15000, current_date, 'pix', null);
+  r := r || jsonb_build_object('t', 'pagar R$ 150 quita a 1ª e metade da 2ª', 'ok',
+    (select restante_cents from parcelas_saldo where conta_id = cpl and numero = 1) = 0 and (select restante_cents from parcelas_saldo where conta_id = cpl and numero = 2) = 5000);
+  t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),
+        'plano', jsonb_build_array(jsonb_build_object('valor_cents', 5000, 'vencimento', current_date + 7), jsonb_build_object('valor_cents', 4000, 'vencimento', current_date + 14)))));
+  r := r || jsonb_build_object('t', 'plano que não soma o total é recusado', 'ok', t like '%somam%', 'msg', t);
+  vpl2 := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 3, 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pbal, 350, 35000)),
+        'plano', jsonb_build_object('intervalo', 'quinzenal', 'primeiro', current_date + 3, 'por_vez_cents', 10000)));
+  r := r || jsonb_build_object('t', 'regra "R$ 100 a cada 15 dias" vira 100+100+100+50 no banco', 'ok',
+    (select array_agg(p.valor_cents order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2) = array[10000,10000,10000,5000]::bigint[]
+    and (select max(p.vencimento_original) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2) = current_date + 48);
+  vpl2 := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', '2027-01-31', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),
+        'plano', jsonb_build_object('intervalo', 'mensal', 'primeiro', '2027-01-31', 'vezes', 3)));
+  r := r || jsonb_build_object('t', 'regra em 3 vezes mensal divide os centavos e respeita fim de mês', 'ok',
+    (select array_agg(p.valor_cents::text || '@' || p.vencimento_original order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2)
+      = array['3334@2027-01-31','3333@2027-02-28','3333@2027-03-31']);
 
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);

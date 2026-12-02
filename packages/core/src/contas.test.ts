@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alocarPagamento, descreverPrazo, gerarParcelas, situacaoDe, somarMeses } from "./index";
+import { alocarPagamento, descreverPrazo, gerarParcelas, gerarParcelasPorValor, situacaoDe, somarMeses } from "./index";
 
 describe("parcelas", () => {
   it("divide e joga os centavos nas primeiras", () => {
@@ -46,5 +46,19 @@ describe("situação (cores)", () => {
   it("descreve", () => {
     expect(descreverPrazo({ situacao: "atrasada", dias: 1 })).toBe("1 dia atrasada");
     expect(descreverPrazo({ situacao: "vence_logo", dias: -1 })).toBe("vence amanhã");
+  });
+});
+
+describe("valor por vez", () => {
+  it("R$ 350 a R$ 100 por semana: 100 + 100 + 100 + 50", () => {
+    const p = gerarParcelasPorValor(35000, 10000, "2026-12-07", "semanal");
+    expect(p.map((x) => x.valorCents)).toEqual([10000, 10000, 10000, 5000]);
+    expect(p.map((x) => x.vencimento)).toEqual(["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]);
+  });
+  it("valor exato não deixa parcela zerada", () => {
+    expect(gerarParcelasPorValor(30000, 10000, "2026-12-07", "quinzenal").map((x) => x.valorCents)).toEqual([10000, 10000, 10000]);
+  });
+  it("valor por vez maior que o total vira uma parcela só", () => {
+    expect(gerarParcelasPorValor(5000, 10000, "2026-12-07", "mensal")).toHaveLength(1);
   });
 });
