@@ -16,6 +16,8 @@ import { formatData, formatDataHora } from "@/lib/datas";
 import { obterVenda } from "@/modules/vendas/dados";
 import { contaDaVenda } from "@/modules/contas/dados";
 import { BotaoCancelarVenda, BotaoReativarVenda } from "@/modules/vendas/componentes/botoes-venda";
+import { DefinirCliente } from "@/modules/vendas/componentes/definir-cliente";
+import { listarPessoas } from "@/modules/pessoas/dados";
 import { descreverDesconto, rotuloDaFaixa } from "@/modules/vendas/tipos";
 
 export const metadata: Metadata = { title: "Venda" };
@@ -58,7 +60,10 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const v = await obterVenda(id);
   if (!v) notFound();
-  const conta = v.pagamento === "fiado" ? await contaDaVenda(v.id) : null;
+  const [conta, pessoas] = await Promise.all([
+    v.pagamento === "fiado" ? contaDaVenda(v.id) : null,
+    v.tipo === "normal" && !v.cancelada_em ? listarPessoas() : [],
+  ]);
   const lucro = v.total_cents - v.custo_cents;
   const margem = v.total_cents > 0 ? Math.round((lucro * 10000) / v.total_cents) : null;
 
@@ -70,6 +75,17 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
         voltar="/vendas"
         acoes={!v.cancelada_em && <BotaoCancelarVenda id={v.id} numero={v.numero} />}
       />
+
+      {v.tipo === "normal" && !v.cancelada_em && (
+        <div className="mb-4">
+          <DefinirCliente
+            vendaId={v.id}
+            atual={v.cliente_id && v.cliente ? { id: v.cliente_id, nome: v.cliente.nome } : null}
+            pessoas={pessoas.filter((p) => p.tipo !== "fornecedor").map((p) => ({ id: p.id, nome: p.nome }))}
+            fiado={v.pagamento === "fiado"}
+          />
+        </div>
+      )}
 
       {v.cancelada_em && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3">

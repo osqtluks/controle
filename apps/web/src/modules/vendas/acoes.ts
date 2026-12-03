@@ -240,3 +240,12 @@ export async function registrarBrinde(b: {
   refresh();
   return { id: data as string };
 }
+
+/** Define/troca para quem foi a venda (a dívida do fiado vai junto). Null = sem cliente. */
+export async function definirClienteVenda(vendaId: string, clienteId: string | null): Promise<{ ok: true } | { erro: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("definir_cliente_venda", { p_venda: vendaId, p_cliente: clienteId });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}

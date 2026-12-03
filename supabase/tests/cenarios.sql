@@ -296,6 +296,14 @@ begin
   perform registrar_pagamento(cpl, 15000, current_date, 'pix', null);
   r := r || jsonb_build_object('t', 'pagar R$ 150 quita a 1ª e metade da 2ª', 'ok',
     (select restante_cents from parcelas_saldo where conta_id = cpl and numero = 1) = 0 and (select restante_cents from parcelas_saldo where conta_id = cpl and numero = 2) = 5000);
+  -- ── definir para quem foi a venda depois ──
+  perform definir_cliente_venda(vpl, moto);
+  r := r || jsonb_build_object('t', 'trocar cliente da venda leva a dívida junto (com evento)', 'ok',
+    (select cliente_id from vendas where id = vpl) = moto and (select pessoa_id from contas where id = cpl) = moto
+    and exists (select 1 from conta_eventos where conta_id = cpl and tipo = 'pessoa_trocada' and dados ->> 'para' = moto::text));
+  t := pg_temp.erro(format('select definir_cliente_venda(%L, %L)', vcol, cli));
+  r := r || jsonb_build_object('t', 'venda de colaborador não troca de pessoa', 'ok', t like '%colaborador%', 'msg', t);
+
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),
         'plano', jsonb_build_array(jsonb_build_object('valor_cents', 5000, 'vencimento', current_date + 7), jsonb_build_object('valor_cents', 4000, 'vencimento', current_date + 14)))));

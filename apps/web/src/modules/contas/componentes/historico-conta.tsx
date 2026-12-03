@@ -34,6 +34,8 @@ function texto(e: EventoConta, tipo: "receber" | "pagar"): string {
       return `Conta cancelada${d.motivo ? ` (${d.motivo})` : ""}`;
     case "reativada":
       return `Conta reativada${d.motivo ? ` (${d.motivo})` : ""}`;
+    case "pessoa_trocada":
+      return d.de_nome ? `Você passou a conta de ${d.de_nome} para ${d.para_nome ?? "ninguém"}` : `Você definiu que a conta é de ${d.para_nome ?? "ninguém"}`;
   }
 }
 
