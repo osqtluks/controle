@@ -111,3 +111,53 @@ export async function desfazerCorrecaoLancamento(novo: string, antigo: string): 
   refresh();
   return { ok: true };
 }
+
+/** Quais dessas linhas do extrato já foram importadas (e não desfeitas). */
+export async function jaImportados(ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const sb = await createClient();
+  const out: string[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await sb.from("fin_importados").select("identificador").is("desfeito_em", null).in("identificador", ids.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []).map((x) => x.identificador as string));
+  }
+  return out;
+}
+
+export interface LinhaImportar {
+  identificador: string;
+  data: string;
+  valor_cents: number;
+  descricao: string;
+  chave: string;
+  lancar: boolean;
+  categoria_id: string | null;
+  pessoa_id: string | null;
+  conta_id: string | null;
+}
+
+/** Grava as linhas revisadas (tudo ou nada). Repetidas são puladas pelo banco. */
+export async function importarExtrato(
+  carteiraId: string | null,
+  linhas: LinhaImportar[],
+): Promise<{ lote: string; importadas: number; repetidas: number } | { erro: string }> {
+  if (!linhas.length) return { erro: "Nenhuma linha marcada." };
+  if (linhas.length > 2000) return { erro: "Arquivo grande demais (máx. 2000 linhas por vez)." };
+  for (const l of linhas) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(l.data) || !Number.isSafeInteger(l.valor_cents) || l.valor_cents === 0) return { erro: "Linha inválida no extrato." };
+  }
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("importar_extrato", { p: { carteira_id: carteiraId, linhas } });
+  if (error) return { erro: error.message };
+  refresh();
+  return data as { lote: string; importadas: number; repetidas: number };
+}
+
+export async function desfazerImportacao(lote: string): Promise<{ ok: true } | { erro: string }> {
+  const sb = await createClient();
+  const { error } = await sb.rpc("desfazer_importacao", { p_lote: lote });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}

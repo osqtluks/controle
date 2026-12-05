@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid();
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -485,6 +485,41 @@ begin
   t := pg_temp.erro(format('select editar_venda(%L, %L, null)', va3, current_date + 3));
   r := r || jsonb_build_object('t', 'editar venda: data no futuro é recusada', 'ok', t like '%futuro%', 'msg', t);
 
+  -- Importar extrato
+  insert into fin_carteiras (nome) values ('ZZTESTE Nubank') returning id into cimp;
+  insert into fin_categorias (nome, tipo) values ('ZZTESTE mercado', 'saida') returning id into catimp;
+  insert into pessoas (nome) values ('ZZTESTE Pix Cliente') returning id into pimp;
+  ctimp := criar_conta(jsonb_build_object('tipo', 'receber', 'pessoa_id', pimp, 'descricao', 'fiado', 'modo', 'livre',
+            'parcelas', jsonb_build_array(jsonb_build_object('valor_cents', 30000, 'vencimento', current_date))));
+  jimp := importar_extrato(jsonb_build_object('carteira_id', cimp, 'linhas', jsonb_build_array(
+    jsonb_build_object('identificador', 'zz-1', 'data', current_date, 'valor_cents', 10000, 'descricao', 'Pix do cliente', 'chave', 'zzteste pix cliente', 'lancar', true, 'conta_id', ctimp),
+    jsonb_build_object('identificador', 'zz-2', 'data', current_date, 'valor_cents', -2390, 'descricao', 'Padaria', 'chave', 'zz padaria', 'lancar', true, 'categoria_id', catimp),
+    jsonb_build_object('identificador', 'zz-3', 'data', current_date, 'valor_cents', -100, 'descricao', 'ignorar', 'lancar', false))));
+  r := r || jsonb_build_object('t', 'importar extrato: lança na carteira e abate a conta do cliente', 'ok',
+    (jimp ->> 'importadas')::int = 2
+    and (select count(*) from fin_lancamentos where carteira_id = cimp and estornado_em is null) = 2
+    and (select restante_cents from contas_saldo where id = ctimp) = 20000);
+  r := r || jsonb_build_object('t', 'importar extrato: aprende nome → pessoa e categoria', 'ok',
+    (select pessoa_id from fin_regras_import where chave = 'zzteste pix cliente') = pimp
+    and (select categoria_id from fin_regras_import where chave = 'zz padaria') = catimp);
+  jimp2 := importar_extrato(jsonb_build_object('carteira_id', cimp, 'linhas', jsonb_build_array(
+    jsonb_build_object('identificador', 'zz-1', 'data', current_date, 'valor_cents', 10000, 'descricao', 'Pix do cliente', 'lancar', true))));
+  r := r || jsonb_build_object('t', 'importar extrato: a mesma linha não entra duas vezes', 'ok',
+    (jimp2 ->> 'importadas')::int = 0 and (jimp2 ->> 'repetidas')::int = 1);
+  t := pg_temp.erro(format('select importar_extrato(%L::jsonb)', jsonb_build_object('carteira_id', cimp, 'linhas', jsonb_build_array(
+    jsonb_build_object('identificador', 'zz-9', 'data', current_date, 'valor_cents', -500, 'descricao', 'x', 'conta_id', ctimp)))));
+  r := r || jsonb_build_object('t', 'importar extrato: saída não abate conta a receber', 'ok', t like '%só abate conta a receber%', 'msg', t);
+  t := pg_temp.erro(format('select importar_extrato(%L::jsonb)', jsonb_build_object('carteira_id', cimp, 'linhas', jsonb_build_array(
+    jsonb_build_object('identificador', 'zz-8', 'data', current_date, 'valor_cents', 99999, 'descricao', 'demais', 'conta_id', ctimp)))));
+  r := r || jsonb_build_object('t', 'importar extrato: pagamento maior que a dívida é recusado (nada grava)', 'ok',
+    t like '%maior que o que falta%' and not exists (select 1 from fin_importados where identificador = 'zz-8'), 'msg', t);
+  perform desfazer_importacao((jimp ->> 'lote')::uuid);
+  r := r || jsonb_build_object('t', 'desfazer importação estorna lançamentos e pagamento', 'ok',
+    (select count(*) from fin_lancamentos where carteira_id = cimp and estornado_em is null) = 0
+    and (select restante_cents from contas_saldo where id = ctimp) = 30000
+    and (importar_extrato(jsonb_build_object('carteira_id', cimp, 'linhas', jsonb_build_array(
+      jsonb_build_object('identificador', 'zz-2', 'data', current_date, 'valor_cents', -2390, 'descricao', 'Padaria', 'lancar', true)))) ->> 'importadas')::int = 1);
+
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);
   r := r || jsonb_build_object('t', 'outro usuário não vê suas vendas', 'ok', (select count(*) from vendas) = 0);
@@ -494,6 +529,9 @@ begin
   r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format('select definir_pessoa_conta(%L, null)', cm));
   r := r || jsonb_build_object('t', 'outro usuário não troca a pessoa da sua conta', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format('select importar_extrato(%L::jsonb)', jsonb_build_object('carteira_id', cimp, 'linhas', '[]'::jsonb)));
+  r := r || jsonb_build_object('t', 'outro usuário não importa na sua carteira', 'ok', t like '%carteira não encontrada%', 'msg', t);
+  r := r || jsonb_build_object('t', 'outro usuário não vê suas importações', 'ok', (select count(*) from fin_importados) = 0 and (select count(*) from fin_regras_import) = 0);
   t := pg_temp.erro(format('select editar_venda(%L, null, %L)', va3, 'x'));
   r := r || jsonb_build_object('t', 'outro usuário não edita sua venda', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format('select substituir_venda(%L, %L::jsonb, gen_random_uuid())', va3, '{}'));

@@ -15,3 +15,4 @@ export * from "./financas";
 export * from "./cultivo";
 export * from "./senha";
 export * from "./promocoes";
+export * from "./extrato";

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import Link from "next/link";
 import { Suspense } from "react";
+import { FileUp } from "lucide-react";
 import { resumir } from "@ct/core";
 import { Cabecalho, Carregando } from "@/components/ui/pagina";
 import { hojeISO } from "@/lib/datas";
@@ -20,7 +22,15 @@ async function Conteudo() {
 export default function FinancasPage() {
   return (
     <div className="mx-auto max-w-6xl">
-      <Cabecalho titulo="Finanças" sub="Seu dinheiro pessoal: carteiras, gastos por categoria, orçamento e balanço." />
+      <Cabecalho
+        titulo="Finanças"
+        sub="Seu dinheiro pessoal: carteiras, gastos por categoria, orçamento e balanço."
+        acoes={
+          <Link href="/financas/importar" className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-sm text-muted hover:text-fg">
+            <FileUp size={15} /> Importar extrato
+          </Link>
+        }
+      />
       <Suspense fallback={<Carregando linhas={3} />}>
         <Conteudo />
       </Suspense>
