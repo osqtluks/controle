@@ -11,6 +11,7 @@ import { obterConta } from "@/modules/contas/dados";
 import { SeloSituacao } from "@/modules/contas/componentes/lista-contas";
 import { HistoricoConta } from "@/modules/contas/componentes/historico-conta";
 import { PessoaConta } from "@/modules/contas/componentes/pessoa-conta";
+import { EditarConta } from "@/modules/contas/componentes/editar-conta";
 import { listarPessoas } from "@/modules/pessoas/dados";
 import {
   BotaoCancelarConta,
@@ -19,7 +20,7 @@ import {
   FormPagamento,
   Remarcar,
 } from "@/modules/contas/componentes/acoes-conta";
-import { FORMAS } from "@/modules/contas/tipos";
+import { FORMAS, inicioDaDivida } from "@/modules/contas/tipos";
 
 export const metadata: Metadata = { title: "Conta" };
 
@@ -52,6 +53,13 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))}
               tipo={c.tipo}
             />
+            <EditarConta
+              contaId={c.id}
+              descricao={c.descricao}
+              observacoes={c.observacoes}
+              dataNegocio={c.data_negocio ?? null}
+              registradaEm={hojeISO(new Date(c.created_at))}
+            />
             {!c.cancelada_em && <BotaoCancelarConta id={c.id} numero={c.numero} />}
           </>
         }
@@ -70,7 +78,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           ["Total", formatBRL(c.valor_total_cents), ""],
           [receber ? "Recebido" : "Pago", formatBRL(c.pago_cents), "text-emerald-400"],
           ["Falta", formatBRL(c.restante_cents), c.restante_cents > 0 ? (info.situacao === "atrasada" ? "text-red-400" : "") : "text-sky-300"],
-          ["Idade da dívida", `${diasEntre(hojeISO(new Date(c.created_at)), hoje)} dias`, "text-muted"],
+          ["Idade da dívida", `${diasEntre(inicioDaDivida(c, hojeISO), hoje)} dias`, "text-muted"],
         ].map(([rot, val, cor]) => (
           <div key={rot} className="rounded-xl border border-line bg-card p-3">
             <div className="text-[11px] text-faint">{rot}</div>
@@ -79,6 +87,11 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
         ))}
       </div>
 
+      {c.data_negocio && (
+        <p className="-mt-2 mb-3 text-xs text-muted">
+          Negócio feito em {formatData(c.data_negocio)} · registrado em {formatData(hojeISO(new Date(c.created_at)))}
+        </p>
+      )}
       {(c.venda_id || c.lote_id || c.observacoes) && (
         <div className="mb-4 rounded-xl border border-line bg-card p-3 text-sm">
           {c.venda_id && (

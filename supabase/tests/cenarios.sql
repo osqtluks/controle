@@ -308,6 +308,15 @@ begin
   perform definir_pessoa_conta(cm, cli);
   r := r || jsonb_build_object('t', 'conta sem pessoa: definir depois (com evento)', 'ok',
     (select pessoa_id from contas where id = cm) = cli and exists (select 1 from conta_eventos where conta_id = cm and tipo = 'pessoa_trocada'));
+  perform editar_conta(cm, 'ZZTESTE editada', 'obs nova', current_date - 14);
+  r := r || jsonb_build_object('t', 'editar conta: descrição, obs e data do negócio (com evento)', 'ok',
+    (select descricao || '|' || observacoes || '|' || (current_date - data_negocio) from contas where id = cm) = 'ZZTESTE editada|obs nova|14'
+    and (select dados ? 'data_negocio' from conta_eventos where conta_id = cm and tipo = 'editada'));
+  t := pg_temp.erro(format('select editar_conta(%L, %L, null, current_date + 1)', cm, 'x'));
+  r := r || jsonb_build_object('t', 'data do negócio no futuro é recusada', 'ok', t like '%futuro%', 'msg', t);
+  r := r || jsonb_build_object('t', 'criar conta com data do negócio', 'ok',
+    (select data_negocio from contas where id = criar_conta(jsonb_build_object('tipo', 'receber', 'descricao', 'ZZTESTE antiga', 'modo', 'livre', 'data_negocio', current_date - 20,
+        'parcelas', jsonb_build_array(jsonb_build_object('valor_cents', 1000, 'vencimento', null))))) = current_date - 20);
   perform definir_pessoa_conta(cpl, cli);
   r := r || jsonb_build_object('t', 'trocar pessoa da conta de venda troca o cliente da venda junto', 'ok',
     (select cliente_id from vendas where id = vpl) = cli and (select pessoa_id from contas where id = cpl) = cli);

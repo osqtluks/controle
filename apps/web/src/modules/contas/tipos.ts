@@ -12,6 +12,8 @@ export interface Conta {
   modo: "fixas" | "livre";
   valor_total_cents: number;
   observacoes: string | null;
+  /** Quando o negócio aconteceu (conta registrada depois). Vazio = desde que foi registrada. */
+  data_negocio?: string | null;
   created_at: string;
   cancelada_em: string | null;
   pago_cents: number;
@@ -48,7 +50,7 @@ export interface Pagamento {
 
 export interface EventoConta {
   id: number;
-  tipo: "criada" | "pagamento" | "estorno" | "pagamento_reativado" | "remarcada" | "data_definida" | "cancelada" | "reativada" | "pessoa_trocada";
+  tipo: "criada" | "pagamento" | "estorno" | "pagamento_reativado" | "remarcada" | "data_definida" | "cancelada" | "reativada" | "pessoa_trocada" | "editada";
   dados: Record<string, unknown>;
   em: string;
 }
@@ -70,3 +72,8 @@ export const COR_SITUACAO: Record<SituacaoConta, { linha: string; selo: string; 
   quitada: { linha: "", selo: "bg-sky-500/15 text-sky-300", ponto: "bg-sky-500", rotulo: "Quitada" },
   cancelada: { linha: "opacity-50", selo: "bg-hover text-faint", ponto: "bg-zinc-600", rotulo: "Cancelada" },
 };
+
+/** Desde quando a dívida existe: a data do negócio, ou o dia (em SP) em que foi registrada. */
+export function inicioDaDivida(c: Pick<Conta, "data_negocio" | "created_at">, diaDe: (d: Date) => string): string {
+  return c.data_negocio ?? diaDe(new Date(c.created_at));
+}

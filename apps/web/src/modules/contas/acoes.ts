@@ -20,6 +20,8 @@ export interface NovaConta {
   intervalo: Intervalo;
   /** fixas com valores/datas ajustados à mão (opcional) */
   ajustadas?: { valor: string; vencimento: string }[];
+  /** Quando o negócio aconteceu (vazio = hoje). */
+  data_negocio?: string;
 }
 
 export async function criarConta(n: NovaConta): Promise<{ id: string } | { erro: string }> {
@@ -61,6 +63,7 @@ export async function criarConta(n: NovaConta): Promise<{ id: string } | { erro:
       observacoes: n.observacoes.trim() || null,
       modo: n.modo,
       parcelas,
+      data_negocio: n.data_negocio || null,
     },
   });
   if (error) return { erro: error.message };
@@ -143,6 +146,25 @@ export async function reativarConta(contaId: string) {
 export async function definirPessoaConta(contaId: string, pessoaId: string | null): Promise<{ ok: true } | { erro: string }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("definir_pessoa_conta", { p_conta: contaId, p_pessoa: pessoaId });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
+/** Descrição, observações e data do negócio. Fica no histórico da conta (evento "editada"). */
+export async function editarConta(
+  contaId: string,
+  e: { descricao: string; observacoes: string; data_negocio: string },
+): Promise<{ ok: true } | { erro: string }> {
+  if (!e.descricao.trim()) return { erro: "A descrição não pode ficar vazia." };
+  if (e.data_negocio && !/^\d{4}-\d{2}-\d{2}$/.test(e.data_negocio)) return { erro: "Data inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("editar_conta", {
+    p_conta: contaId,
+    p_descricao: e.descricao.trim().slice(0, 200),
+    p_observacoes: e.observacoes.trim().slice(0, 2000) || null,
+    p_data_negocio: e.data_negocio || null,
+  });
   if (error) return { erro: error.message };
   refresh();
   return { ok: true };

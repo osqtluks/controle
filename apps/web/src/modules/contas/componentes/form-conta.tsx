@@ -32,6 +32,8 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
   const [intervalo, setIntervalo] = useState<Intervalo>("mensal");
   const [ajustes, setAjustes] = useState<Record<number, { valor?: string; vencimento?: string }>>({});
   const [obs, setObs] = useState("");
+  /** Quando foi o negócio (conta registrada depois). */
+  const [negocio, setNegocio] = useState(hoje);
   const [erro, setErro] = useState<string | null>(null);
 
   const total = parseBRL(valor);
@@ -89,6 +91,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
         parcelas: n,
         primeiro,
         intervalo,
+        data_negocio: negocio === hoje ? "" : negocio,
         ajustadas: ajustado || dividir === "valor" ? linhas.map((l) => ({ valor: l.valor, vencimento: l.vencimento })) : undefined,
       });
       if ("erro" in r) return setErro(r.erro);
@@ -132,6 +135,9 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
             <Input inputMode="decimal" value={valor} onChange={(e) => { setValor(e.target.value); setAjustes({}); }} placeholder="0,00" />
           </Campo>
         </div>
+        <Campo rotulo="Quando foi o negócio" dica="Registrando depois? Coloque o dia em que aconteceu: a idade da dívida conta daí.">
+          <Input type="date" max={hoje} value={negocio} onChange={(e) => setNegocio(e.target.value)} className="sm:max-w-[200px]" />
+        </Campo>
       </section>
 
       <section className="space-y-3 rounded-xl border border-line bg-card p-4">

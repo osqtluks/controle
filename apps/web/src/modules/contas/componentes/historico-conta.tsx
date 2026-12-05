@@ -34,6 +34,17 @@ function texto(e: EventoConta, tipo: "receber" | "pagar"): string {
       return `Conta cancelada${d.motivo ? ` (${d.motivo})` : ""}`;
     case "reativada":
       return `Conta reativada${d.motivo ? ` (${d.motivo})` : ""}`;
+    case "editada": {
+      const partes: string[] = [];
+      const par = (k: string) => (Array.isArray(d[k]) ? (d[k] as unknown[]) : null);
+      const de = par("descricao");
+      if (de) partes.push(`a descrição de "${de[0]}" para "${de[1]}"`);
+      const ob = par("observacoes");
+      if (ob) partes.push(ob[1] ? "as observações" : "tirou as observações");
+      const dn = par("data_negocio");
+      if (dn) partes.push(`a data do negócio ${dn[0] ? `de ${formatData(String(dn[0]))} ` : ""}para ${dn[1] ? formatData(String(dn[1])) : "o dia em que foi registrada"}`);
+      return `Você mudou ${partes.join(", ") || "a conta"}`;
+    }
     case "pessoa_trocada":
       return d.de_nome ? `Você passou a conta de ${d.de_nome} para ${d.para_nome ?? "ninguém"}` : `Você definiu que a conta é de ${d.para_nome ?? "ninguém"}`;
   }

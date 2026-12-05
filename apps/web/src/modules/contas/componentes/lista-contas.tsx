@@ -7,7 +7,7 @@ import { descreverPrazo, diasEntre, formatBRL, situacaoDe, type InfoSituacao } f
 import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
 import { formatData, hojeISO } from "@/lib/datas";
-import { COR_SITUACAO, type Conta } from "../tipos";
+import { COR_SITUACAO, inicioDaDivida, type Conta } from "../tipos";
 import { PessoaConta } from "./pessoa-conta";
 
 type Linha = Conta & { info: InfoSituacao; idade: number };
@@ -49,7 +49,7 @@ export function ListaContas({ contas, pessoas }: { contas: Conta[]; pessoas: { i
       contas.map((c) => ({
         ...c,
         info: situacaoDe(c.restante_cents, c.proximo_vencimento, hoje, undefined, !!c.cancelada_em),
-        idade: diasEntre(hojeISO(new Date(c.created_at)), hoje),
+        idade: diasEntre(inicioDaDivida(c, hojeISO), hoje),
       })),
     [contas, hoje],
   );
@@ -212,7 +212,7 @@ export function ListaContas({ contas, pessoas }: { contas: Conta[]; pessoas: { i
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">
                     {c.idade === 0 ? "hoje" : `${c.idade} dia${c.idade === 1 ? "" : "s"}`}
-                    <div className="text-[10px] text-faint">desde {formatData(hojeISO(new Date(c.created_at)))}</div>
+                    <div className="text-[10px] text-faint">desde {formatData(inicioDaDivida(c, hojeISO))}</div>
                   </td>
                 </tr>
               ))}

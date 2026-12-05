@@ -2,6 +2,15 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { Conta, EventoConta, Pagamento, Parcela } from "./tipos";
 
+/** contas_saldo não tem as colunas novas de contas: junta a data do negócio aqui. */
+async function comDataNegocio<T extends Conta>(contas: T[]): Promise<T[]> {
+  if (!contas.length) return contas;
+  const supabase = await createClient();
+  const { data } = await supabase.from("contas").select("id, data_negocio").not("data_negocio", "is", null);
+  const m = new Map((data ?? []).map((x) => [x.id as string, x.data_negocio as string]));
+  return contas.map((c) => ({ ...c, data_negocio: m.get(c.id) ?? null }));
+}
+
 export async function listarContas(): Promise<Conta[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -9,7 +18,7 @@ export async function listarContas(): Promise<Conta[]> {
     .select("*, pessoa:pessoas(nome)")
     .order("proximo_vencimento", { ascending: true, nullsFirst: false });
   if (error) throw new Error(`Não foi possível carregar as contas: ${error.message}`);
-  return (data ?? []) as Conta[];
+  return comDataNegocio((data ?? []) as Conta[]);
 }
 
 export async function obterConta(id: string) {
@@ -23,7 +32,7 @@ export async function obterConta(id: string) {
   for (const r of [c, p, pg, ev]) if (r.error) throw new Error(r.error.message);
   if (!c.data) return null;
   return {
-    conta: c.data as Conta,
+    conta: (await comDataNegocio([c.data as Conta]))[0]!,
     parcelas: (p.data ?? []) as Parcela[],
     pagamentos: (pg.data ?? []) as Pagamento[],
     eventos: (ev.data ?? []) as EventoConta[],
@@ -40,7 +49,7 @@ export async function contasAbertas(): Promise<Conta[]> {
     .gt("restante_cents", 0)
     .order("proximo_vencimento", { ascending: true, nullsFirst: false });
   if (error) throw new Error(error.message);
-  return (data ?? []) as Conta[];
+  return comDataNegocio((data ?? []) as Conta[]);
 }
 
 export async function contaDaVenda(vendaId: string): Promise<Conta | null> {
