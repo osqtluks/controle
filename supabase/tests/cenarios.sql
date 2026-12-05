@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -179,6 +179,11 @@ begin
   r := r || jsonb_build_object('t', 'não estorna duas vezes', 'ok', t is not null, 'msg', t);
   t := pg_temp.erro(format($q$insert into fin_lancamentos (owner_id, tipo, carteira_id, valor_cents, data) values (%L, 'transferencia', %L, 100, current_date)$q$, o, car));
   r := r || jsonb_build_object('t', 'transferência exige carteira de destino', 'ok', t is not null, 'msg', t);
+  insert into fin_lancamentos (owner_id, tipo, carteira_id, valor_cents, data) values (o, 'saida', car, 5000, current_date) returning id into lan;
+  lan2 := fin_corrigir(lan, jsonb_build_object('tipo', 'saida', 'carteira_id', car2, 'valor_cents', 4500, 'data', current_date - 1, 'descricao', 'corrigido'));
+  r := r || jsonb_build_object('t', 'corrigir lançamento estorna o antigo e cria o novo', 'ok',
+    (select estornado_em is not null from fin_lancamentos where id = lan)
+    and (select valor_cents = 4500 and carteira_id = car2 and descricao = 'corrigido' from fin_lancamentos where id = lan2));
 
   -- ── pessoas: arquivar ("gelo") e excluir com desfazer ──
   t := pg_temp.erro(format('select excluir_pessoa(%L)', cli));
@@ -318,6 +323,14 @@ begin
     (select data_negocio from contas where id = criar_conta(jsonb_build_object('tipo', 'receber', 'descricao', 'ZZTESTE antiga', 'modo', 'livre', 'data_negocio', current_date - 20,
         'parcelas', jsonb_build_array(jsonb_build_object('valor_cents', 1000, 'vencimento', null))))) = current_date - 20);
   perform definir_pessoa_conta(cpl, cli);
+  pgc := registrar_pagamento(cm, 300, current_date, 'pix', null);
+  pgc := corrigir_pagamento(pgc, 700, current_date - 2, 'dinheiro', 'era 7');
+  r := r || jsonb_build_object('t', 'corrigir pagamento: estorna o antigo e registra o certo', 'ok',
+    (select restante_cents from contas_saldo where id = cm) = 300
+    and (select count(*) from pagamentos where conta_id = cm and estornado_em is not null) = 1
+    and (select forma = 'dinheiro' from pagamentos where id = pgc));
+  t := pg_temp.erro(format('select corrigir_pagamento(%L, 99999, null, null, null)', pgc));
+  r := r || jsonb_build_object('t', 'corrigir para mais do que a dívida é recusado (e nada muda)', 'ok', t like '%maior que o que falta%', 'msg', t);
   r := r || jsonb_build_object('t', 'trocar pessoa da conta de venda troca o cliente da venda junto', 'ok',
     (select cliente_id from vendas where id = vpl) = cli and (select pessoa_id from contas where id = cpl) = cli);
 

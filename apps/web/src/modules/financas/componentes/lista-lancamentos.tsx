@@ -5,9 +5,10 @@ import { toast } from "sonner";
 import { formatBRL } from "@ct/core";
 import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
-import { formatData } from "@/lib/datas";
+import { formatData, hojeISO } from "@/lib/datas";
 import { estornarLancamento } from "../acoes";
 import type { Carteira, Categoria, LancamentoLinha } from "../tipos";
+import { FormLancamento } from "./form-lancamento";
 
 export function ListaLancamentos({
   lancamentos,
@@ -24,6 +25,7 @@ export function ListaLancamentos({
   const [carteira, setCarteira] = useState("");
   const [busca, setBusca] = useState("");
   const [, iniciar] = useTransition();
+  const [corrigindo, setCorrigindo] = useState<LancamentoLinha | null>(null);
 
   const nomeCat = (l: LancamentoLinha) => (l.categoria_id ? `${cat.get(l.categoria_id)?.emoji ?? ""} ${cat.get(l.categoria_id)?.nome ?? ""}` : "");
   const ORDEM: OpcaoOrdem<LancamentoLinha>[] = useMemo(
@@ -136,7 +138,16 @@ export function ListaLancamentos({
                     {l.tipo === "entrada" ? "+" : l.tipo === "saida" ? "−" : "⇄ "}
                     {formatBRL(l.valor_cents)}
                   </td>
-                  <td className="px-2 py-2 text-right">
+                  <td className="whitespace-nowrap px-2 py-2 text-right">
+                    {!l.estornado_em && (
+                      <button
+                        type="button"
+                        onClick={() => setCorrigindo(l)}
+                        className="mr-1 rounded-md border border-line px-2 py-0.5 text-[11px] text-muted hover:text-fg"
+                      >
+                        Corrigir
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => estornar(l, !l.estornado_em)}
@@ -149,6 +160,15 @@ export function ListaLancamentos({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {corrigindo && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={() => setCorrigindo(null)}>
+          <div className="max-h-[90vh] w-full max-w-md space-y-2 overflow-y-auto rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-semibold">Corrigir lançamento</h2>
+            <p className="text-[11px] text-faint">O antigo fica estornado (riscado, fora do saldo) e o certo entra no lugar.</p>
+            <FormLancamento key={corrigindo.id} carteiras={carteiras} categorias={categorias} hoje={hojeISO()} corrigindo={corrigindo} aoTerminar={() => setCorrigindo(null)} />
+          </div>
         </div>
       )}
       {ord.ordenados.length > limite && (

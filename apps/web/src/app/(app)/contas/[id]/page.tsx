@@ -12,6 +12,7 @@ import { SeloSituacao } from "@/modules/contas/componentes/lista-contas";
 import { HistoricoConta } from "@/modules/contas/componentes/historico-conta";
 import { PessoaConta } from "@/modules/contas/componentes/pessoa-conta";
 import { EditarConta } from "@/modules/contas/componentes/editar-conta";
+import { CorrigirPagamento } from "@/modules/contas/componentes/corrigir-pagamento";
 import { listarPessoas } from "@/modules/pessoas/dados";
 import {
   BotaoCancelarConta,
@@ -176,7 +177,12 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                       {p.observacao && <div className="text-[11px] text-muted">{p.observacao}</div>}
                       {p.estornado_em && <div className="text-[11px] text-red-400">estornado em {formatDataHora(p.estornado_em)}</div>}
                     </div>
-                    {!c.cancelada_em && <BotaoEstorno p={p} />}
+                    {!c.cancelada_em && (
+                      <span className="flex shrink-0 items-center gap-3">
+                        <CorrigirPagamento p={p} />
+                        <BotaoEstorno p={p} />
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

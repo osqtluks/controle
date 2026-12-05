@@ -169,3 +169,34 @@ export async function editarConta(
   refresh();
   return { ok: true };
 }
+
+/** Corrigir um pagamento (valor, data, forma, obs): estorna o antigo e registra o certo, numa operação só. */
+export async function corrigirPagamento(
+  id: string,
+  e: { valor: string; data: string; forma: Forma; obs: string },
+): Promise<{ id: string } | { erro: string }> {
+  const v = parseBRL(e.valor);
+  if (!v || v <= 0) return { erro: "Valor inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("corrigir_pagamento", {
+    p_id: id,
+    p_valor: v,
+    p_data: e.data || null,
+    p_forma: e.forma,
+    p_obs: e.obs.trim() || null,
+  });
+  if (error) return { erro: error.message };
+  refresh();
+  return { id: String(data) };
+}
+
+/** Desfazer a correção: estorna o novo e reativa o antigo. */
+export async function desfazerCorrecaoPagamento(novo: string, antigo: string): Promise<{ ok: true } | { erro: string }> {
+  const supabase = await createClient();
+  const a = await supabase.rpc("estornar_pagamento", { p_id: novo });
+  if (a.error) return { erro: a.error.message };
+  const b = await supabase.rpc("reativar_pagamento", { p_id: antigo });
+  if (b.error) return { erro: b.error.message };
+  refresh();
+  return { ok: true };
+}

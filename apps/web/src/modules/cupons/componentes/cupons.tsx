@@ -1,14 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { Copy, Power, RefreshCw } from "lucide-react";
+import { Copy, Pencil, Power, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { formatBps } from "@ct/core";
 import { Botao, Campo, Erro, Input } from "@/components/ui/form";
 import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
 import { formatData, formatDataHora, hojeISO } from "@/lib/datas";
-import { criarCupom, definirCupomAtivo, type EstadoCupom } from "../acoes";
+import { criarCupom, definirCupomAtivo, editarCupom, type EstadoCupom } from "../acoes";
 import { gerarCodigo, SELO_CUPOM, situacaoCupom, type Cupom } from "../tipos";
 
 function maisDias(iso: string, n: number) {
@@ -93,6 +93,79 @@ function Alternar({ c }: { c: Cupom }) {
   );
 }
 
+function EditarCupom({ c }: { c: Cupom }) {
+  const [aberto, setAberto] = useState(false);
+  const inicial = {
+    codigo: c.codigo,
+    percentual: String(c.percentual_bps / 100).replace(".", ","),
+    limite: c.limite_usos ? String(c.limite_usos) : "",
+    de: c.valido_de ?? "",
+    ate: c.valido_ate ?? "",
+    descricao: c.descricao ?? "",
+  };
+  const [v, setV] = useState(inicial);
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+  const m = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
+
+  function salvar() {
+    setErro(null);
+    iniciar(async () => {
+      const r = await editarCupom(c.id, v);
+      if ("erro" in r) return setErro(r.erro);
+      setAberto(false);
+      toast.success(`Cupom ${v.codigo.toUpperCase()} atualizado.`, {
+        action: { label: "Desfazer", onClick: () => void editarCupom(c.id, inicial).then((x) => "erro" in x && toast.error(x.erro)) },
+      });
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => { setV(inicial); setAberto(true); }} title="Editar" className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-fg">
+        <Pencil size={15} />
+      </button>
+      {aberto && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 text-left sm:items-center" onClick={() => setAberto(false)}>
+          <div className="w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-semibold">Editar cupom</h2>
+            <Campo rotulo="Código" dica={c.usos > 0 ? "Já foi usado: o código fica." : undefined}>
+              <Input value={v.codigo} disabled={c.usos > 0} onChange={(e) => setV({ ...v, codigo: e.target.value.toUpperCase().replace(/\s/g, "") })} className="uppercase tracking-wider" />
+            </Campo>
+            <div className="grid grid-cols-2 gap-2">
+              <Campo rotulo="Desconto (%)">
+                <Input inputMode="decimal" value={v.percentual} onChange={m("percentual")} />
+              </Campo>
+              <Campo rotulo="Limite de usos" dica="Vazio = sem limite">
+                <Input inputMode="numeric" value={v.limite} onChange={m("limite")} />
+              </Campo>
+              <Campo rotulo="Vale de">
+                <Input type="date" value={v.de} onChange={m("de")} />
+              </Campo>
+              <Campo rotulo="Até">
+                <Input type="date" value={v.ate} onChange={m("ate")} />
+              </Campo>
+            </div>
+            <Campo rotulo="Anotação">
+              <Input value={v.descricao} onChange={m("descricao")} />
+            </Campo>
+            <p className="text-[11px] text-faint">Vendas que já usaram o cupom continuam com o desconto daquela hora.</p>
+            <Erro>{erro}</Erro>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setAberto(false)} className="rounded-lg px-3 py-2 text-sm text-muted">
+                Cancelar
+              </button>
+              <Botao onClick={salvar} disabled={pendente}>
+                {pendente ? "Salvando…" : "Salvar"}
+              </Botao>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 const ORDEM: OpcaoOrdem<Cupom & { sit: string }>[] = [
   { id: "criado", rotulo: "Criado", valor: (c) => c.created_at, padrao: "desc" },
   { id: "codigo", rotulo: "Código", valor: (c) => c.codigo },
@@ -149,7 +222,8 @@ export function ListaCupons({ cupons }: { cupons: Cupom[] }) {
                 <td className="px-3 py-2.5">
                   <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]", cor)}>{selo}</span>
                 </td>
-                <td className="px-2 py-2.5 text-right">
+                <td className="whitespace-nowrap px-2 py-2.5 text-right">
+                  <EditarCupom c={c} />
                   <Alternar c={c} />
                 </td>
               </tr>

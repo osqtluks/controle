@@ -72,3 +72,42 @@ export async function salvarCategoria(d: { id?: string; nome: string; tipo: "ent
   refresh();
   return { ok: true };
 }
+
+/** Corrigir um lançamento: o antigo fica estornado (riscado) e o certo entra no lugar, numa operação só. */
+export async function corrigirLancamento(
+  id: string,
+  d: { tipo: "entrada" | "saida" | "transferencia"; valor: string; data: string; descricao: string; carteira_id: string; destino_id: string | null; categoria_id: string | null },
+): Promise<{ ok: true; id: string } | { erro: string }> {
+  const v = parseBRL(d.valor);
+  if (v === null || v <= 0) return { erro: "Valor inválido. Ex.: 49,90" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data)) return { erro: "Data inválida." };
+  if (!d.carteira_id) return { erro: "Escolha a carteira." };
+  if (d.tipo === "transferencia" && (!d.destino_id || d.destino_id === d.carteira_id)) return { erro: "Escolha a carteira de destino (diferente da origem)." };
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("fin_corrigir", {
+    p_id: id,
+    p: {
+      tipo: d.tipo,
+      valor_cents: v,
+      data: d.data,
+      descricao: d.descricao.trim().slice(0, 200),
+      carteira_id: d.carteira_id,
+      destino_id: d.tipo === "transferencia" ? d.destino_id : null,
+      categoria_id: d.tipo === "transferencia" ? null : d.categoria_id || null,
+    },
+  });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true, id: String(data) };
+}
+
+/** Desfazer a correção: estorna o novo e reativa o antigo. */
+export async function desfazerCorrecaoLancamento(novo: string, antigo: string): Promise<Resultado> {
+  const sb = await createClient();
+  const a = await sb.rpc("fin_estornar", { p_id: novo, p_estornar: true });
+  if (a.error) return { erro: a.error.message };
+  const b = await sb.rpc("fin_estornar", { p_id: antigo, p_estornar: false });
+  if (b.error) return { erro: b.error.message };
+  refresh();
+  return { ok: true };
+}
