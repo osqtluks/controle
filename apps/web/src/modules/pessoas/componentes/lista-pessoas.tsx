@@ -3,7 +3,20 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Gift, Trophy } from "lucide-react";
-import { formatBps, formatBRL, ROTULO_STATUS, type BrindeDoMes, type PerfilCliente } from "@ct/core";
+import {
+  comprasNoPeriodo,
+  formatBps,
+  formatBRL,
+  formatGrams,
+  inicioDoPeriodo,
+  ROTULO_PERIODO_RANKING,
+  ROTULO_STATUS,
+  type BrindeDoMes,
+  type CompraCliente,
+  type NoPeriodo,
+  type PerfilCliente,
+  type PeriodoRanking,
+} from "@ct/core";
 import { ControleOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
 import { COR_STATUS, FLAGS, TIPO_PESSOA, type Pessoa } from "../tipos";
@@ -15,9 +28,16 @@ export type ResumoPessoa = Pessoa & {
   indicou: number;
   bonusBps: number;
   indicadoPorNome: string | null;
+  /** Compras (sem brinde), para o ranking por período. */
+  historico: CompraCliente[];
 };
 
-const ORDEM: OpcaoOrdem<ResumoPessoa>[] = [
+type ComPeriodo = ResumoPessoa & { periodo: NoPeriodo };
+
+const ORDEM: OpcaoOrdem<ComPeriodo>[] = [
+  { id: "rank_gasto", rotulo: "Ranking: gastou no período", valor: (p) => p.periodo.gastoCents, padrao: "desc" },
+  { id: "rank_compras", rotulo: "Ranking: compras no período", valor: (p) => p.periodo.compras, padrao: "desc" },
+  { id: "rank_gramas", rotulo: "Ranking: gramas no período", valor: (p) => p.periodo.gramasDg, padrao: "desc" },
   { id: "nome", rotulo: "Nome", valor: (p) => p.nome },
   { id: "ultima", rotulo: "Última compra", valor: (p) => p.perfil.ultima, padrao: "desc" },
   { id: "gasto", rotulo: "Quanto já gastou", valor: (p) => p.perfil.gastoCents, padrao: "desc" },
@@ -62,7 +82,10 @@ function diasTexto(d: number | null) {
   return `comprou há ${d} dias`;
 }
 
-export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
+const PERIODOS = Object.keys(ROTULO_PERIODO_RANKING) as PeriodoRanking[];
+
+export function ListaPessoas({ pessoas, hoje }: { pessoas: ResumoPessoa[]; hoje: string }) {
+  const [periodo, setPeriodo] = useState<PeriodoRanking>("sempre");
   const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("");
   const [letra, setLetra] = useState("");
   const [busca, setBusca] = useState("");
@@ -83,7 +106,19 @@ export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
       .filter((p) => !letra || letraDe(p.nome) === letra)
       .filter((p) => !b || `${p.nome} ${p.apelido ?? ""} ${p.telefone ?? ""}`.toLocaleLowerCase("pt-BR").includes(b));
   }, [doTipo, letra, busca]);
-  const ord = useOrdenacao(visiveis, ORDEM, "nome");
+  const de = inicioDoPeriodo(hoje, periodo);
+  const comPeriodo = useMemo(() => visiveis.map((p) => ({ ...p, periodo: comprasNoPeriodo(p.historico, de) })), [visiveis, de]);
+  const ord = useOrdenacao(comPeriodo, ORDEM, "nome");
+  const rankeando = ord.id.startsWith("rank_");
+  // posição no ranking (empates dividem a posição); quem não comprou no período fica sem posição
+  const posicoes = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!rankeando) return m;
+    const val = ORDEM.find((o) => o.id === ord.id)!.valor;
+    const lista = [...comPeriodo].filter((p) => p.periodo.compras > 0).sort((a, b) => Number(val(b)) - Number(val(a)));
+    lista.forEach((p, i) => m.set(p.id, i > 0 && val(p) === val(lista[i - 1]!) ? m.get(lista[i - 1]!.id)! : i + 1));
+    return m;
+  }, [comPeriodo, ord.id, rankeando]);
 
   return (
     <div className="space-y-3">
@@ -100,8 +135,30 @@ export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
             </button>
           ))}
         </div>
-        <ControleOrdem opcoes={ORDEM} {...ord} />
+        <div className="flex flex-wrap items-center gap-1">
+          <select
+            aria-label="Período do ranking"
+            value={periodo}
+            onChange={(e) => {
+              setPeriodo(e.target.value as PeriodoRanking);
+              if (!rankeando && e.target.value !== "sempre") ord.escolher("rank_gasto");
+            }}
+            className="rounded-lg border border-line bg-card px-2.5 py-2 text-sm outline-none focus:border-accent"
+          >
+            {PERIODOS.map((p) => (
+              <option key={p} value={p}>
+                {ROTULO_PERIODO_RANKING[p]}
+              </option>
+            ))}
+          </select>
+          <ControleOrdem opcoes={ORDEM} {...ord} />
+        </div>
       </div>
+      {periodo !== "sempre" && (
+        <p className="text-[11px] text-muted">
+          Compras, gasto e gramas dos cards contam a partir de {de!.split("-").reverse().join("/")} ({ROTULO_PERIODO_RANKING[periodo].toLowerCase()}).
+        </p>
+      )}
       <input
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
@@ -148,6 +205,16 @@ export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
+                        {posicoes.has(p.id) && (
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                              posicoes.get(p.id)! <= 3 ? "bg-amber-400/20 text-amber-300" : "bg-white/10 text-muted",
+                            )}
+                          >
+                            #{posicoes.get(p.id)}
+                          </span>
+                        )}
                         <span className="truncate font-semibold">{p.nome}</span>
                         {p.posicao && p.posicao <= 3 && (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
@@ -171,18 +238,27 @@ export function ListaPessoas({ pessoas }: { pessoas: ResumoPessoa[] }) {
                     <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                       <div className="rounded-lg bg-bg/60 p-1.5">
                         <div className="text-[10px] text-faint">Compras</div>
-                        <div className="text-sm font-semibold tabular-nums">{p.perfil.compras}</div>
+                        <div className="text-sm font-semibold tabular-nums">{periodo === "sempre" ? p.perfil.compras : p.periodo.compras}</div>
                       </div>
                       <div className="rounded-lg bg-bg/60 p-1.5">
                         <div className="text-[10px] text-faint">Gastou</div>
-                        <div className="truncate text-sm font-semibold tabular-nums">{formatBRL(p.perfil.gastoCents)}</div>
-                      </div>
-                      <div className="rounded-lg bg-bg/60 p-1.5">
-                        <div className="text-[10px] text-faint">No mês</div>
-                        <div className="flex justify-center pt-1">
-                          <ProgressoBrinde b={p.brinde} />
+                        <div className="truncate text-sm font-semibold tabular-nums">
+                          {formatBRL(periodo === "sempre" ? p.perfil.gastoCents : p.periodo.gastoCents)}
                         </div>
                       </div>
+                      {periodo === "sempre" ? (
+                        <div className="rounded-lg bg-bg/60 p-1.5">
+                          <div className="text-[10px] text-faint">No mês</div>
+                          <div className="flex justify-center pt-1">
+                            <ProgressoBrinde b={p.brinde} />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="rounded-lg bg-bg/60 p-1.5">
+                          <div className="text-[10px] text-faint">Gramas</div>
+                          <div className="truncate text-sm font-semibold tabular-nums">{formatGrams(p.periodo.gramasDg)}</div>
+                        </div>
+                      )}
                     </div>
                   )}
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">

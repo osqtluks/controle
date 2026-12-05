@@ -17,7 +17,7 @@ async function Conteudo() {
   const [pessoas, regras] = await Promise.all([resumosDePessoas(hoje), lerRegras()]);
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-      <ListaPessoas pessoas={pessoas} />
+      <ListaPessoas pessoas={pessoas} hoje={hoje} />
       <aside className="lg:sticky lg:top-6 lg:self-start">
         <Secao titulo="Nova pessoa">
           <FormPessoa pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} hoje={hoje} compacto margens={{ colaborador: regras.margemColaboradorBps, entregador: regras.margemEntregadorBps }} />

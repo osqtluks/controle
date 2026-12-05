@@ -120,6 +120,10 @@ export async function resumosDePessoas(hoje: string): Promise<ResumoPessoa[]> {
       indicou: r?.indicados.length ?? 0,
       bonusBps: r?.posicao && r.posicao <= 3 ? bonusIndicacao(p.id, base, vendas, hoje, regras).totalBps : 0,
       indicadoPorNome: p.indicado_por ? (nomes.get(p.indicado_por) ?? null) : null,
+      // enxuto: só o que o ranking por período usa
+      historico: cs
+        .filter((c) => !c.brinde)
+        .map((c) => ({ id: c.id, data: c.data, em: "", totalCents: c.totalCents, brinde: false, itens: [{ produto: "", dg: c.itens.reduce((x, i) => x + i.dg, 0) }] })),
     };
   });
 }

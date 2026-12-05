@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   bonusIndicacao,
+  comprasNoPeriodo,
+  inicioDoPeriodo,
   brindeDoMes,
   conquistas,
   inicioDaSemana,
@@ -152,5 +154,23 @@ describe("regras configuráveis", () => {
     const off = brindeDoMes(compras, "2026-12-10", regrasCom({ brindeNaCompra: 0 }));
     expect(off.ganhou).toBe(false);
     expect(off.faltam).toBe(0);
+  });
+});
+
+describe("ranking por período", () => {
+  it("início do período do calendário", () => {
+    expect(inicioDoPeriodo("2026-12-05", "mes")).toBe("2026-12-01");
+    expect(inicioDoPeriodo("2026-12-05", "bimestre")).toBe("2026-11-01");
+    expect(inicioDoPeriodo("2026-05-31", "trimestre")).toBe("2026-04-01");
+    expect(inicioDoPeriodo("2026-06-30", "semestre")).toBe("2026-01-01");
+    expect(inicioDoPeriodo("2026-07-01", "semestre")).toBe("2026-07-01");
+    expect(inicioDoPeriodo("2026-07-01", "ano")).toBe("2026-01-01");
+    expect(inicioDoPeriodo("2026-07-01", "sempre")).toBeNull();
+  });
+  it("soma só as compras do período e ignora brinde", () => {
+    const c = (data: string, total: number, dg: number, brinde = false) => ({ id: data, data, em: data, totalCents: total, brinde, itens: [{ produto: "x", dg }] });
+    const cs = [c("2026-10-30", 100, 300), c("2026-11-02", 200, 500), c("2026-12-01", 0, 100, true)];
+    expect(comprasNoPeriodo(cs, "2026-11-01")).toEqual({ compras: 1, gastoCents: 200, gramasDg: 500 });
+    expect(comprasNoPeriodo(cs, null)).toEqual({ compras: 2, gastoCents: 300, gramasDg: 800 });
   });
 });

@@ -410,3 +410,42 @@ export function mensagensPosVenda(i: {
   }
   return out;
 }
+
+// ───────────── ranking por período ─────────────
+export type PeriodoRanking = "sempre" | "mes" | "bimestre" | "trimestre" | "semestre" | "ano";
+
+export const ROTULO_PERIODO_RANKING: Record<PeriodoRanking, string> = {
+  sempre: "Desde sempre",
+  mes: "Este mês",
+  bimestre: "Este bimestre",
+  trimestre: "Este trimestre",
+  semestre: "Este semestre",
+  ano: "Este ano",
+};
+
+/** Primeiro dia do período do calendário que contém `hoje` (bimestre = jan–fev, mar–abr…). null = desde sempre. */
+export function inicioDoPeriodo(hoje: DataISO, p: PeriodoRanking): DataISO | null {
+  if (p === "sempre") return null;
+  const meses = { mes: 1, bimestre: 2, trimestre: 3, semestre: 6, ano: 12 }[p];
+  const m = Number(hoje.slice(5, 7)) - 1;
+  const ini = Math.floor(m / meses) * meses + 1;
+  return `${hoje.slice(0, 4)}-${String(ini).padStart(2, "0")}-01`;
+}
+
+export interface NoPeriodo {
+  compras: number;
+  gastoCents: Cents;
+  gramasDg: Dg;
+}
+
+/** Compras (sem brinde) do cliente a partir de `de` (null = todas). */
+export function comprasNoPeriodo(cs: readonly CompraCliente[], de: DataISO | null): NoPeriodo {
+  const r = { compras: 0, gastoCents: 0, gramasDg: 0 };
+  for (const c of cs) {
+    if (c.brinde || (de && c.data < de)) continue;
+    r.compras++;
+    r.gastoCents += c.totalCents;
+    r.gramasDg += c.itens.reduce((s, i) => s + i.dg, 0);
+  }
+  return r;
+}
