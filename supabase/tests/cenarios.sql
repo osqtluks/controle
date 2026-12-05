@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -304,6 +304,34 @@ begin
   t := pg_temp.erro(format('select definir_cliente_venda(%L, %L)', vcol, cli));
   r := r || jsonb_build_object('t', 'venda de colaborador não troca de pessoa', 'ok', t like '%colaborador%', 'msg', t);
 
+  -- ── consumo próprio ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Consumo', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pcs;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pcs, 1000, 50000, 'avista', current_date - 5),     -- 10 g a R$ 50/g
+         (o, pcs, 1000, 70000, 'avista', current_date - 1);     -- 10 g a R$ 70/g
+  cs := registrar_consumo(pcs, 1250, null, 'teste');            -- 12,5 g
+  r := r || jsonb_build_object('t', 'consumo tira do lote mais antigo com custo real (10×50 + 2,5×70)', 'ok',
+    (select custo_cents from consumos where id = cs) = 67500 and (select estoque_dg from produtos_estoque where id = pcs) = 750);
+  r := r || jsonb_build_object('t', 'consumo não vira venda', 'ok', not exists (select 1 from venda_itens where produto_id = pcs));
+  t := pg_temp.erro(format('select registrar_consumo(%L, 800)', pcs));
+  r := r || jsonb_build_object('t', 'consumo maior que o estoque é recusado', 'ok', t like '%estoque insuficiente%', 'msg', t);
+  t := pg_temp.erro(format('select registrar_consumo(%L, 10, current_date + 2)', pcs));
+  r := r || jsonb_build_object('t', 'consumo com data no futuro é recusado', 'ok', t like '%futuro%', 'msg', t);
+  excs := desfazer_consumo(cs);
+  r := r || jsonb_build_object('t', 'desfazer consumo devolve as gramas e vai para exclusões', 'ok',
+    (select estoque_dg from produtos_estoque where id = pcs) = 2000 and (select entidade from exclusoes where id = excs) = 'consumo');
+  perform restaurar_exclusao(excs);
+  r := r || jsonb_build_object('t', 'voltar pelo histórico refaz o consumo', 'ok',
+    (select estoque_dg from produtos_estoque where id = pcs) = 750 and (select desfeito_em from consumos where id = cs) is null);
+  excs := desfazer_consumo(cs);
+  vcs := registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pcs, 2000, 20000))));
+  t := pg_temp.erro(format('select restaurar_exclusao(%L)', excs));
+  r := r || jsonb_build_object('t', 'não refaz consumo se as gramas já foram vendidas', 'ok', t like '%já foi usado%', 'msg', t);
+  t := pg_temp.erro(format('select excluir_produto_definitivo(%L)', pcs));
+  r := r || jsonb_build_object('t', 'produto com consumo não é excluído de vez', 'ok', t is not null, 'msg', t);
+
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),
         'plano', jsonb_build_array(jsonb_build_object('valor_cents', 5000, 'vencimento', current_date + 7), jsonb_build_object('valor_cents', 4000, 'vencimento', current_date + 14)))));
@@ -328,6 +356,11 @@ begin
   r := r || jsonb_build_object('t', 'outro usuário não vê suas finanças', 'ok', (select count(*) from fin_lancamentos) = 0);
   t := pg_temp.erro(format('select cancelar_venda(%L)', vc));
   r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
+  r := r || jsonb_build_object('t', 'outro usuário não vê seus consumos', 'ok', (select count(*) from consumos) = 0);
+  t := pg_temp.erro(format('select desfazer_consumo(%L)', cs));
+  r := r || jsonb_build_object('t', 'outro usuário não desfaz seu consumo', 'ok', t like '%não encontrado%', 'msg', t);
+  t := pg_temp.erro(format('select registrar_consumo(%L, 10)', pcs));
+  r := r || jsonb_build_object('t', 'outro usuário não consome do seu produto', 'ok', t like '%não encontrado%', 'msg', t);
   t := pg_temp.erro(format('select registrar_pagamento(%L, 100, current_date, %L, null)', c, 'pix'));
   r := r || jsonb_build_object('t', 'outro usuário não registra pagamento na sua conta', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format($q$insert into lotes (produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (%L, 10, 100, 'avista', current_date - 400)$q$, prod));

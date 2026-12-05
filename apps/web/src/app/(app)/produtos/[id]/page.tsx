@@ -18,6 +18,9 @@ import { TabelaLotes } from "@/modules/produtos/componentes/tabela-lotes";
 import { FornecedorProduto } from "@/modules/produtos/componentes/fornecedor-produto";
 import { DesempenhoBloco } from "@/modules/vendas/componentes/desempenho-produto";
 import { desempenhoDosProdutos } from "@/modules/vendas/dados";
+import { FormConsumo } from "@/modules/consumo/componentes/form-consumo";
+import { ListaConsumos } from "@/modules/consumo/componentes/lista-consumos";
+import { listarConsumos } from "@/modules/consumo/dados";
 import { EditarPrecos } from "@/modules/produtos/componentes/editar-precos";
 import { AcoesLixeira } from "@/modules/produtos/componentes/botoes-lixeira";
 import { limitesDe, tabelaDe } from "@/modules/produtos/tipos";
@@ -28,10 +31,11 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await obterProduto(id);
   if (!p) notFound();
-  const [lotes, fornecedores, desemp] = await Promise.all([
+  const [lotes, fornecedores, desemp, consumos] = await Promise.all([
     listarLotes(id),
     listarPessoas("fornecedores"),
     desempenhoDosProdutos(),
+    listarConsumos(id),
   ]);
   const eventos = await historicoDe([id, ...lotes.map((l) => l.id)]);
 
@@ -99,12 +103,23 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           <Secao titulo={`Entradas (${lotes.length})`}>
             <TabelaLotes lotes={lotes} fornecedores={fornecedores} />
           </Secao>
+
+          {consumos.length > 0 && (
+            <Secao titulo={`Consumo (${consumos.filter((c) => !c.desfeito_em).length})`}>
+              <ListaConsumos consumos={consumos} semProduto />
+            </Secao>
+          )}
         </div>
 
-        <aside className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           <Secao titulo="Dar entrada no estoque">
             <FormEntrada produtoId={p.id} fornecedores={fornecedores} custoRef={p.custo_ref_cents_por_grama} fornecedorPadrao={p.fornecedor_id} />
           </Secao>
+          {p.estoque_dg > 0 && (
+            <Secao titulo="Consumi">
+              <FormConsumo produtoId={p.id} estoqueDg={p.estoque_dg} />
+            </Secao>
+          )}
         </aside>
       </div>
     </>

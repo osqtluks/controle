@@ -10,6 +10,7 @@ const TABELAS = [
   "modelos_faixas",
   "lotes",
   "movimentos_estoque",
+  "consumos",
   "cupons",
   "vendas",
   "venda_itens",

@@ -35,6 +35,7 @@ export const NOME_TABELA: Record<string, string> = {
   produtos: "Produtos",
   lotes: "Entradas de estoque",
   movimentos_estoque: "Movimentos de estoque",
+  consumos: "Consumo próprio",
   pessoas: "Pessoas",
   contas: "Contas",
   pagamentos: "Pagamentos",

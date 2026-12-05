@@ -1,7 +1,7 @@
 export interface Exclusao {
   id: string;
   tipo: "lixeira" | "definitiva" | "cancelada";
-  entidade: "produto" | "venda" | "conta" | "pessoa";
+  entidade: "produto" | "venda" | "conta" | "pessoa" | "consumo";
   registro_id: string;
   nome: string;
   resumo: { entradas?: number; estoque_dg?: number; total_cents?: number; restante_cents?: number; compras?: number };
