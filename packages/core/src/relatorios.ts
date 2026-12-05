@@ -309,3 +309,53 @@ export function idadeDasDividas(
   }
   return [...m.values()];
 }
+
+// ───────────── resumo do Painel ─────────────
+export interface VendaDoDia {
+  dia: DataISO;
+  totalCents: Cents;
+  custoCents: Cents;
+}
+export interface BlocoResumo {
+  faturamentoCents: Cents;
+  lucroCents: Cents;
+  vendas: number;
+}
+export interface ResumoPainel {
+  hoje: BlocoResumo;
+  ontem: BlocoResumo;
+  semana: BlocoResumo;
+  semanaAnterior: BlocoResumo;
+  mes: BlocoResumo;
+  /** Mês passado do dia 1 até o mesmo dia de hoje (comparação justa com o mês em andamento). */
+  mesAnteriorAteHoje: BlocoResumo;
+  projecao: ProjecaoMes;
+}
+
+/** Hoje, 7 dias e mês (cada um com o período anterior equivalente) + projeção do mês. Sem brinde/canceladas: quem chama filtra. */
+export function resumoPainel(vendas: readonly VendaDoDia[], hoje: DataISO): ResumoPainel {
+  const bloco = (de: DataISO, ate: DataISO): BlocoResumo => {
+    const b = { faturamentoCents: 0, lucroCents: 0, vendas: 0 };
+    for (const v of vendas)
+      if (v.dia >= de && v.dia <= ate) {
+        b.faturamentoCents += v.totalCents;
+        b.lucroCents += v.totalCents - v.custoCents;
+        b.vendas++;
+      }
+    return b;
+  };
+  const ini = `${hoje.slice(0, 7)}-01`;
+  const iniAnt = somarMeses(ini, -1);
+  const mesmoDiaAnt = somarMeses(hoje, -1);
+  const diario = new Map<DataISO, Cents>();
+  for (const v of vendas) diario.set(v.dia, (diario.get(v.dia) ?? 0) + v.totalCents);
+  return {
+    hoje: bloco(hoje, hoje),
+    ontem: bloco(somarDias(hoje, -1), somarDias(hoje, -1)),
+    semana: bloco(somarDias(hoje, -6), hoje),
+    semanaAnterior: bloco(somarDias(hoje, -13), somarDias(hoje, -7)),
+    mes: bloco(ini, hoje),
+    mesAnteriorAteHoje: bloco(iniAnt, mesmoDiaAnt < fimDoMes(iniAnt) ? mesmoDiaAnt : fimDoMes(iniAnt)),
+    projecao: projecaoMes(diario, hoje),
+  };
+}

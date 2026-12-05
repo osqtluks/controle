@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { formatBRL, formatLucro, NIVEIS_DE_ALERTA, situacaoDe, stockLevel, stockPercent, type InfoSituacao } from "@ct/core";
+import { formatBps, formatBRL, formatGrams, formatLucro, resumoPainel, somarMeses, variacaoBps, NIVEIS_DE_ALERTA, situacaoDe, stockLevel, stockPercent, type InfoSituacao } from "@ct/core";
 import { StockBar } from "@/components/stock-bar";
 import { MODULOS, href } from "@/modules/registry";
 import { listarProdutos } from "@/modules/produtos/dados";
@@ -11,6 +11,7 @@ import { contasAbertas } from "@/modules/contas/dados";
 import type { Conta } from "@/modules/contas/tipos";
 import { SeloSituacao } from "@/modules/contas/componentes/lista-contas";
 import { totaisDesde } from "@/modules/vendas/dados";
+import { listarConsumos } from "@/modules/consumo/dados";
 import { Plus } from "lucide-react";
 import { listarEntregadores, listarEntregas } from "@/modules/entregas/dados";
 import { AtivarAvisos } from "@/modules/entregas/componentes/ativar-avisos";
@@ -198,31 +199,80 @@ async function Atencao() {
   );
 }
 
+function Variacao({ atual, anterior }: { atual: number; anterior: number }) {
+  const v = variacaoBps(atual, anterior);
+  if (v === null || v === 0) return null;
+  return (
+    <span className={v > 0 ? "font-semibold text-emerald-400" : "font-semibold text-red-400"}>
+      {v > 0 ? "▲" : "▼"} {formatBps(Math.abs(v))}
+    </span>
+  );
+}
+
+/** Hoje, 7 dias e mês (comparando com o período anterior), projeção do mês, o que está na rua e o consumo. */
 async function ResumoVendas() {
   await connection(); // "hoje" depende da hora da requisição, não do build
   const hoje = hojeISO();
-  const vendas = await totaisDesde(`${hoje.slice(0, 7)}-01T00:00:00-03:00`);
-  const doDia = vendas.filter((v) => new Date(v.data).toLocaleDateString("en-CA", { timeZone: FUSO }) === hoje);
-  const soma = (xs: typeof vendas) => ({
-    fat: xs.reduce((s, v) => s + v.total_cents, 0),
-    luc: xs.reduce((s, v) => s + v.total_cents - v.custo_cents, 0),
-    n: xs.length,
-  });
+  const iniMes = `${hoje.slice(0, 7)}-01`;
+  const [vendas, contas, consumos] = await Promise.all([
+    totaisDesde(`${somarMeses(iniMes, -1)}T00:00:00-03:00`),
+    contasAbertas(),
+    listarConsumos(),
+  ]);
+  const r = resumoPainel(
+    vendas.map((v) => ({ dia: hojeISO(new Date(v.data)), totalCents: v.total_cents, custoCents: v.custo_cents })),
+    hoje,
+  );
   const blocos = [
-    ["Hoje", soma(doDia)],
-    ["Este mês", soma(vendas)],
+    ["Hoje", r.hoje, r.ontem, "ontem"],
+    ["Últimos 7 dias", r.semana, r.semanaAnterior, "7 dias antes"],
+    ["Este mês", r.mes, r.mesAnteriorAteHoje, "mês passado até hoje"],
   ] as const;
+  const rua = (t: "receber" | "pagar") => contas.filter((c) => c.tipo === t);
+  const somaRua = (t: "receber" | "pagar") => rua(t).reduce((s, c) => s + c.restante_cents, 0);
+  const consMes = consumos.filter((c) => !c.desfeito_em && c.data >= iniMes);
+
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {blocos.map(([rotulo, b]) => (
-        <Link key={rotulo} href="/vendas" className="rounded-xl border border-line bg-card p-4 hover:bg-hover">
-          <div className="text-xs text-muted">
-            {rotulo} · {b.n} venda(s)
-          </div>
-          <div className="text-xl font-semibold tabular-nums">{formatBRL(b.fat)}</div>
-          <div className={b.luc < 0 ? "text-xs text-red-400" : "text-xs text-emerald-400"}>{formatLucro(b.luc)} de lucro</div>
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {blocos.map(([rotulo, b, ant, rotAnt]) => (
+          <Link key={rotulo} href="/relatorios" className="rounded-xl border border-line bg-card p-4 hover:bg-hover">
+            <div className="text-xs text-muted">
+              {rotulo} · {b.vendas} venda(s)
+            </div>
+            <div className="text-xl font-semibold tabular-nums">{formatBRL(b.faturamentoCents)}</div>
+            <div className={b.lucroCents < 0 ? "text-xs text-red-400" : "text-xs text-emerald-400"}>{formatLucro(b.lucroCents)} de lucro</div>
+            <div className="mt-1 flex flex-wrap gap-x-1.5 text-[11px] text-faint">
+              <Variacao atual={b.faturamentoCents} anterior={ant.faturamentoCents} />
+              <span>
+                {rotAnt}: {formatBRL(ant.faturamentoCents)}
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+      {r.projecao.mediaDiaCents > 0 && r.projecao.diasRestantes > 0 && (
+        <p className="rounded-xl border border-line bg-card px-4 py-2.5 text-sm text-muted">
+          No ritmo dos últimos 28 dias ({formatBRL(r.projecao.mediaDiaCents)}/dia), o mês deve fechar em{" "}
+          <b className="tabular-nums text-fg">{formatBRL(r.projecao.projetadoCents)}</b>
+          <span className="text-faint"> · faltam {r.projecao.diasRestantes} dias</span>.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Link href="/contas" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 hover:bg-hover">
+          <div className="text-xs text-muted">Me devem · {rua("receber").length} conta(s)</div>
+          <div className="text-xl font-semibold tabular-nums text-emerald-300">{formatBRL(somaRua("receber"))}</div>
         </Link>
-      ))}
+        <Link href="/contas" className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 hover:bg-hover">
+          <div className="text-xs text-muted">Eu devo · {rua("pagar").length} conta(s)</div>
+          <div className="text-xl font-semibold tabular-nums text-sky-300">{formatBRL(somaRua("pagar"))}</div>
+        </Link>
+        <Link href="/consumo" className="col-span-2 rounded-xl border border-line bg-card p-4 hover:bg-hover sm:col-span-1">
+          <div className="text-xs text-muted">Consumo no mês · {consMes.length} vez(es)</div>
+          <div className="text-xl font-semibold tabular-nums">{formatGrams(consMes.reduce((s, c) => s + c.quantidade_dg, 0))}</div>
+          <div className="text-xs text-faint">custo {formatBRL(consMes.reduce((s, c) => s + c.custo_cents, 0))}</div>
+        </Link>
+      </div>
     </div>
   );
 }
@@ -257,7 +307,7 @@ export default function Painel() {
         <Atencao />
       </Suspense>
 
-      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl border border-line bg-card" />}>
+      <Suspense fallback={<div className="h-48 animate-pulse rounded-xl border border-line bg-card" />}>
         <ResumoVendas />
       </Suspense>
 

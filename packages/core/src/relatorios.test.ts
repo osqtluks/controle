@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chavesDoPeriodo,
+  resumoPainel,
   diasAteAcabar,
   idadeDasDividas,
   periodoDe,
@@ -78,5 +79,23 @@ describe("previsão", () => {
     expect(r.find((x) => x.faixa === "hoje")!.cents).toBe(100);
     expect(r.find((x) => x.faixa === "8_30")!.cents).toBe(50);
     expect(r.find((x) => x.faixa === "a_vencer")!.cents).toBe(20);
+  });
+});
+
+describe("resumoPainel", () => {
+  const v = (dia: string, total: number, custo = 0) => ({ dia, totalCents: total, custoCents: custo });
+  const r = resumoPainel(
+    [v("2026-03-31", 100), v("2026-03-01", 50), v("2026-03-29", 70), v("2026-02-28", 40, 10), v("2026-02-27", 1), v("2026-03-24", 5), v("2026-03-23", 9)],
+    "2026-03-31",
+  );
+  it("separa hoje, ontem, 7 dias e a semana anterior", () => {
+    expect(r.hoje).toEqual({ faturamentoCents: 100, lucroCents: 100, vendas: 1 });
+    expect(r.ontem.vendas).toBe(0);
+    expect(r.semana.faturamentoCents).toBe(170); // 25..31
+    expect(r.semanaAnterior.faturamentoCents).toBe(14); // 18..24
+  });
+  it("mês anterior até o mesmo dia não passa do fim do mês curto", () => {
+    expect(r.mes.faturamentoCents).toBe(234);
+    expect(r.mesAnteriorAteHoje).toEqual({ faturamentoCents: 41, lucroCents: 31, vendas: 2 });
   });
 });
