@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -303,6 +303,14 @@ begin
     and exists (select 1 from conta_eventos where conta_id = cpl and tipo = 'pessoa_trocada' and dados ->> 'para' = moto::text));
   t := pg_temp.erro(format('select definir_cliente_venda(%L, %L)', vcol, cli));
   r := r || jsonb_build_object('t', 'venda de colaborador não troca de pessoa', 'ok', t like '%colaborador%', 'msg', t);
+  cm := criar_conta(jsonb_build_object('tipo', 'receber', 'descricao', 'ZZTESTE sem pessoa', 'modo', 'livre',
+        'parcelas', jsonb_build_array(jsonb_build_object('valor_cents', 1000, 'vencimento', null))));
+  perform definir_pessoa_conta(cm, cli);
+  r := r || jsonb_build_object('t', 'conta sem pessoa: definir depois (com evento)', 'ok',
+    (select pessoa_id from contas where id = cm) = cli and exists (select 1 from conta_eventos where conta_id = cm and tipo = 'pessoa_trocada'));
+  perform definir_pessoa_conta(cpl, cli);
+  r := r || jsonb_build_object('t', 'trocar pessoa da conta de venda troca o cliente da venda junto', 'ok',
+    (select cliente_id from vendas where id = vpl) = cli and (select pessoa_id from contas where id = cpl) = cli);
 
   -- ── consumo próprio ──
   insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
@@ -356,6 +364,8 @@ begin
   r := r || jsonb_build_object('t', 'outro usuário não vê suas finanças', 'ok', (select count(*) from fin_lancamentos) = 0);
   t := pg_temp.erro(format('select cancelar_venda(%L)', vc));
   r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format('select definir_pessoa_conta(%L, null)', cm));
+  r := r || jsonb_build_object('t', 'outro usuário não troca a pessoa da sua conta', 'ok', t like '%não encontrada%', 'msg', t);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus consumos', 'ok', (select count(*) from consumos) = 0);
   t := pg_temp.erro(format('select desfazer_consumo(%L)', cs));
   r := r || jsonb_build_object('t', 'outro usuário não desfaz seu consumo', 'ok', t like '%não encontrado%', 'msg', t);

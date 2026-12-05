@@ -138,3 +138,12 @@ export async function reativarConta(contaId: string) {
   if (error) throw new Error(error.message);
   refresh();
 }
+
+/** De quem é a conta (definir depois ou trocar). Conta de venda troca o cliente da venda junto. */
+export async function definirPessoaConta(contaId: string, pessoaId: string | null): Promise<{ ok: true } | { erro: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("definir_pessoa_conta", { p_conta: contaId, p_pessoa: pessoaId });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}

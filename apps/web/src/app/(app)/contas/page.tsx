@@ -5,11 +5,13 @@ import { Plus } from "lucide-react";
 import { Cabecalho, Carregando, linkBotao } from "@/components/ui/pagina";
 import { listarContas } from "@/modules/contas/dados";
 import { ListaContas } from "@/modules/contas/componentes/lista-contas";
+import { listarPessoas } from "@/modules/pessoas/dados";
 
 export const metadata: Metadata = { title: "Contas" };
 
 async function Lista() {
-  return <ListaContas contas={await listarContas()} />;
+  const [contas, pessoas] = await Promise.all([listarContas(), listarPessoas()]);
+  return <ListaContas contas={contas} pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} />;
 }
 
 export default function ContasPage() {

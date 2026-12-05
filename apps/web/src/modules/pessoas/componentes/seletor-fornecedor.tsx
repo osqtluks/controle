@@ -15,11 +15,14 @@ const NOVO = "__novo__";
  * Lista de fornecedores com "+ Novo fornecedor…" que cadastra na hora, sem sair da tela.
  * Com `name`, envia o id escolhido num campo oculto do formulário.
  * Com `aoMudar`, avisa a cada escolha (para salvar na hora).
+ * Nome digitado em "+ Novo…" sem clicar em Criar não se perde: vai em `<name>_novo` (formulário)
+ * ou por `aoDigitar` (a tela cadastra a pessoa ao salvar).
  */
 export function SeletorFornecedor({
   fornecedores,
   valor,
   aoMudar,
+  aoDigitar,
   name,
   compacto,
   desabilitado,
@@ -28,6 +31,8 @@ export function SeletorFornecedor({
   fornecedores: OpcaoFornecedor[];
   valor: string | null;
   aoMudar?: (id: string | null) => void;
+  /** Nome digitado em "+ Novo…" e ainda não criado ("" quando não há). */
+  aoDigitar?: (nome: string) => void;
   name?: string;
   compacto?: boolean;
   desabilitado?: boolean;
@@ -63,10 +68,11 @@ export function SeletorFornecedor({
     iniciar(async () => {
       const r = await criarPessoaRapida(nome, tipoNovo);
       if ("erro" in r) return setErro(r.erro);
-      setLista((l) => [...l, r].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+      setLista((l) => [...l.filter((x) => x.id !== r.id), r].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
       setAtual(r.id);
       setCriando(false);
       setNome("");
+      aoDigitar?.("");
       aoMudar?.(r.id);
     });
   }
@@ -79,18 +85,25 @@ export function SeletorFornecedor({
   return (
     <div className="space-y-1">
       {name && <input type="hidden" name={name} value={atual} />}
+      {name && <input type="hidden" name={`${name}_novo`} value={criando ? nome : ""} />}
       {criando ? (
         <div className="flex gap-1">
           <input
             autoFocus
             value={nome}
-            onChange={(e) => setNome(e.target.value)}
+            onChange={(e) => {
+              setNome(e.target.value);
+              aoDigitar?.(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
                 criar();
               }
-              if (e.key === "Escape") setCriando(false);
+              if (e.key === "Escape") {
+                setCriando(false);
+                aoDigitar?.("");
+              }
             }}
             placeholder={tipoNovo === "cliente" ? "Nome do cliente" : "Nome do fornecedor"}
             className={campo}
@@ -103,7 +116,14 @@ export function SeletorFornecedor({
           >
             {pendente ? "…" : "Criar"}
           </button>
-          <button type="button" onClick={() => setCriando(false)} className="shrink-0 px-2 text-sm text-muted">
+          <button
+            type="button"
+            onClick={() => {
+              setCriando(false);
+              aoDigitar?.("");
+            }}
+            className="shrink-0 px-2 text-sm text-muted"
+          >
             ✕
           </button>
         </div>
@@ -123,6 +143,9 @@ export function SeletorFornecedor({
           ))}
           <option value={NOVO}>{tipoNovo === "cliente" ? "+ Novo cliente…" : "+ Novo fornecedor…"}</option>
         </select>
+      )}
+      {criando && nome.trim() && !pendente && (
+        <p className="text-[11px] text-faint">Se não clicar em Criar, &quot;{nome.trim()}&quot; é cadastrado ao salvar.</p>
       )}
       {erro && <p className="text-[11px] text-red-400">{erro}</p>}
     </div>

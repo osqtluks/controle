@@ -10,6 +10,8 @@ import { formatData, formatDataHora, hojeISO } from "@/lib/datas";
 import { obterConta } from "@/modules/contas/dados";
 import { SeloSituacao } from "@/modules/contas/componentes/lista-contas";
 import { HistoricoConta } from "@/modules/contas/componentes/historico-conta";
+import { PessoaConta } from "@/modules/contas/componentes/pessoa-conta";
+import { listarPessoas } from "@/modules/pessoas/dados";
 import {
   BotaoCancelarConta,
   BotaoEstorno,
@@ -24,7 +26,7 @@ export const metadata: Metadata = { title: "Conta" };
 async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const r = await obterConta(id);
+  const [r, pessoas] = await Promise.all([obterConta(id), listarPessoas()]);
   if (!r) notFound();
   const { conta: c, parcelas, pagamentos, eventos } = r;
   const hoje = hojeISO();
@@ -42,7 +44,17 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           </span>
         }
         voltar="/contas"
-        acoes={!c.cancelada_em && <BotaoCancelarConta id={c.id} numero={c.numero} />}
+        acoes={
+          <>
+            <PessoaConta
+              contaId={c.id}
+              atual={c.pessoa_id && c.pessoa ? { id: c.pessoa_id, nome: c.pessoa.nome } : null}
+              pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))}
+              tipo={c.tipo}
+            />
+            {!c.cancelada_em && <BotaoCancelarConta id={c.id} numero={c.numero} />}
+          </>
+        }
       />
 
       {c.cancelada_em && (
@@ -58,7 +70,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           ["Total", formatBRL(c.valor_total_cents), ""],
           [receber ? "Recebido" : "Pago", formatBRL(c.pago_cents), "text-emerald-400"],
           ["Falta", formatBRL(c.restante_cents), c.restante_cents > 0 ? (info.situacao === "atrasada" ? "text-red-400" : "") : "text-sky-300"],
-          ["Idade da dívida", `${diasEntre(c.created_at.slice(0, 10), hoje)} dias`, "text-muted"],
+          ["Idade da dívida", `${diasEntre(hojeISO(new Date(c.created_at)), hoje)} dias`, "text-muted"],
         ].map(([rot, val, cor]) => (
           <div key={rot} className="rounded-xl border border-line bg-card p-3">
             <div className="text-[11px] text-faint">{rot}</div>

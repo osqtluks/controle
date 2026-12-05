@@ -8,6 +8,7 @@ import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenaca
 import { cn } from "@/lib/cn";
 import { formatData, hojeISO } from "@/lib/datas";
 import { COR_SITUACAO, type Conta } from "../tipos";
+import { PessoaConta } from "./pessoa-conta";
 
 type Linha = Conta & { info: InfoSituacao; idade: number };
 
@@ -37,7 +38,7 @@ export function SeloSituacao({ info }: { info: InfoSituacao }) {
   );
 }
 
-export function ListaContas({ contas }: { contas: Conta[] }) {
+export function ListaContas({ contas, pessoas }: { contas: Conta[]; pessoas: { id: string; nome: string }[] }) {
   const hoje = hojeISO();
   const [tipo, setTipo] = useState<"todas" | "receber" | "pagar">("todas");
   const [estado, setEstado] = useState<"abertas" | "quitadas" | "canceladas">("abertas");
@@ -48,7 +49,7 @@ export function ListaContas({ contas }: { contas: Conta[] }) {
       contas.map((c) => ({
         ...c,
         info: situacaoDe(c.restante_cents, c.proximo_vencimento, hoje, undefined, !!c.cancelada_em),
-        idade: diasEntre(c.created_at.slice(0, 10), hoje),
+        idade: diasEntre(hojeISO(new Date(c.created_at)), hoje),
       })),
     [contas, hoje],
   );
@@ -161,9 +162,18 @@ export function ListaContas({ contas }: { contas: Conta[] }) {
                     </Link>
                   </td>
                   <td className="px-3 py-2.5">
-                    <Link href={`/contas/${c.id}`} className="font-medium hover:underline">
-                      {c.pessoa?.nome ?? <span className="text-faint">—</span>}
-                    </Link>
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <Link href={`/contas/${c.id}`} className="font-medium hover:underline">
+                        {c.pessoa?.nome ?? <span className="text-faint">—</span>}
+                      </Link>
+                      <PessoaConta
+                        compacto
+                        contaId={c.id}
+                        atual={c.pessoa_id && c.pessoa ? { id: c.pessoa_id, nome: c.pessoa.nome } : null}
+                        pessoas={pessoas}
+                        tipo={c.tipo}
+                      />
+                    </span>
                     <div className={cn("text-[11px]", c.tipo === "receber" ? "text-emerald-400/80" : "text-sky-300/80")}>
                       {c.tipo === "receber" ? "me deve" : "eu devo"}
                     </div>
@@ -202,7 +212,7 @@ export function ListaContas({ contas }: { contas: Conta[] }) {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">
                     {c.idade === 0 ? "hoje" : `${c.idade} dia${c.idade === 1 ? "" : "s"}`}
-                    <div className="text-[10px] text-faint">desde {formatData(c.created_at.slice(0, 10))}</div>
+                    <div className="text-[10px] text-faint">desde {formatData(hojeISO(new Date(c.created_at)))}</div>
                   </td>
                 </tr>
               ))}

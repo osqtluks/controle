@@ -7,6 +7,7 @@ import { formatBRL, gerarParcelas, gerarParcelasPorValor, parseBRL, type Interva
 import { Botao, Campo, Erro, Input, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { hojeISO } from "@/lib/datas";
+import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 import { centsParaTexto } from "@/modules/produtos/componentes/campos-preco";
 import { criarConta } from "../acoes";
@@ -17,6 +18,8 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
   const hoje = hojeISO();
   const [tipo, setTipo] = useState<"receber" | "pagar">("receber");
   const [pessoa, setPessoa] = useState<string | null>(null);
+  /** Nome digitado em "+ Novo…" sem clicar em Criar: cadastra ao salvar. */
+  const [novoNome, setNovoNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [valor, setValor] = useState("");
   const [modo, setModo] = useState<"livre" | "fixas">("livre");
@@ -55,9 +58,15 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
   function salvar() {
     setErro(null);
     iniciar(async () => {
+      let pessoaId = pessoa;
+      if (!pessoaId && novoNome.trim()) {
+        const np = await criarPessoaRapida(novoNome, tipo === "receber" ? "cliente" : "fornecedor");
+        if ("erro" in np) return setErro(np.erro);
+        pessoaId = np.id;
+      }
       const r = await criarConta({
         tipo,
-        pessoa_id: pessoa,
+        pessoa_id: pessoaId,
         descricao,
         observacoes: obs,
         valor,
@@ -84,10 +93,10 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
     <div className="space-y-4">
       <section className="space-y-3 rounded-xl border border-line bg-card p-4">
         <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-bg p-1">
-          <button type="button" onClick={() => setTipo("receber")} className={botaoTipo("receber")}>
+          <button type="button" onClick={() => { setTipo("receber"); setNovoNome(""); }} className={botaoTipo("receber")}>
             Me devem (a receber)
           </button>
-          <button type="button" onClick={() => setTipo("pagar")} className={botaoTipo("pagar")}>
+          <button type="button" onClick={() => { setTipo("pagar"); setNovoNome(""); }} className={botaoTipo("pagar")}>
             Eu devo (a pagar)
           </button>
         </div>
@@ -98,6 +107,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
             fornecedores={pessoas}
             valor={pessoa}
             aoMudar={setPessoa}
+            aoDigitar={setNovoNome}
           />
         </Campo>
         <div className="grid gap-3 sm:grid-cols-[1fr_180px]">

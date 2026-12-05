@@ -86,9 +86,18 @@ export async function criarPessoaRapida(
   nome: string,
   tipo: "cliente" | "fornecedor" = "fornecedor",
 ): Promise<{ id: string; nome: string } | { erro: string }> {
-  const n = nome.trim();
+  const n = nome.trim().replace(/\s+/g, " ").slice(0, 120);
   if (!n) return { erro: "Informe o nome." };
   const supabase = await createClient();
+  // Já existe alguém com esse nome (e não excluído)? Usa essa pessoa em vez de duplicar.
+  const { data: existente } = await supabase
+    .from("pessoas")
+    .select("id, nome")
+    .ilike("nome", n.replace(/[\\%_]/g, (c) => `\\${c}`))
+    .is("excluida_em", null)
+    .limit(1)
+    .maybeSingle();
+  if (existente) return existente as { id: string; nome: string };
   const { data, error } = await supabase
     .from("pessoas")
     .insert({ nome: n, tipo })

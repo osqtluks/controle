@@ -12,6 +12,7 @@ import {
   validateThresholds,
   type TabelaPreco, faixaPacote } from "@ct/core";
 import { createClient } from "@/lib/supabase/server";
+import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import type { EstiloMenu, ModeloFaixas } from "./tipos";
 
 export type EstadoForm = { erro?: string; ok?: boolean };
@@ -66,6 +67,16 @@ function lerPrecos(f: FormData) {
 }
 
 /** Ajuste rápido só dos preços, direto na tela do produto. */
+/** Fornecedor escolhido, ou o nome digitado em "+ Novo fornecedor…" sem clicar em Criar (cadastra agora). */
+async function fornecedorDoForm(f: FormData): Promise<string | null | { erro: string }> {
+  const id = texto(f, "fornecedor_id");
+  if (id) return id;
+  const nome = texto(f, "fornecedor_id_novo");
+  if (!nome) return null;
+  const r = await criarPessoaRapida(nome, "fornecedor");
+  return "erro" in r ? r : r.id;
+}
+
 export async function atualizarPrecos(_: EstadoForm, f: FormData): Promise<EstadoForm> {
   const id = texto(f, "id");
   if (!id) return { erro: "Produto não informado." };
@@ -100,13 +111,15 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
   const erroLim = validateThresholds(limites);
   if (erroLim) return { erro: `Níveis de estoque: ${erroLim}.` };
 
+  const forn = await fornecedorDoForm(f);
+  if (forn && typeof forn === "object") return forn;
   const linha = {
     nome,
     categoria: texto(f, "categoria"),
     descricao: texto(f, "descricao"),
     observacoes: texto(f, "observacoes"),
     ...precos,
-    fornecedor_id: texto(f, "fornecedor_id"),
+    fornecedor_id: forn,
     lim_acabou_dg: limites.acabou,
     lim_muito_baixo_dg: limites.muitoBaixo,
     lim_acabando_dg: limites.acabando,
@@ -253,13 +266,15 @@ export async function darEntrada(_: EstadoForm, f: FormData): Promise<EstadoForm
 
   const tem = lerTemAgora(f, qtd);
   if ("erro" in tem) return tem;
+  const forn = await fornecedorDoForm(f);
+  if (forn && typeof forn === "object") return forn;
 
   const supabase = await createClient();
   const erro = await criarLote(
     supabase,
     {
       produto_id: produtoId,
-      fornecedor_id: texto(f, "fornecedor_id"),
+      fornecedor_id: forn,
       data_compra: texto(f, "data_compra") ?? undefined,
       quantidade_dg: qtd,
       custo_total_cents: custo,

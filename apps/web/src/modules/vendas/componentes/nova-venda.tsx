@@ -27,6 +27,7 @@ import {
 import { Campo, Input, Textarea } from "@/components/ui/form";
 import { PlanoPagamento, REGRA_INICIAL, regraParaEnvio, type RegraPlano } from "@/components/plano-pagamento";
 import { cn } from "@/lib/cn";
+import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 import { tabelaDe } from "@/modules/produtos/tipos";
 import type { ProdutoCardDados } from "@/modules/produtos/componentes/card";
@@ -354,6 +355,8 @@ export function NovaVenda({
   const [chave] = useState(() => crypto.randomUUID());
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [cliente, setCliente] = useState<string | null>(clienteInicial);
+  /** Nome digitado em "+ Novo cliente…" sem clicar em Criar: cadastra ao registrar. */
+  const [novoCliente, setNovoCliente] = useState("");
   /** % aplicado pelo bônus de indicação (para guardar o motivo, se não mudar). */
   const [pctBonus, setPctBonus] = useState<string | null>(null);
   const [precoColab, setPrecoColab] = useState(true);
@@ -485,10 +488,16 @@ export function NovaVenda({
   function registrar() {
     setErro(null);
     iniciar(async () => {
+      let clienteId = cliente;
+      if (!clienteId && novoCliente.trim()) {
+        const np = await criarPessoaRapida(novoCliente, "cliente");
+        if ("erro" in np) return setErro(np.erro);
+        clienteId = np.id;
+      }
       const r = await registrarVenda({
         chave,
         semPromocoes: semPromo,
-        cliente_id: cliente,
+        cliente_id: clienteId,
         data: null,
         pagamento,
         vencimento: regra.data || null,
@@ -573,7 +582,7 @@ export function NovaVenda({
       <aside className="space-y-3 lg:sticky lg:top-6 lg:self-start">
         <section className="space-y-3 rounded-xl border border-line bg-card p-4">
           <Campo rotulo="Cliente">
-            <SeletorFornecedor tipoNovo="cliente" fornecedores={clientes} valor={cliente} aoMudar={setCliente} />
+            <SeletorFornecedor tipoNovo="cliente" fornecedores={clientes} valor={cliente} aoMudar={setCliente} aoDigitar={setNovoCliente} />
           </Campo>
           {cliente && infoClientes[cliente] && (
             <InfoDoCliente
