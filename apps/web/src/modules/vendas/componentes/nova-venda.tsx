@@ -40,7 +40,9 @@ import {
   type DescontoDigitado,
   type TipoDesconto,
   type InfoCliente,
+  type InicialVenda,
 } from "../tipos";
+import { hojeISO } from "@/lib/datas";
 
 interface Linha {
   chave: number;
@@ -338,6 +340,7 @@ export function NovaVenda({
   entregadores = [],
   promocoes = [],
   usosPromo = {},
+  inicial = null,
 }: {
   produtos: ProdutoCardDados[];
   clientes: OpcaoFornecedor[];
@@ -348,31 +351,34 @@ export function NovaVenda({
   /** Promoções ativas (o servidor recalcula ao registrar). */
   promocoes?: Promocao[];
   usosPromo?: UsosPromo;
+  /** Corrigir venda: formulário já preenchido com a venda antiga. */
+  inicial?: InicialVenda | null;
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   // Uma chave por venda: se o envio repetir (toque duplo, internet caindo), o banco devolve a mesma venda.
   const [chave] = useState(() => crypto.randomUUID());
-  const [linhas, setLinhas] = useState<Linha[]>([]);
-  const [cliente, setCliente] = useState<string | null>(clienteInicial);
+  const [linhas, setLinhas] = useState<Linha[]>(() => (inicial?.itens ?? []).map((it, k) => ({ chave: k + 1, ...it })));
+  const [cliente, setCliente] = useState<string | null>(inicial ? inicial.cliente_id : clienteInicial);
+  const [dia, setDia] = useState(() => inicial?.dia ?? hojeISO());
   /** Nome digitado em "+ Novo cliente…" sem clicar em Criar: cadastra ao registrar. */
   const [novoCliente, setNovoCliente] = useState("");
   /** % aplicado pelo bônus de indicação (para guardar o motivo, se não mudar). */
   const [pctBonus, setPctBonus] = useState<string | null>(null);
-  const [precoColab, setPrecoColab] = useState(true);
-  const [modoEntrega, setModoEntrega] = useState<"na_hora" | "retirada" | "entrega">("na_hora");
-  const [entregador, setEntregador] = useState("");
+  const [precoColab, setPrecoColab] = useState(inicial ? inicial.colaborador : true);
+  const [modoEntrega, setModoEntrega] = useState<"na_hora" | "retirada" | "entrega">(inicial?.entrega?.modo ?? "na_hora");
+  const [entregador, setEntregador] = useState(inicial?.entrega?.entregador_id ?? "");
   const [semPromo, setSemPromo] = useState(false);
-  const [frete, setFrete] = useState("");
-  const [pagamento, setPagamento] = useState<"pago" | "fiado">("pago");
+  const [frete, setFrete] = useState(inicial?.entrega?.frete ?? "");
+  const [pagamento, setPagamento] = useState<"pago" | "fiado">(inicial?.pagamento ?? "pago");
   const [regra, setRegra] = useState<RegraPlano>(REGRA_INICIAL);
-  const [obs, setObs] = useState("");
+  const [obs, setObs] = useState(inicial?.obs ?? "");
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const [seq, setSeq] = useState(1);
-  const [modoGeral, setModoGeral] = useState<"cupom" | "percent">("cupom");
-  const [codigo, setCodigo] = useState("");
-  const [pctGeral, setPctGeral] = useState("");
+  const [seq, setSeq] = useState((inicial?.itens.length ?? 0) + 1);
+  const [modoGeral, setModoGeral] = useState<"cupom" | "percent">(inicial?.geral?.modo ?? "cupom");
+  const [codigo, setCodigo] = useState(inicial?.geral?.modo === "cupom" ? inicial.geral.codigo : "");
+  const [pctGeral, setPctGeral] = useState(inicial?.geral?.modo === "percent" ? inicial.geral.valor : "");
   const [cupomAchado, setCupomAchado] = useState<{ codigo: string; r: CupomValido | { erro: string } } | null>(null);
 
   // Confere o cupom enquanto digita (com pequena espera).
@@ -496,9 +502,11 @@ export function NovaVenda({
       }
       const r = await registrarVenda({
         chave,
+        corrige: inicial?.venda.id ?? null,
         semPromocoes: semPromo,
         cliente_id: clienteId,
-        data: null,
+        // corrigindo e sem mudar o dia: mantém a data/hora exata da venda antiga
+        data: inicial && dia === inicial.dia ? null : dia,
         pagamento,
         vencimento: regra.data || null,
         plano: pagamento === "fiado" ? regraParaEnvio(regra) : null,
@@ -516,7 +524,9 @@ export function NovaVenda({
               : { modo: "none" },
       });
       if ("erro" in r) return setErro(r.erro);
-      toast.success(`Venda registrada: ${formatBRL(total + freteCents)}`);
+      toast.success(
+        inicial ? `Venda #${inicial.venda.numero} corrigida: ${formatBRL(total + freteCents)}` : `Venda registrada: ${formatBRL(total + freteCents)}`,
+      );
       router.push(`/vendas/${r.id}`);
     });
   }
@@ -524,6 +534,17 @@ export function NovaVenda({
   return (
     <div className="grid gap-4 pb-48 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-0">
       <div className="min-w-0 space-y-3">
+        {inicial && (
+          <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+            Corrigindo a venda #{inicial.venda.numero}. Ao salvar, a antiga é cancelada (as gramas voltam ao estoque), esta entra no lugar
+            com a mesma data, e o que já foi pago no fiado passa para ela. Dá para desfazer depois.
+            {inicial.tevePromocao && (
+              <span className="mt-1 block text-xs text-amber-200/80">
+                Essa venda teve promoção automática: o desconto da promoção é recalculado ao salvar.
+              </span>
+            )}
+          </div>
+        )}
         {linhas.map((l, i) => {
           const p = porId.get(l.produto_id);
           if (!p) return null;
@@ -678,6 +699,12 @@ export function NovaVenda({
             ))}
           </div>
           {pagamento === "fiado" && <PlanoPagamento regra={regra} mudar={setRegra} total={total + freteCents} />}
+          <Campo rotulo="Quando foi a venda">
+            <Input type="date" value={dia} max={hojeISO()} onChange={(e) => setDia(e.target.value)} />
+          </Campo>
+          {dia !== hojeISO() && !inicial && (
+            <p className="-mt-1 text-[11px] text-muted">Venda registrada com atraso: entra no dia {dia.split("-").reverse().join("/")}.</p>
+          )}
           <Campo rotulo="Observações">
             <Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
           </Campo>
@@ -744,7 +771,7 @@ export function NovaVenda({
               disabled={!tudoOk || pendente}
               className="w-full rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-black disabled:opacity-50"
             >
-              {pendente ? "Registrando…" : "Registrar venda"}
+              {pendente ? "Registrando…" : inicial ? `Salvar correção da venda #${inicial.venda.numero}` : "Registrar venda"}
             </button>
             {erro && <p className="text-sm text-red-400">{erro}</p>}
           </div>

@@ -26,6 +26,9 @@ export interface Venda {
   desconto_geral_bps: number;
   desconto_geral_cents: number;
   cupom_codigo: string | null;
+  /** Esta venda substituiu outra (correção). */
+  corrige_venda_id: string | null;
+  correcao: { antiga: string; exclusao: string } | null;
   cliente: { nome: string } | null;
   itens: VendaItem[];
 }
@@ -103,4 +106,19 @@ export interface InfoCliente {
   endereco: string | null;
   /** Margem de colaborador (custo + X); null = não é colaborador. */
   colaboradorBps: number | null;
+}
+
+/** Formulário da Nova venda já preenchido (para "Corrigir venda"). */
+export interface InicialVenda {
+  venda: { id: string; numero: number };
+  dia: string;
+  cliente_id: string | null;
+  pagamento: "pago" | "fiado";
+  obs: string;
+  itens: { produto_id: string; quantidade: string; desconto: DescontoDigitado }[];
+  geral: { modo: "cupom"; codigo: string } | { modo: "percent"; valor: string } | null;
+  entrega: { modo: "retirada" | "entrega"; entregador_id: string | null; frete: string } | null;
+  colaborador: boolean;
+  /** A venda teve promoção automática: descontos de promoção não vêm preenchidos (o sistema recalcula). */
+  tevePromocao: boolean;
 }

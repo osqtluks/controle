@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid();
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -438,6 +438,53 @@ begin
   r := r || jsonb_build_object('t', 'a conta real não pode ser apagada como sessão', 'ok', t like '%não é uma sessão%', 'msg', t);
   execute 'set local role authenticated';
 
+  -- Corrigir venda (substitui: antiga cancelada, nova com a mesma data, pagamentos passam)
+  insert into produtos (nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values ('ZZTESTE corrigir venda', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pcv;
+  insert into lotes (produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (pcv, 1000, 10000, 'avista', current_date - 10);
+  va1 := registrar_venda(jsonb_build_object('pagamento', 'fiado', 'vencimento', current_date + 7, 'data', (now() - interval '5 days'),
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pcv, 300, 30000))));
+  r := r || jsonb_build_object('t', 'conta de venda com data passada começa no dia da venda', 'ok',
+    (select data_negocio from contas where venda_id = va1) = (now() - interval '5 days')::date);
+  perform registrar_pagamento((select id from contas where venda_id = va1), 10000, current_date - 2, 'pix', null);
+  va2 := substituir_venda(va1, jsonb_build_object('pagamento', 'fiado', 'vencimento', current_date + 7,
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pcv, 200, 20000))), kcv);
+  r := r || jsonb_build_object('t', 'corrigir venda: antiga cancelada, nova com a mesma data', 'ok',
+    (select cancelada_em is not null from vendas where id = va1) and (select data from vendas where id = va2) = (select data from vendas where id = va1)
+    and (select corrige_venda_id from vendas where id = va2) = va1);
+  r := r || jsonb_build_object('t', 'corrigir venda: estoque fica só com a saída nova', 'ok',
+    (select coalesce(sum(quantidade_dg), 0) from movimentos_estoque where produto_id = pcv) = 800);
+  ccv := (select id from contas where venda_id = va2);
+  r := r || jsonb_build_object('t', 'corrigir venda: pagamento já feito passa para a conta nova', 'ok',
+    (select sum(valor_cents) from pagamentos where conta_id = ccv and estornado_em is null) = 10000
+    and (select data from pagamentos where conta_id = ccv) = current_date - 2
+    and not exists (select 1 from pagamentos pa join contas c on c.id = pa.conta_id where c.venda_id = va1 and pa.estornado_em is null));
+  r := r || jsonb_build_object('t', 'corrigir venda: reenvio não duplica', 'ok',
+    substituir_venda(va1, '{}'::jsonb, kcv) = va2);
+  t := pg_temp.erro(format('select restaurar_exclusao(%L)', (select id from exclusoes where registro_id = va1 and restaurado_em is null)));
+  r := r || jsonb_build_object('t', 'venda corrigida não volta enquanto a correção vale', 'ok', t like '%corrigida por outra%', 'msg', t);
+  t := pg_temp.erro(format('select substituir_venda(%L, %L::jsonb, gen_random_uuid())', va2, jsonb_build_object('pagamento', 'fiado', 'vencimento', current_date + 7,
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pcv, 50, 5000)))));
+  r := r || jsonb_build_object('t', 'correção com total menor que o já pago é recusada (e nada muda)', 'ok',
+    t like '%mais do que o novo total%' and (select cancelada_em from vendas where id = va2) is null, 'msg', t);
+  perform desfazer_correcao_venda(va2);
+  r := r || jsonb_build_object('t', 'desfazer correção: volta a antiga com o pagamento dela', 'ok',
+    (select cancelada_em from vendas where id = va1) is null and (select cancelada_em is not null from vendas where id = va2)
+    and (select sum(pa.valor_cents) from pagamentos pa join contas c on c.id = pa.conta_id where c.venda_id = va1 and pa.estornado_em is null) = 10000
+    and (select coalesce(sum(quantidade_dg), 0) from movimentos_estoque where produto_id = pcv) = 700);
+  va3 := substituir_venda(va1, jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pcv, 300, 30000))), gen_random_uuid());
+  r := r || jsonb_build_object('t', 'corrigir fiado para pago: pagamentos antigos ficam estornados', 'ok',
+    (select pagamento from vendas where id = va3) = 'pago'
+    and not exists (select 1 from pagamentos pa join contas c on c.id = pa.conta_id where c.venda_id in (va1, va3) and pa.estornado_em is null));
+  perform editar_venda(va3, current_date - 9, 'obs nova');
+  r := r || jsonb_build_object('t', 'editar venda: data e observação, com histórico', 'ok',
+    (select (data at time zone 'America/Sao_Paulo')::date from vendas where id = va3) = current_date - 9
+    and (select observacoes from vendas where id = va3) = 'obs nova'
+    and exists (select 1 from historico where registro_id = va3 and depois ? 'observacoes'));
+  t := pg_temp.erro(format('select editar_venda(%L, %L, null)', va3, current_date + 3));
+  r := r || jsonb_build_object('t', 'editar venda: data no futuro é recusada', 'ok', t like '%futuro%', 'msg', t);
+
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);
   r := r || jsonb_build_object('t', 'outro usuário não vê suas vendas', 'ok', (select count(*) from vendas) = 0);
@@ -447,6 +494,10 @@ begin
   r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format('select definir_pessoa_conta(%L, null)', cm));
   r := r || jsonb_build_object('t', 'outro usuário não troca a pessoa da sua conta', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format('select editar_venda(%L, null, %L)', va3, 'x'));
+  r := r || jsonb_build_object('t', 'outro usuário não edita sua venda', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format('select substituir_venda(%L, %L::jsonb, gen_random_uuid())', va3, '{}'));
+  r := r || jsonb_build_object('t', 'outro usuário não corrige sua venda', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format('select corrigir_entrada(%L, 1)', lz0));
   r := r || jsonb_build_object('t', 'outro usuário não corrige sua entrada', 'ok', t like '%não encontrada%', 'msg', t);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus consumos', 'ok', (select count(*) from consumos) = 0);

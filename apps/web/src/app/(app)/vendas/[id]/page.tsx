@@ -13,7 +13,8 @@ import { EntregaDaVenda } from "@/modules/entregas/componentes/entrega-da-venda"
 import { Cabecalho, Secao } from "@/components/ui/pagina";
 import { cn } from "@/lib/cn";
 import { formatData, formatDataHora } from "@/lib/datas";
-import { obterVenda } from "@/modules/vendas/dados";
+import { ligacoesCorrecao, obterVenda } from "@/modules/vendas/dados";
+import { DesfazerCorrecao, EditarVenda, LinkCorrigirVenda } from "@/modules/vendas/componentes/editar-venda";
 import { contaDaVenda } from "@/modules/contas/dados";
 import { BotaoCancelarVenda, BotaoReativarVenda } from "@/modules/vendas/componentes/botoes-venda";
 import { DefinirCliente } from "@/modules/vendas/componentes/definir-cliente";
@@ -60,9 +61,10 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const v = await obterVenda(id);
   if (!v) notFound();
-  const [conta, pessoas] = await Promise.all([
+  const [conta, pessoas, lig] = await Promise.all([
     v.pagamento === "fiado" ? contaDaVenda(v.id) : null,
     v.tipo === "normal" && !v.cancelada_em ? listarPessoas() : [],
+    ligacoesCorrecao(v),
   ]);
   const lucro = v.total_cents - v.custo_cents;
   const margem = v.total_cents > 0 ? Math.round((lucro * 10000) / v.total_cents) : null;
@@ -73,8 +75,38 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
         titulo={`${v.brinde ? "Brinde" : TITULO_TIPO[v.tipo]} #${v.numero}`}
         sub={`${formatDataHora(v.data)}${v.cliente ? ` · ${v.cliente.nome}` : ""}`}
         voltar="/vendas"
-        acoes={!v.cancelada_em && <BotaoCancelarVenda id={v.id} numero={v.numero} />}
+        acoes={
+          !v.cancelada_em && (
+            <div className="flex flex-wrap gap-2">
+              <EditarVenda id={v.id} data={v.data} observacoes={v.observacoes} />
+              {!v.brinde && v.tipo !== "pagamento_entrega" && <LinkCorrigirVenda id={v.id} />}
+              <BotaoCancelarVenda id={v.id} numero={v.numero} />
+            </div>
+          )
+        }
       />
+
+      {lig.corrige && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          <span>
+            Esta venda corrige a{" "}
+            <Link href={`/vendas/${lig.corrige.id}`} className="underline">
+              venda #{lig.corrige.numero}
+            </Link>
+            .
+          </span>
+          {!v.cancelada_em && v.correcao && <DesfazerCorrecao id={v.id} numeroAntiga={lig.corrige.numero} />}
+        </div>
+      )}
+      {lig.corrigidaPor && (
+        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          Corrigida pela{" "}
+          <Link href={`/vendas/${lig.corrigidaPor.id}`} className="font-semibold underline">
+            venda #{lig.corrigidaPor.numero}
+          </Link>{" "}
+          (é ela que vale).
+        </div>
+      )}
 
       {v.tipo === "normal" && !v.cancelada_em && (
         <div className="mb-4">
@@ -92,7 +124,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm text-red-300">
             Cancelada em {formatDataHora(v.cancelada_em)}. As gramas voltaram para o estoque.
           </p>
-          <BotaoReativarVenda id={v.id} />
+          {!lig.corrigidaPor && <BotaoReativarVenda id={v.id} />}
         </div>
       )}
 

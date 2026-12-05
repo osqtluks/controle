@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { avaliarPromocoes, calcularItem, descontoGeral, descontoParaBanco, parseBRL, parseGrams, ratear } from "@ct/core";
 import { createClient } from "@/lib/supabase/server";
+import { hojeISO } from "@/lib/datas";
 import { comprasPorCliente } from "@/modules/pessoas/dados";
 import { clientePromo, listarPromocoes, usosPromocoes } from "@/modules/promocoes/dados";
 import { contextoPromo, paraCore } from "@/modules/promocoes/tipos";
@@ -10,7 +11,10 @@ import { lerDesconto, type DescontoDigitado } from "./tipos";
 
 export interface NovaVenda {
   cliente_id: string | null;
-  data: string | null; // ISO; vazio = agora
+  /** Dia da venda (AAAA-MM-DD). Vazio = agora (ou, ao corrigir, a mesma data/hora da venda antiga). */
+  data: string | null;
+  /** Corrigir: id da venda que esta substitui (a antiga é cancelada e os pagamentos passam para a nova). */
+  corrige?: string | null;
   pagamento: "pago" | "fiado";
   vencimento: string | null;
   /** Fiado aos poucos: o banco monta as parcelas com o total real. Null = paga tudo em `vencimento`. */
@@ -165,23 +169,30 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     if (pl.por_vez_cents == null && !(Number.isInteger(pl.vezes) && pl.vezes! >= 1 && pl.vezes! <= 120)) return { erro: "Número de parcelas inválido (1 a 120)." };
     if (pl.por_vez_cents != null && !(Number.isSafeInteger(pl.por_vez_cents) && pl.por_vez_cents > 0)) return { erro: "Valor por vez inválido." };
   }
-  const { data, error } = await supabase.rpc("registrar_venda_unica", {
-    p_chave: v.chave,
-    p: {
-      tipo: especial ? "colaborador" : "normal",
-      entrega: v.entrega ? { modo: v.entrega.modo, entregador_id: v.entrega.entregador_id || null, frete_cents: frete } : null,
-      cliente_id: v.cliente_id || null,
-      data: v.data || null,
-      pagamento: v.pagamento,
-      vencimento: v.pagamento === "fiado" ? v.vencimento || null : null,
-      plano: v.pagamento === "fiado" && v.plano ? v.plano : null,
-      observacoes: v.observacoes.trim() || null,
-      desconto_geral: geral,
-      desconto_motivo: geral.tipo === "percent" ? (v.motivoDesconto ?? null) : null,
-      itens: itensComRateio,
-      promocoes,
-    },
-  });
+  let quando: string | null = null;
+  if (v.data) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data)) return { erro: "Data da venda inválida." };
+    if (v.data > hojeISO()) return { erro: "A data da venda não pode ser no futuro." };
+    // dia passado: meio-dia em São Paulo (hoje = agora)
+    quando = v.data === hojeISO() && !v.corrige ? null : `${v.data}T12:00:00-03:00`;
+  }
+  const p = {
+    tipo: especial ? "colaborador" : "normal",
+    entrega: v.entrega ? { modo: v.entrega.modo, entregador_id: v.entrega.entregador_id || null, frete_cents: frete } : null,
+    cliente_id: v.cliente_id || null,
+    data: quando,
+    pagamento: v.pagamento,
+    vencimento: v.pagamento === "fiado" ? v.vencimento || null : null,
+    plano: v.pagamento === "fiado" && v.plano ? v.plano : null,
+    observacoes: v.observacoes.trim() || null,
+    desconto_geral: geral,
+    desconto_motivo: geral.tipo === "percent" ? (v.motivoDesconto ?? null) : null,
+    itens: itensComRateio,
+    promocoes,
+  };
+  const { data, error } = v.corrige
+    ? await supabase.rpc("substituir_venda", { p_antiga: v.corrige, p, p_chave: v.chave })
+    : await supabase.rpc("registrar_venda_unica", { p_chave: v.chave, p });
   if (error) return { erro: error.message };
   refresh();
   return { id: data as string };
@@ -245,6 +256,25 @@ export async function registrarBrinde(b: {
 export async function definirClienteVenda(vendaId: string, clienteId: string | null): Promise<{ ok: true } | { erro: string }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("definir_cliente_venda", { p_venda: vendaId, p_cliente: clienteId });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
+/** Desfaz uma correção: a venda nova é cancelada e a antiga volta (com os pagamentos dela). */
+export async function desfazerCorrecaoVenda(novaId: string): Promise<{ id: string } | { erro: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("desfazer_correcao_venda", { p_nova: novaId });
+  if (error) return { erro: error.message };
+  refresh();
+  return { id: String(data) };
+}
+
+/** Data e observações da venda (fica no histórico). */
+export async function editarVenda(id: string, e: { data: string; obs: string }): Promise<{ ok: true } | { erro: string }> {
+  if (e.data && !/^\d{4}-\d{2}-\d{2}$/.test(e.data)) return { erro: "Data inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("editar_venda", { p_venda: id, p_data: e.data || null, p_obs: e.obs.trim().slice(0, 2000) || null });
   if (error) return { erro: error.message };
   refresh();
   return { ok: true };
