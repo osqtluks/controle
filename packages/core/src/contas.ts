@@ -138,3 +138,32 @@ export function descreverPrazo(i: InfoSituacao): string {
   if (i.dias === -1) return "vence amanhã";
   return `vence em ${-i.dias} dias`;
 }
+
+/** Mudança feita à mão numa parcela do plano (o que não vier, fica como estava). */
+export interface AjusteParcela {
+  valorCents?: Cents;
+  vencimento?: DataISO;
+}
+
+/**
+ * Aplica as mudanças feitas à mão e fecha a conta na ÚLTIMA parcela: ela vira "o que falta".
+ * Ex.: R$ 750 em 2 → mudar a 1ª para 500 deixa a 2ª com 250. O valor digitado na última é ignorado.
+ */
+export function ajustarParcelas(plano: ParcelaPlano[], ajustes: (AjusteParcela | null | undefined)[]): ParcelaPlano[] {
+  if (!plano.length) return [];
+  const total = plano.reduce((s, p) => s + p.valorCents, 0);
+  const out = plano.map((p, i) => {
+    const a = ajustes[i];
+    return { ...p, valorCents: a?.valorCents ?? p.valorCents, vencimento: a?.vencimento || p.vencimento };
+  });
+  for (const [i, p] of out.slice(0, -1).entries()) {
+    if (!Number.isSafeInteger(p.valorCents) || p.valorCents <= 0) throw new Error(`parcela ${i + 1} com valor inválido`);
+  }
+  const ultima = out[out.length - 1]!;
+  ultima.valorCents = total - out.slice(0, -1).reduce((s, p) => s + p.valorCents, 0);
+  if (ultima.valorCents <= 0) throw new Error("as primeiras parcelas já passam do total: diminua alguma");
+  for (let i = 1; i < out.length; i++) {
+    if (out[i]!.vencimento < out[i - 1]!.vencimento) throw new Error("as datas das parcelas têm que ir em ordem");
+  }
+  return out;
+}

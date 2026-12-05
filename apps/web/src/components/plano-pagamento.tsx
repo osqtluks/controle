@@ -1,6 +1,6 @@
 "use client";
 
-import { formatBRL, gerarParcelas, gerarParcelasPorValor, parseBRL, type Intervalo, type ParcelaPlano } from "@ct/core";
+import { ajustarParcelas, formatBRL, gerarParcelas, gerarParcelasPorValor, parseBRL, type Intervalo, type ParcelaPlano } from "@ct/core";
 import { cn } from "@/lib/cn";
 import { formatData, hojeISO } from "@/lib/datas";
 
@@ -13,6 +13,14 @@ export interface RegraPlano {
   dividir: "valor" | "vezes";
   porVez: string;
   vezes: string;
+  /** Mudanças feitas à mão em cada parcela (texto como digitado). A última fecha o total sozinha. */
+  ajustes?: ({ valor?: string; vencimento?: string } | null)[];
+}
+
+function ajustesConvertidos(r: RegraPlano) {
+  return (r.ajustes ?? []).map((a) =>
+    a ? { valorCents: a.valor?.trim() ? (parseBRL(a.valor) ?? -1) : undefined, vencimento: a.vencimento || undefined } : null,
+  );
 }
 
 export const REGRA_INICIAL: RegraPlano = { tipo: "data", data: "", intervalo: "semanal", dividir: "valor", porVez: "", vezes: "4" };
@@ -30,31 +38,46 @@ export function parcelasDaRegra(r: RegraPlano, total: number): { parcelas: Parce
     if (r.dividir === "valor") {
       const v = parseBRL(r.porVez);
       if (v === null || v <= 0) return { parcelas: [] };
-      return { parcelas: gerarParcelasPorValor(total, v, r.data, r.intervalo) };
+      return { parcelas: ajustarParcelas(gerarParcelasPorValor(total, v, r.data, r.intervalo), ajustesConvertidos(r)) };
     }
     const n = Number(r.vezes);
     if (!Number.isInteger(n) || n < 1) return { parcelas: [] };
-    return { parcelas: gerarParcelas(total, n, r.data, r.intervalo) };
+    return { parcelas: ajustarParcelas(gerarParcelas(total, n, r.data, r.intervalo), ajustesConvertidos(r)) };
   } catch (e) {
     return { parcelas: [], erro: (e as Error).message };
   }
 }
 
 /** O que vai para o servidor (o banco remonta as parcelas com o total real). */
-export function regraParaEnvio(r: RegraPlano): { intervalo: Intervalo; primeiro: string; vezes?: number; por_vez_cents?: number } | null {
+export function regraParaEnvio(r: RegraPlano): {
+  intervalo: Intervalo;
+  primeiro: string;
+  vezes?: number;
+  por_vez_cents?: number;
+  ajustes?: ({ valor_cents?: number; vencimento?: string } | null)[];
+} | null {
   if (r.tipo !== "parcelado" || !r.data) return null;
+  const aj = ajustesConvertidos(r).map((a) => (a ? { valor_cents: a.valorCents, vencimento: a.vencimento } : null));
+  const ajustes = aj.some(Boolean) ? aj : undefined;
   if (r.dividir === "valor") {
     const v = parseBRL(r.porVez);
-    return v && v > 0 ? { intervalo: r.intervalo, primeiro: r.data, por_vez_cents: v } : null;
+    return v && v > 0 ? { intervalo: r.intervalo, primeiro: r.data, por_vez_cents: v, ajustes } : null;
   }
   const n = Number(r.vezes);
-  return Number.isInteger(n) && n >= 1 ? { intervalo: r.intervalo, primeiro: r.data, vezes: n } : null;
+  return Number.isInteger(n) && n >= 1 ? { intervalo: r.intervalo, primeiro: r.data, vezes: n, ajustes } : null;
 }
 
 const BOTAO = "rounded-md px-2.5 py-1.5 text-xs";
 
 export function PlanoPagamento({ regra, mudar, total }: { regra: RegraPlano; mudar: (r: RegraPlano) => void; total: number }) {
-  const m = (n: Partial<RegraPlano>) => mudar({ ...regra, ...n });
+  // Mudou a regra (intervalo, nº de vezes, data…)? As mudanças à mão deixam de valer.
+  const m = (n: Partial<RegraPlano>) => mudar({ ...regra, ...n, ajustes: [] });
+  const ajustar = (i: number, campo: "valor" | "vencimento", valor: string) => {
+    const a = [...(regra.ajustes ?? [])];
+    a[i] = { ...a[i], [campo]: valor };
+    mudar({ ...regra, ajustes: a });
+  };
+  const mexeu = (regra.ajustes ?? []).some(Boolean);
   const { parcelas, erro } = parcelasDaRegra(regra, total);
   const cada = INTERVALOS.find((i) => i.id === regra.intervalo)!.cada;
 
@@ -108,16 +131,47 @@ export function PlanoPagamento({ regra, mudar, total }: { regra: RegraPlano; mud
               <p className="mb-1 text-muted">
                 {parcelas.length} parcela{parcelas.length > 1 ? "s" : ""} · última em {formatData(parcelas.at(-1)!.vencimento)}
               </p>
-              <ol className="max-h-32 space-y-0.5 overflow-y-auto pr-1">
-                {parcelas.map((p) => (
-                  <li key={p.numero} className="flex justify-between tabular-nums">
-                    <span className="text-faint">
-                      {p.numero}ª · {formatData(p.vencimento)}
-                    </span>
-                    <span>{formatBRL(p.valorCents)}</span>
-                  </li>
-                ))}
+              <ol className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                {parcelas.map((p, i) => {
+                  const ultima = i === parcelas.length - 1;
+                  return (
+                    <li key={p.numero} className="grid grid-cols-[1.75rem_1fr_1fr] items-center gap-1.5 tabular-nums">
+                      <span className="text-faint">{p.numero}ª</span>
+                      <input
+                        type="date"
+                        value={regra.ajustes?.[i]?.vencimento ?? p.vencimento}
+                        onChange={(e) => ajustar(i, "vencimento", e.target.value)}
+                        aria-label={`Data da ${p.numero}ª parcela`}
+                        className="w-full rounded-md border border-line bg-bg px-1.5 py-1 text-xs text-fg"
+                      />
+                      {ultima && parcelas.length > 1 ? (
+                        <span className="px-1.5 text-right" title="A última fecha o total sozinha">
+                          {formatBRL(p.valorCents)}
+                        </span>
+                      ) : (
+                        <input
+                          inputMode="decimal"
+                          value={regra.ajustes?.[i]?.valor ?? (p.valorCents / 100).toFixed(2).replace(".", ",")}
+                          onChange={(e) => ajustar(i, "valor", e.target.value)}
+                          aria-label={`Valor da ${p.numero}ª parcela`}
+                          className="w-full rounded-md border border-line bg-bg px-1.5 py-1 text-right text-xs"
+                        />
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
+              <p className="mt-1 text-[11px] text-faint">
+                Dá para mudar a data e o valor de cada parcela; a última fecha o total sozinha.
+                {mexeu && (
+                  <>
+                    {" "}
+                    <button type="button" onClick={() => mudar({ ...regra, ajustes: [] })} className="underline">
+                      voltar ao automático
+                    </button>
+                  </>
+                )}
+              </p>
             </div>
           )}
           <p className="text-[11px] text-faint">Ele pode pagar qualquer valor quando quiser: o pagamento abate da parcela mais antiga.</p>

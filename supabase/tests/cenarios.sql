@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -340,6 +340,24 @@ begin
   t := pg_temp.erro(format('select excluir_produto_definitivo(%L)', pcs));
   r := r || jsonb_build_object('t', 'produto com consumo não é excluído de vez', 'ok', t is not null, 'msg', t);
 
+  -- ── corrigir entrada (custo errado) ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Custo zero', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pz0;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pz0, 5000, 0, 'avista', current_date - 3) returning id into lz0;          -- 50 g por R$ 0 (engano)
+  vz0 := registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pz0, 300, 30000))));                  -- vendeu 3 g
+  cz0 := registrar_consumo(pz0, 100);                                                    -- consumiu 1 g
+  perform corrigir_entrada(lz0, 250000, current_date - 4);                              -- era R$ 2.500 (R$ 50/g)
+  r := r || jsonb_build_object('t', 'corrigir valor da entrada recalcula custo da venda, do consumo e do estoque', 'ok',
+    (select custo_cents from vendas where id = vz0) = 15000 and (select custo_cents from venda_itens where venda_id = vz0) = 15000
+    and (select custo_cents from consumos where id = cz0) = 5000
+    and (select custo_estoque_cents from produtos_estoque where id = pz0) = 230000
+    and (select custo_ref_cents_por_grama from produtos where id = pz0) = 5000
+    and (select data_compra from lotes where id = lz0) = current_date - 4);
+  t := pg_temp.erro(format('update lotes set custo_total_cents = 1 where id = %L', lz0));
+  r := r || jsonb_build_object('t', 'fora da correção, valor da entrada continua travado', 'ok', t like '%fornecedor e observações%' or t like '%permission denied%', 'msg', t);
+
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),
         'plano', jsonb_build_array(jsonb_build_object('valor_cents', 5000, 'vencimento', current_date + 7), jsonb_build_object('valor_cents', 4000, 'vencimento', current_date + 14)))));
@@ -347,6 +365,13 @@ begin
   vpl2 := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 3, 'desconto_geral', jsonb_build_object('tipo', 'none'),
         'itens', jsonb_build_array(pg_temp.item(pbal, 350, 35000)),
         'plano', jsonb_build_object('intervalo', 'quinzenal', 'primeiro', current_date + 3, 'por_vez_cents', 10000)));
+  vaj := registrar_venda(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 1, 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pbal, 100, 75000)),
+        'plano', jsonb_build_object('intervalo', 'semanal', 'primeiro', current_date + 1, 'vezes', 3,
+          'ajustes', jsonb_build_array(jsonb_build_object('valor_cents', 40000), null, jsonb_build_object('vencimento', current_date + 30, 'valor_cents', 1)))));
+  r := r || jsonb_build_object('t', 'plano com mudança à mão: a última fecha o total e a data muda', 'ok',
+    (select array_agg(p.valor_cents::text || '@' || (p.vencimento_original - current_date) order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vaj)
+      = array['40000@1','25000@8','10000@30']);
   r := r || jsonb_build_object('t', 'regra "R$ 100 a cada 15 dias" vira 100+100+100+50 no banco', 'ok',
     (select array_agg(p.valor_cents order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2) = array[10000,10000,10000,5000]::bigint[]
     and (select max(p.vencimento_original) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2) = current_date + 48);
@@ -366,6 +391,8 @@ begin
   r := r || jsonb_build_object('t', 'outro usuário não cancela sua venda', 'ok', t like '%não encontrada%', 'msg', t);
   t := pg_temp.erro(format('select definir_pessoa_conta(%L, null)', cm));
   r := r || jsonb_build_object('t', 'outro usuário não troca a pessoa da sua conta', 'ok', t like '%não encontrada%', 'msg', t);
+  t := pg_temp.erro(format('select corrigir_entrada(%L, 1)', lz0));
+  r := r || jsonb_build_object('t', 'outro usuário não corrige sua entrada', 'ok', t like '%não encontrada%', 'msg', t);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus consumos', 'ok', (select count(*) from consumos) = 0);
   t := pg_temp.erro(format('select desfazer_consumo(%L)', cs));
   r := r || jsonb_build_object('t', 'outro usuário não desfaz seu consumo', 'ok', t like '%não encontrado%', 'msg', t);

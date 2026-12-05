@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alocarPagamento, descreverPrazo, gerarParcelas, gerarParcelasPorValor, situacaoDe, somarMeses } from "./index";
+import { ajustarParcelas, alocarPagamento, descreverPrazo, gerarParcelas, gerarParcelasPorValor, situacaoDe, somarMeses } from "./index";
 
 describe("parcelas", () => {
   it("divide e joga os centavos nas primeiras", () => {
@@ -60,5 +60,24 @@ describe("valor por vez", () => {
   });
   it("valor por vez maior que o total vira uma parcela só", () => {
     expect(gerarParcelasPorValor(5000, 10000, "2026-12-07", "mensal")).toHaveLength(1);
+  });
+});
+
+describe("ajustar parcelas à mão", () => {
+  const plano = gerarParcelas(75000, 2, "2026-12-05", "semanal");
+  it("muda a data da 2ª sem mexer nos valores", () => {
+    const r = ajustarParcelas(plano, [null, { vencimento: "2026-12-18" }]);
+    expect(r.map((p) => [p.valorCents, p.vencimento])).toEqual([[37500, "2026-12-05"], [37500, "2026-12-18"]]);
+  });
+  it("a última fecha o total quando muda um valor", () => {
+    const r = ajustarParcelas(gerarParcelas(1524500, 7, "2026-12-03", "semanal"), [{ valorCents: 375000 }, ...Array(5).fill({ valorCents: 187500 }), { valorCents: 215000 }]);
+    expect(r.at(-1)!.valorCents).toBe(212000);
+    expect(r.reduce((s, p) => s + p.valorCents, 0)).toBe(1524500);
+  });
+  it("recusa quando as primeiras já passam do total", () => {
+    expect(() => ajustarParcelas(plano, [{ valorCents: 80000 }])).toThrow(/passam do total/);
+  });
+  it("recusa datas fora de ordem", () => {
+    expect(() => ajustarParcelas(plano, [null, { vencimento: "2026-12-01" }])).toThrow(/ordem/);
   });
 });

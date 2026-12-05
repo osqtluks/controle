@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { formatBRL, gerarParcelas, gerarParcelasPorValor, parseBRL, type Intervalo } from "@ct/core";
+import { ajustarParcelas, gerarParcelas, gerarParcelasPorValor, parseBRL, type Intervalo } from "@ct/core";
 import { Botao, Campo, Erro, Input, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { hojeISO } from "@/lib/datas";
@@ -47,12 +47,26 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
       return [];
     }
   }, [modo, total, n, primeiro, intervalo, dividir, porVez]);
-  const linhas = plano.map((p) => ({
+  // Mudanças à mão em cada parcela; a última fecha o total sozinha.
+  let erroPlano: string | null = null;
+  let ajustadas = plano;
+  try {
+    ajustadas = ajustarParcelas(
+      plano,
+      plano.map((p) => {
+        const a = ajustes[p.numero];
+        if (!a) return null;
+        return { valorCents: a.valor?.trim() ? (parseBRL(a.valor) ?? -1) : undefined, vencimento: a.vencimento || undefined };
+      }),
+    );
+  } catch (e) {
+    erroPlano = (e as Error).message;
+  }
+  const linhas = ajustadas.map((p, i) => ({
     numero: p.numero,
-    valor: ajustes[p.numero]?.valor ?? centsParaTexto(p.valorCents),
-    vencimento: ajustes[p.numero]?.vencimento ?? p.vencimento,
+    valor: i < ajustadas.length - 1 ? (ajustes[p.numero]?.valor ?? centsParaTexto(p.valorCents)) : centsParaTexto(p.valorCents),
+    vencimento: p.vencimento,
   }));
-  const somaAjustada = linhas.reduce((s, l) => s + (parseBRL(l.valor) ?? 0), 0);
   const ajustado = Object.keys(ajustes).length > 0;
 
   function salvar() {
@@ -189,17 +203,23 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
             {linhas.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-[11px] text-faint">
-                  {linhas.length} parcela{linhas.length > 1 ? "s" : ""}. Dá para ajustar valor e data de cada uma.
+                  {linhas.length} parcela{linhas.length > 1 ? "s" : ""}. Dá para mudar valor e data de cada uma; a última fecha o total sozinha.
                 </p>
                 {linhas.map((l) => (
                   <div key={l.numero} className="grid grid-cols-[2rem_1fr_1fr] items-center gap-2">
                     <span className="text-xs text-muted">{l.numero}ª</span>
-                    <Input
-                      inputMode="decimal"
-                      value={l.valor}
-                      onChange={(e) => setAjustes((a) => ({ ...a, [l.numero]: { ...a[l.numero], valor: e.target.value } }))}
-                      className="py-1.5"
-                    />
+                    {l.numero === linhas.length && linhas.length > 1 ? (
+                      <span className="px-3 text-sm tabular-nums" title="A última fecha o total sozinha">
+                        {l.valor} <span className="text-[11px] text-faint">(o que falta)</span>
+                      </span>
+                    ) : (
+                      <Input
+                        inputMode="decimal"
+                        value={l.valor}
+                        onChange={(e) => setAjustes((a) => ({ ...a, [l.numero]: { ...a[l.numero], valor: e.target.value } }))}
+                        className="py-1.5"
+                      />
+                    )}
                     <Input
                       type="date"
                       value={l.vencimento}
@@ -208,11 +228,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
                     />
                   </div>
                 ))}
-                {ajustado && total && somaAjustada !== total && (
-                  <p className="text-xs text-red-400">
-                    As parcelas somam {formatBRL(somaAjustada)}, mas o total é {formatBRL(total)}.
-                  </p>
-                )}
+                {erroPlano && <p className="text-xs text-red-400">{erroPlano}</p>}
               </div>
             )}
           </>
@@ -226,7 +242,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
       </section>
 
       <Erro>{erro}</Erro>
-      <Botao onClick={salvar} disabled={pendente || !total || !descricao.trim()}>
+      <Botao onClick={salvar} disabled={pendente || !total || !descricao.trim() || !!erroPlano}>
         {pendente ? "Salvando…" : "Criar conta"}
       </Botao>
     </div>

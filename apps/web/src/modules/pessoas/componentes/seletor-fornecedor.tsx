@@ -39,7 +39,11 @@ export function SeletorFornecedor({
   /** Que tipo de pessoa o "+ Novo…" cadastra. */
   tipoNovo?: "cliente" | "fornecedor";
 }) {
-  const [lista, setLista] = useState(fornecedores);
+  /** Pessoas criadas aqui: continuam na lista mesmo quando a tela manda a lista antiga de novo. */
+  const [criados, setCriados] = useState<OpcaoFornecedor[]>([]);
+  const lista = [...fornecedores, ...criados.filter((c) => !fornecedores.some((f) => f.id === c.id))].sort((a, b) =>
+    a.nome.localeCompare(b.nome, "pt-BR"),
+  );
   const [atual, setAtual] = useState(valor ?? "");
   const [criando, setCriando] = useState(false);
   const [nome, setNome] = useState("");
@@ -50,7 +54,6 @@ export function SeletorFornecedor({
   const [anterior, setAnterior] = useState({ valor, fornecedores });
   if (anterior.valor !== valor || anterior.fornecedores !== fornecedores) {
     setAnterior({ valor, fornecedores });
-    setLista(fornecedores);
     setAtual(valor ?? "");
   }
 
@@ -68,7 +71,7 @@ export function SeletorFornecedor({
     iniciar(async () => {
       const r = await criarPessoaRapida(nome, tipoNovo);
       if ("erro" in r) return setErro(r.erro);
-      setLista((l) => [...l.filter((x) => x.id !== r.id), r].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+      setCriados((l) => [...l.filter((x) => x.id !== r.id), r]);
       setAtual(r.id);
       setCriando(false);
       setNome("");

@@ -38,6 +38,8 @@ const CAMPOS_PRODUTO: [string, string, Fmt][] = [
 const CAMPOS_LOTE: [string, string, Fmt][] = [
   ["fornecedor_id", "o fornecedor", pessoa],
   ["observacoes", "as observações", textoFmt],
+  ["custo_total_cents", "o valor pago", (v) => formatBRL(Number(v ?? 0))],
+  ["data_compra", "a data", (v) => formatData(String(v ?? ""))],
 ];
 
 interface Linha {

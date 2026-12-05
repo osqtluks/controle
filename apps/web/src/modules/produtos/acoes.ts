@@ -135,8 +135,9 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
     const tem = lerTemAgora(f, chegou, "estoque_tem");
     if ("erro" in tem) return { erro: `Estoque inicial: ${tem.erro}` };
     const totalTxt = String(f.get("estoque_total") ?? "").trim();
-    const custo = totalTxt ? parseBRL(totalTxt) : precos.custo_ref_cents_por_grama !== null ? priceFor(chegou, precos.custo_ref_cents_por_grama) : null;
-    if (custo === null || custo < 0) return { erro: "Estoque inicial: diga quanto pagou (total ou o \"Pago por grama\")." };
+    // Custo 0 só se for digitado de propósito no "Total pago" (ex.: ganhou); "Pago por grama" vazio ou 0 não vale.
+    const custo = totalTxt ? parseBRL(totalTxt) : precos.custo_ref_cents_por_grama ? priceFor(chegou, precos.custo_ref_cents_por_grama) : null;
+    if (custo === null || custo < 0) return { erro: "Estoque inicial: diga quanto pagou (\"Total pago\" ou o \"Pago por grama\"). Se foi de graça, digite 0 no Total pago." };
     inicial = { chegou, tem: tem.tem, custo };
   }
 
@@ -407,4 +408,16 @@ export async function voltarFoto(produtoId: string, path: string | null) {
   const { error } = await supabase.from("produtos").update({ foto_path: path }).eq("id", produtoId);
   if (error) throw new Error(error.message);
   refresh();
+}
+
+/** Corrigir quanto pagou e a data de uma entrada; o custo do que já saiu (vendas, consumo) é recalculado. */
+export async function corrigirEntrada(loteId: string, totalTxt: string, data: string): Promise<{ ok: true } | { erro: string }> {
+  const total = parseBRL(totalTxt.trim());
+  if (total === null || total < 0) return { erro: "Valor pago inválido. Ex.: 2.500,00 (de graça: 0)" };
+  if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: "Data inválida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("corrigir_entrada", { p_lote: loteId, p_custo_total: total, p_data: data || null });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
 }

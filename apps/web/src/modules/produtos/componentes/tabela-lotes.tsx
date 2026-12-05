@@ -5,6 +5,7 @@ import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenaca
 import { formatData } from "@/lib/datas";
 import type { LoteSaldo } from "../tipos";
 import { SeloVencimento } from "./card";
+import { CorrigirEntrada } from "./corrigir-entrada";
 import { FornecedorLote } from "./fornecedor-produto";
 import type { OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 
@@ -30,6 +31,7 @@ export function TabelaLotes({ lotes, fornecedores }: { lotes: LoteSaldo[]; forne
             {ORDEM.map((o) => (
               <ThOrdem key={o.id} rotulo={o.rotulo} col={o.id} {...ord} className="px-2 py-2" />
             ))}
+            <th className="px-2 py-2" />
           </tr>
         </thead>
         <tbody>
@@ -53,6 +55,9 @@ export function TabelaLotes({ lotes, fornecedores }: { lotes: LoteSaldo[]; forne
                   ) : (
                     <SeloVencimento data={l.vencimento} />
                   )}
+                </td>
+                <td className="px-2 py-2 text-right">
+                  <CorrigirEntrada loteId={l.id} custo={l.custo_total_cents} data={l.data_compra} prazo={l.pagamento === "prazo"} />
                 </td>
               </tr>
             );
