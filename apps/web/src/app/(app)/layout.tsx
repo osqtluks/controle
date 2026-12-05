@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import { BottomNav, BottomNavView, Sidebar, SidebarView } from "@/components/shell/nav";
 import { SoltarImagem } from "@/components/soltar-imagem";
 import { AtalhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
+import { BarraSessao } from "@/modules/sessoes/componentes/barra-sessao";
 
 // Área logada. Quem não tem sessão é barrado antes, no `src/proxy.ts`,
 // e os dados em si são protegidos por RLS no banco.
@@ -13,7 +14,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<SidebarView pathname="" />}>
         <Sidebar />
       </Suspense>
-      <main className="flex-1 min-w-0 px-4 pt-6 pb-24 md:px-8 md:pb-10">{children}</main>
+      <main className="flex-1 min-w-0 px-4 pt-6 pb-24 md:px-8 md:pb-10">
+        {/* Sessão atual (real ou de teste) e o seletor para trocar. */}
+        <Suspense fallback={null}>
+          <BarraSessao />
+        </Suspense>
+        {children}
+      </main>
       <Suspense fallback={<BottomNavView pathname="" />}>
         <BottomNav />
       </Suspense>

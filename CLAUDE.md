@@ -24,6 +24,7 @@ Sistema pessoal (1 usuário) de vendas, estoque, contas a pagar/receber, calend�
 - Brinde = venda com `brinde = true` (valor zero, baixa FIFO). Fica FORA de faturamento, lucro e desempenho: todo somatório de vendas filtra `brinde`.
 - Clientes/indicações/conquistas são DERIVADOS das vendas em `@ct/core/clientes` (nada guardado à parte).
 - Toda tabela com ordenação completa (valor, atraso, data, nome) — requisito do usuário.
+- Sessões de teste = contas à parte (tabela `sessoes`, só o servidor lê com `SUPABASE_SECRET_KEY` via `@/lib/supabase/admin`). Isolamento vem do RLS por `owner_id`. Apagar sessão (`apagar_sessao`) é a única exclusão sem Desfazer, com confirmação. Trigger novo que bloqueia DELETE precisa liberar `app.apagando_sessao`.
 
 ## Banco (Supabase)
 - Migrations em `supabase/migrations/`. Nunca editar migration já aplicada: crie outra.

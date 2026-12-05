@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -381,6 +381,40 @@ begin
   r := r || jsonb_build_object('t', 'regra em 3 vezes mensal divide os centavos e respeita fim de mês', 'ok',
     (select array_agg(p.valor_cents::text || '@' || p.vencimento_original order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2)
       = array['3334@2027-01-31','3333@2027-02-28','3333@2027-03-31']);
+
+  -- ── sessão de teste: conta à parte, apagar leva tudo dela e nada da real ──
+  select count(*) into n_real from vendas where owner_id = o;
+  execute 'reset role';  -- criar a conta e a sessão é coisa do servidor (chave secreta)
+  insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at)
+  values (ts, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'zzteste-' || ts || '@controle.invalid', now(), now());
+  insert into sessoes (usuario_id, dono_id, nome) values (ts, o, 'ZZTESTE sessão');
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', ts, 'role', 'authenticated')::text, true);
+  insert into pessoas (nome) values ('ZZTESTE da sessão');
+  insert into produtos (nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values ('ZZTESTE sessão', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into tp;
+  insert into lotes (produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (tp, 5000, 1000, 'avista', current_date);
+  tv := registrar_venda(jsonb_build_object('pagamento', 'fiado', 'vencimento', current_date + 7, 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(tp, 100, 10000))));
+  perform registrar_consumo(tp, 100);
+  perform registrar_pagamento((select id from contas where venda_id = tv), 5000, current_date, 'pix', null);
+  r := r || jsonb_build_object('t', 'sessão de teste não vê os dados da conta real', 'ok',
+    (select count(*) from produtos where owner_id = o) = 0 or not exists (select 1 from produtos where owner_id = o));
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
+  t := pg_temp.erro(format('select apagar_sessao(%L)', ts));
+  r := r || jsonb_build_object('t', 'o app logado não apaga sessão direto (só o servidor)', 'ok', t like '%permission denied%', 'msg', t);
+  t := pg_temp.erro('select * from sessoes');
+  r := r || jsonb_build_object('t', 'o app logado não lê a tabela de sessões', 'ok', t like '%permission denied%', 'msg', t);
+  execute 'reset role';
+  perform apagar_sessao(ts);
+  r := r || jsonb_build_object('t', 'apagar sessão leva tudo dela (venda, estoque, conta, consumo)', 'ok',
+    not exists (select 1 from auth.users where id = ts) and not exists (select 1 from produtos where owner_id = ts)
+    and not exists (select 1 from movimentos_estoque where owner_id = ts) and not exists (select 1 from contas where owner_id = ts)
+    and not exists (select 1 from consumos where owner_id = ts) and not exists (select 1 from pessoas where owner_id = ts));
+  r := r || jsonb_build_object('t', 'apagar sessão não mexe na conta real', 'ok', (select count(*) from vendas where owner_id = o) = n_real);
+  t := pg_temp.erro(format('select apagar_sessao(%L)', o));
+  r := r || jsonb_build_object('t', 'a conta real não pode ser apagada como sessão', 'ok', t like '%não é uma sessão%', 'msg', t);
+  execute 'set local role authenticated';
 
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);
