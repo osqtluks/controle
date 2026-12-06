@@ -70,7 +70,7 @@ export function PessoaConta({
         onClick={() => setAberto(true)}
         title={atual ? "Trocar a pessoa" : "Definir a pessoa"}
         className={cn(
-          "inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px]",
+          "inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs",
           atual ? "text-faint hover:text-fg" : "border border-amber-400/40 bg-amber-400/10 text-amber-200",
         )}
       >

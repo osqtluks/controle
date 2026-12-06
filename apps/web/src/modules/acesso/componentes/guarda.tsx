@@ -104,7 +104,7 @@ export function Guarda({ inicial }: { inicial: Situacao }) {
 
   if (!trancado) return null;
   return (
-    <div data-sem-rascunho role="dialog" aria-modal="true" aria-label="Senha rápida" className="fixed inset-0 z-[100] flex items-center justify-center bg-bg px-4">
+    <div data-sem-rascunho data-sem-discreto role="dialog" aria-modal="true" aria-label="Senha rápida" className="fixed inset-0 z-[100] flex items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-card p-6">
         <div className="text-2xl font-semibold tracking-tight">
           Controle<span className="text-accent">.</span>

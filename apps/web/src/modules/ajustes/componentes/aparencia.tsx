@@ -9,14 +9,14 @@ import { Interruptor, LinhaAjuste, Pilulas } from "./controles";
 
 /** Desenhinho de cada densidade (como o "Nível de zoom"). */
 function Miniatura({ d, ativa }: { d: Densidade; ativa: boolean }) {
-  const cols = d === "denso" ? 5 : d === "padrao" ? 4 : 3;
+  const cols = d === "denso" ? 5 : d === "padrao" ? 4 : d === "amplo" ? 3 : 2;
   const linhas = d === "denso" ? 3 : d === "padrao" ? 2 : 2;
   return (
     <div className={cn("w-24 rounded-md border p-1.5", ativa ? "border-accent" : "border-line")}>
       <div className={cn("mb-1 h-1.5 rounded-sm", ativa ? "bg-accent" : "bg-white/20")} />
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
         {Array.from({ length: cols * linhas }, (_, i) => (
-          <div key={i} className={cn("rounded-sm", ativa ? "bg-accent/70" : "bg-white/15")} style={{ height: d === "amplo" ? 14 : d === "padrao" ? 11 : 8 }} />
+          <div key={i} className={cn("rounded-sm", ativa ? "bg-accent/70" : "bg-white/15")} style={{ height: d === "grande" ? 17 : d === "amplo" ? 14 : d === "padrao" ? 11 : 8 }} />
         ))}
       </div>
     </div>
@@ -27,6 +27,7 @@ const DENSIDADES: { v: Densidade; r: string; pct: string }[] = [
   { v: "denso", r: "Denso", pct: "87,5%" },
   { v: "padrao", r: "Padrão", pct: "100%" },
   { v: "amplo", r: "Amplo", pct: "112,5%" },
+  { v: "grande", r: "Letra grande", pct: "125%" },
 ];
 
 export function AjustesAparencia() {
@@ -41,6 +42,12 @@ export function AjustesAparencia() {
 
   return (
     <div className="divide-y divide-line">
+      <LinhaAjuste
+        titulo="Leitura fácil"
+        descricao="Letras pequenas ficam maiores (nada abaixo de 14 px). Os textos já têm contraste alto (padrão AAA, para quem não enxerga bem de perto). Vale só para este aparelho."
+      >
+        <Interruptor rotulo="Leitura fácil" ligado={a.leitura} onMudar={(v) => mudar({ leitura: v })} />
+      </LinhaAjuste>
       <LinhaAjuste
         titulo="Modo discreto"
         descricao="Borra a tela para quando tem alguém olhando. No PC, passe o mouse para ver; liga e desliga com Alt + D. No celular, use o olhinho (pede a senha rápida para mostrar)."
@@ -74,7 +81,7 @@ export function AjustesAparencia() {
       </LinhaAjuste>
       <div className="py-3">
         <div className="text-sm font-medium">Tamanho da tela</div>
-        <div className="mb-3 text-xs text-muted">Denso cabe mais coisa; Amplo deixa tudo maior. Vale só para este aparelho.</div>
+        <div className="mb-3 text-xs text-muted">Denso cabe mais coisa; Amplo e Letra grande deixam tudo maior para ler sem esforço. Vale só para este aparelho.</div>
         <div role="radiogroup" aria-label="Tamanho da tela" className="flex flex-wrap gap-3">
           {DENSIDADES.map((d) => (
             <button
@@ -87,7 +94,7 @@ export function AjustesAparencia() {
             >
               <Miniatura d={d.v} ativa={a.densidade === d.v} />
               <span className="font-medium">{d.r}</span>
-              <span className="text-[10px] text-faint">{d.pct}</span>
+              <span className="text-xs text-faint">{d.pct}</span>
             </button>
           ))}
         </div>

@@ -31,7 +31,7 @@ function Evento({ e, pessoas }: { e: EventoAgenda; pessoas: { id: string; nome: 
         {e.hora && <span className="mr-1.5 tabular-nums text-muted">{e.hora}</span>}
         {e.titulo}
       </span>
-      {e.detalhe && <span className="block truncate text-[11px] text-faint">{e.detalhe}</span>}
+      {e.detalhe && <span className="block truncate text-xs text-faint">{e.detalhe}</span>}
     </span>
   );
   return (
@@ -44,7 +44,7 @@ function Evento({ e, pessoas }: { e: EventoAgenda; pessoas: { id: string; nome: 
       ) : (
         corpo
       )}
-      {e.alerta === "atrasado" && !e.lembrete && <span className="shrink-0 rounded bg-red-500/20 px-1.5 text-[10px] font-bold text-red-300">ATRASADO</span>}
+      {e.alerta === "atrasado" && !e.lembrete && <span className="shrink-0 rounded bg-red-500/20 px-1.5 text-xs font-bold text-red-300">ATRASADO</span>}
       {e.lembrete && <AcoesLembrete l={e.lembrete} editar={() => setEditando(e.lembrete!)} />}
     </li>
   );
@@ -143,7 +143,7 @@ export function Calendario({
         </div>
 
         <div className="overflow-hidden rounded-xl border border-line bg-card">
-          <div className="grid grid-cols-7 border-b border-line text-center text-[11px] uppercase tracking-wide text-faint">
+          <div className="grid grid-cols-7 border-b border-line text-center text-xs uppercase tracking-wide text-faint">
             {SEMANA.map((s) => (
               <div key={s} className="py-2">
                 {s}
@@ -187,7 +187,7 @@ export function Calendario({
                       <span
                         key={e.id}
                         className={cn(
-                          "truncate rounded px-1 py-0.5 text-[10px] leading-tight",
+                          "truncate rounded px-1 py-0.5 text-xs leading-tight",
                           COR.get(e.camada)!.cor,
                           e.feito && "opacity-50 line-through",
                           e.alerta === "atrasado" && "ring-1 ring-red-400/60",
@@ -197,7 +197,7 @@ export function Calendario({
                         {e.titulo}
                       </span>
                     ))}
-                    {es.length > 3 && <span className="px-1 text-[10px] text-faint">+{es.length - 3}</span>}
+                    {es.length > 3 && <span className="px-1 text-xs text-faint">+{es.length - 3}</span>}
                   </span>
                 </button>
               );

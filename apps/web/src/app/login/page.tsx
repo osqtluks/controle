@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: { absolute: "Entrar" } };
 /** Tela de entrar disfarçada de portal de joguinhos (nome e logo nossos, nada copiado de marca). */
 export default function Login() {
   return (
-    <main className="relative flex min-h-dvh flex-1 flex-col items-center justify-center gap-4 overflow-hidden px-4 py-8">
+    <main data-sem-discreto className="relative flex min-h-dvh flex-1 flex-col items-center justify-center gap-4 overflow-hidden px-4 py-8">
       {/* Fundo: mosaico de joguinhos, escurecido para o formulário ler bem. */}
       <div aria-hidden className="absolute inset-0 -z-10 bg-[url(/fundo-login.webp)] bg-cover bg-center" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-black/55" />
@@ -41,12 +41,12 @@ export default function Login() {
       </div>
 
       <div className="w-full max-w-[17rem] rounded-sm bg-black p-2 text-white shadow-xl">
-        <div className="mb-1.5 text-center text-[11px] font-bold uppercase">Classificação indicativa: 16 anos</div>
+        <div className="mb-1.5 text-center text-xs font-bold uppercase">Classificação indicativa: 16 anos</div>
         <div className="flex items-center gap-3 rounded-md bg-white p-1.5">
           <span className="grid size-12 place-items-center rounded bg-red-600 text-2xl font-black text-white">16</span>
           <span className="text-xs text-neutral-700">Violência</span>
         </div>
-        <div className="mt-1.5 text-center text-[10px] leading-tight">
+        <div className="mt-1.5 text-center text-xs leading-tight">
           Interação entre usuários
           <br />
           Compras no jogo

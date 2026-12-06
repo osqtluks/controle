@@ -4,7 +4,11 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { clienteAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { somarDias } from "@ct/core";
+import { hojeISO } from "@/lib/datas";
+import { registrarVenda } from "@/modules/vendas/acoes";
 import { familia } from "./dados";
+import { aleatorio, CLIENTES_SACOLAO, descricaoSacolao, FORNECEDORES_SACOLAO, SACOLAO, type ItemSacolao } from "./sacolao";
 import { CORES_SESSAO, MAX_SESSOES } from "./tipos";
 
 type Resultado = { erro: string } | undefined;
@@ -94,4 +98,124 @@ export async function apagarSessao(id: string): Promise<Resultado> {
   if (error) return { erro: `Não foi possível apagar: ${error.message}` };
   if (estavaDentro) redirect("/");
   refresh();
+}
+
+/**
+ * Enche a sessão de teste ATUAL (vazia) com um sacolão de exemplo: fornecedores, clientes, 45 produtos com lote
+ * e ~1 mês de vendas registradas pelo caminho normal (baixa FIFO, custo real, fiado vira conta).
+ * Nunca roda na conta real.
+ */
+export async function preencherSacolao(): Promise<{ erro: string } | { ok: true; produtos: number; vendas: number }> {
+  const f = await familia();
+  if (!f) return { erro: "Sessão expirada. Entre de novo." };
+  if (f.uid === f.dono) return { erro: "Isso só funciona dentro de uma sessão de teste, nunca na conta real." };
+  const sb = await createClient();
+  const { count } = await sb.from("produtos").select("id", { count: "exact", head: true });
+  if (count) return { erro: "Esta sessão já tem produtos. Crie uma sessão nova para o exemplo." };
+
+  const hoje = hojeISO();
+  const sorte = aleatorio(20261207);
+  const escolher = <T,>(xs: readonly T[]) => xs[Math.floor(sorte() * xs.length)]!;
+
+  // Pessoas.
+  const { data: forn, error: e1 } = await sb
+    .from("pessoas")
+    .insert(FORNECEDORES_SACOLAO.map((nome) => ({ nome, tipo: "fornecedor" })))
+    .select("id, nome");
+  if (e1 || !forn) return { erro: `Não consegui criar os fornecedores: ${e1?.message}` };
+  const { data: clientes, error: e2 } = await sb
+    .from("pessoas")
+    .insert(CLIENTES_SACOLAO.map((nome) => ({ nome, tipo: "cliente" })))
+    .select("id");
+  if (e2 || !clientes) return { erro: `Não consegui criar os clientes: ${e2?.message}` };
+  const fornDe = (i: ItemSacolao) =>
+    forn[i.nome.includes("importad") || i.nome.startsWith("Cereja") || i.nome.startsWith("Kiwi") || i.nome.startsWith("Mirtilo") ? 2 : i.categoria.startsWith("Verduras") ? 1 : 0]!;
+
+  // Primeiro planeja as vendas (para o lote ter o tamanho certo).
+  const pesos = SACOLAO.flatMap((it, k) => Array<number>(it.giro).fill(k));
+  type Plano = { data: string; cliente: string | null; fiado: boolean; itens: { k: number; g: number }[] };
+  const planos: Plano[] = [];
+  const vendidoG = SACOLAO.map(() => 0);
+  for (let d = 28; d >= 0; d--) {
+    const data = somarDias(hoje, -d);
+    const fimDeSemana = [0, 6].includes(new Date(`${data}T12:00:00Z`).getUTCDay());
+    const n = 1 + Math.floor(sorte() * (fimDeSemana ? 5 : 3));
+    for (let v = 0; v < n; v++) {
+      const ks = [...new Set(Array.from({ length: 1 + Math.floor(sorte() * 5) }, () => escolher(pesos)))];
+      const itens = ks.map((k) => {
+        const it = SACOLAO[k]!;
+        const g = it.unidadeG ? it.unidadeG * (1 + Math.floor(sorte() * 3)) : it.nome === "Melancia" ? escolher([4000, 6000, 8000]) : escolher([500, 750, 1000, 1500, 2000, 3000]);
+        vendidoG[k]! += g;
+        return { k, g };
+      });
+      const cliente = sorte() < 0.6 ? escolher(clientes).id : null;
+      planos.push({ data, cliente, fiado: !!cliente && sorte() < 0.18, itens });
+    }
+  }
+
+  // Produtos e lotes (comprados 30 dias atrás).
+  const ids: string[] = [];
+  for (const [k, it] of SACOLAO.entries()) {
+    const dg = (g: number) => Math.round(g * 100);
+    const loteG = Math.max(Math.round(vendidoG[k]! * it.folga), it.unidadeG ?? 1000);
+    const L = dg(loteG);
+    const faixas = it.unidadeG
+      ? [{ min_dg: dg(it.unidadeG), pacote_cents: it.b }]
+      : [
+          { min_dg: dg(1000), pacote_cents: it.b },
+          { min_dg: dg(5000), pacote_cents: Math.round(it.b * 5 * 0.9) },
+        ];
+    const { data: p, error } = await sb
+      .from("produtos")
+      .insert({
+        nome: it.nome,
+        categoria: it.categoria,
+        descricao: descricaoSacolao(it),
+        faixas,
+        fornecedor_id: fornDe(it).id,
+        lim_acabou_dg: 0,
+        lim_muito_baixo_dg: Math.max(1, Math.round(L * 0.1)),
+        lim_acabando_dg: Math.max(2, Math.round(L * 0.25)),
+        lim_metade_dg: Math.max(3, Math.round(L * 0.5)),
+        lim_cheio_dg: Math.max(4, L),
+      })
+      .select("id")
+      .single();
+    if (error || !p) return { erro: `Não consegui criar "${it.nome}": ${error?.message}` };
+    ids.push(p.id as string);
+    const unidades = it.unidadeG ? loteG / it.unidadeG : loteG / 1000;
+    const fo = fornDe(it);
+    const prazo = fo.nome !== FORNECEDORES_SACOLAO[0];
+    const { error: e3 } = await sb.from("lotes").insert({
+      produto_id: p.id,
+      fornecedor_id: fo.id,
+      data_compra: somarDias(hoje, -30),
+      quantidade_dg: L,
+      custo_total_cents: Math.round(it.b * 0.55 * unidades),
+      pagamento: prazo ? "prazo" : "avista",
+      vencimento: prazo ? somarDias(hoje, fo.nome === FORNECEDORES_SACOLAO[1] ? -3 : 10) : null,
+      observacoes: "Compra do exemplo de sacolão",
+    });
+    if (e3) return { erro: `Não consegui lançar o estoque de "${it.nome}": ${e3.message}` };
+  }
+
+  // Vendas, da mais antiga para a mais nova (a baixa FIFO segue a ordem).
+  let feitas = 0;
+  for (const pl of planos) {
+    const r = await registrarVenda({
+      cliente_id: pl.cliente,
+      data: pl.data,
+      pagamento: pl.fiado ? "fiado" : "pago",
+      vencimento: pl.fiado ? somarDias(pl.data, 7) : null,
+      observacoes: "",
+      itens: pl.itens.map((i) => ({ produto_id: ids[i.k]!, quantidade: String(i.g), desconto: { tipo: "none", valor: "" } })),
+      geral: { modo: "none" },
+      chave: crypto.randomUUID(),
+      semPromocoes: true,
+    });
+    if ("erro" in r) return { erro: `Parei na venda ${feitas + 1}: ${r.erro}` };
+    feitas++;
+  }
+  refresh();
+  return { ok: true, produtos: SACOLAO.length, vendas: feitas };
 }

@@ -151,7 +151,7 @@ async function CorpoAjustes() {
         </Suspense>
       </Secao>
 
-      <p className="pb-4 text-center text-[11px] text-faint">Controle · versão {versao}</p>
+      <p className="pb-4 text-center text-xs text-faint">Controle · versão {versao}</p>
     </div>
   );
 }

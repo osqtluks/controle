@@ -72,7 +72,7 @@ export function HistoricoConta({ eventos, tipo }: { eventos: EventoConta[]; tipo
         <li key={e.id} className="flex gap-3 py-2 text-sm">
           <span className={`mt-1.5 size-2 shrink-0 rounded-full ${COR[e.tipo] ?? "bg-zinc-500"}`} />
           <div>
-            <time className="text-[11px] tabular-nums text-faint">{formatDataHora(e.em)}</time>
+            <time className="text-xs tabular-nums text-faint">{formatDataHora(e.em)}</time>
             <p>{texto(e, tipo)}</p>
           </div>
         </li>

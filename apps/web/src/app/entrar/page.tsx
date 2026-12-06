@@ -17,7 +17,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ volta?: stri
 
 export default function EntrarPage({ searchParams }: PageProps<"/entrar">) {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-8">
+    <main data-sem-discreto className="flex flex-1 items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-6">
         <div className="mb-5 text-2xl font-semibold tracking-tight">
           Controle<span className="text-accent">.</span>

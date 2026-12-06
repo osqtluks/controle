@@ -63,7 +63,7 @@ export function EditarPrecos({
             <div key={f.minDg} className="rounded-lg bg-bg/60 p-3">
               <div className="text-sm font-semibold text-fg">{f.pacoteCents != null ? `Pacote ${formatGrams(f.minDg)}` : `Vendo ${rotuloFaixa(f.minDg)}`}</div>
               <div className="text-xl font-semibold tabular-nums">{formatBRL(f.pacoteCents ?? f.precoCents)}</div>
-              {f.pacoteCents != null && <div className="text-[11px] text-muted">{formatBRL(f.precoCents)}/g</div>}
+              {f.pacoteCents != null && <div className="text-xs text-muted">{formatBRL(f.precoCents)}/g</div>}
               {lucro !== null && (
                 <div className={cn("text-xs tabular-nums", lucro > 0 ? "text-emerald-400" : lucro < 0 ? "text-red-400" : "text-muted")}>
                   {formatLucro(lucro)}

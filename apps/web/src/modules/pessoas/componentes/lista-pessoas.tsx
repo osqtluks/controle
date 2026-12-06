@@ -155,7 +155,7 @@ export function ListaPessoas({ pessoas, hoje }: { pessoas: ResumoPessoa[]; hoje:
         </div>
       </div>
       {periodo !== "sempre" && (
-        <p className="text-[11px] text-muted">
+        <p className="text-xs text-muted">
           Compras, gasto e gramas dos cards contam a partir de {de!.split("-").reverse().join("/")} ({ROTULO_PERIODO_RANKING[periodo].toLowerCase()}).
         </p>
       )}
@@ -208,7 +208,7 @@ export function ListaPessoas({ pessoas, hoje }: { pessoas: ResumoPessoa[]; hoje:
                         {posicoes.has(p.id) && (
                           <span
                             className={cn(
-                              "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                              "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
                               posicoes.get(p.id)! <= 3 ? "bg-amber-400/20 text-amber-300" : "bg-white/10 text-muted",
                             )}
                           >
@@ -217,7 +217,7 @@ export function ListaPessoas({ pessoas, hoje }: { pessoas: ResumoPessoa[]; hoje:
                         )}
                         <span className="truncate font-semibold">{p.nome}</span>
                         {p.posicao && p.posicao <= 3 && (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-xs font-bold text-amber-300">
                             <Trophy size={10} /> Top {p.posicao}
                           </span>
                         )}
@@ -227,41 +227,41 @@ export function ListaPessoas({ pessoas, hoje }: { pessoas: ResumoPessoa[]; hoje:
                       </div>
                     </div>
                     {cliente ? (
-                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px]", COR_STATUS[p.perfil.status])}>
+                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs", COR_STATUS[p.perfil.status])}>
                         {ROTULO_STATUS[p.perfil.status]}
                       </span>
                     ) : (
-                      <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300">Fornecedor</span>
+                      <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-300">Fornecedor</span>
                     )}
                   </div>
                   {cliente && (
                     <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                       <div className="rounded-lg bg-bg/60 p-1.5">
-                        <div className="text-[10px] text-faint">Compras</div>
+                        <div className="text-xs text-faint">Compras</div>
                         <div className="text-sm font-semibold tabular-nums">{periodo === "sempre" ? p.perfil.compras : p.periodo.compras}</div>
                       </div>
                       <div className="rounded-lg bg-bg/60 p-1.5">
-                        <div className="text-[10px] text-faint">Gastou</div>
+                        <div className="text-xs text-faint">Gastou</div>
                         <div className="truncate text-sm font-semibold tabular-nums">
                           {formatBRL(periodo === "sempre" ? p.perfil.gastoCents : p.periodo.gastoCents)}
                         </div>
                       </div>
                       {periodo === "sempre" ? (
                         <div className="rounded-lg bg-bg/60 p-1.5">
-                          <div className="text-[10px] text-faint">No mês</div>
+                          <div className="text-xs text-faint">No mês</div>
                           <div className="flex justify-center pt-1">
                             <ProgressoBrinde b={p.brinde} />
                           </div>
                         </div>
                       ) : (
                         <div className="rounded-lg bg-bg/60 p-1.5">
-                          <div className="text-[10px] text-faint">Gramas</div>
+                          <div className="text-xs text-faint">Gramas</div>
                           <div className="truncate text-sm font-semibold tabular-nums">{formatGrams(p.periodo.gramasDg)}</div>
                         </div>
                       )}
                     </div>
                   )}
-                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                     {cliente && <span>{diasTexto(p.perfil.diasSemComprar)}</span>}
                     {p.indicou > 0 && (
                       <span className="text-violet-300">
@@ -271,7 +271,7 @@ export function ListaPessoas({ pessoas, hoje }: { pessoas: ResumoPessoa[]; hoje:
                     )}
                     {p.indicadoPorNome && <span>indicado por {p.indicadoPorNome}</span>}
                     {FLAGS.filter((f) => p.flags.includes(f.id)).map((f) => (
-                      <span key={f.id} className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", f.cor)}>
+                      <span key={f.id} className={cn("rounded-full px-1.5 py-0.5 text-xs font-semibold", f.cor)}>
                         {f.rotulo}
                       </span>
                     ))}

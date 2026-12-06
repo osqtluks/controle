@@ -92,7 +92,7 @@ export function FotoTrocavel({
         disabled={pendente}
         aria-label={mostrada ? "Trocar foto" : "Pôr foto"}
         className={cn(
-          "absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 text-[11px] font-semibold text-white opacity-0 transition-opacity",
+          "absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 text-xs font-semibold text-white opacity-0 transition-opacity",
           "group-hover/foto:opacity-100 focus-visible:opacity-100",
           pendente && "opacity-100",
         )}

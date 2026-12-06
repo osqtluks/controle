@@ -154,7 +154,7 @@ export function CardCardapio({ d, mostrarEstoque, children }: { d: DadosCardapio
             </p>
           </div>
           {d.selo && (
-            <span className={cn("shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider", e.selo)}>
+            <span className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider", e.selo)}>
               {d.selo}
             </span>
           )}
@@ -179,12 +179,12 @@ export function CardCardapio({ d, mostrarEstoque, children }: { d: DadosCardapio
                 <span className="flex-1 leading-tight">
                   {f.pacoteCents != null ? (
                     <>
-                      <span className={cn("block text-[11px] font-semibold", dest ? e.destaqueSub : e.rotulo)}>pacote de</span>
+                      <span className={cn("block text-xs font-semibold", dest ? e.destaqueSub : e.rotulo)}>pacote de</span>
                       <span className={cn("block text-lg font-black", dest ? "" : e.preco)}>{formatGrams(f.minDg)}</span>
                     </>
                   ) : (
                     <>
-                      <span className={cn("block text-[11px] font-semibold", dest ? e.destaqueSub : e.rotulo)}>a grama</span>
+                      <span className={cn("block text-xs font-semibold", dest ? e.destaqueSub : e.rotulo)}>a grama</span>
                       <span className={cn("block text-sm font-bold", dest ? "" : e.preco)}>a partir de {formatGrams(f.minDg)}</span>
                     </>
                   )}
@@ -194,7 +194,7 @@ export function CardCardapio({ d, mostrarEstoque, children }: { d: DadosCardapio
                     {f.pacoteCents != null ? `${formatBRL(f.precoCents)}/g` : `${formatGrams(f.minDg)} = ${formatBRL(priceFor(f.minDg, f.precoCents))}`}
                   </span>
                   {desc > 0 && (
-                    <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold", dest ? e.desconto_dest : e.desconto)}>
+                    <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-xs font-bold", dest ? e.desconto_dest : e.desconto)}>
                       −{formatBps(desc)}
                     </span>
                   )}

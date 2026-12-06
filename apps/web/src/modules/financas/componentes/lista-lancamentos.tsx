@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { formatBRL } from "@ct/core";
@@ -9,6 +10,32 @@ import { formatData, hojeISO } from "@/lib/datas";
 import { estornarLancamento } from "../acoes";
 import type { Carteira, Categoria, LancamentoLinha } from "../tipos";
 import { FormLancamento } from "./form-lancamento";
+
+/** "De onde veio": extrato (e a conta que abateu), correção de outro lançamento, ou digitado à mão. */
+function Origem({ l, porId }: { l: LancamentoLinha; porId: Map<string, LancamentoLinha> }) {
+  const o = l.origem;
+  if (!o || o.tipo === "manual") return <div className="mt-0.5 text-xs text-faint">✍️ Lançado à mão</div>;
+  if (o.tipo === "correcao") {
+    const antigo = porId.get(o.corrigeId);
+    return (
+      <div className="mt-0.5 text-xs text-muted">
+        ✏️ Correção{antigo ? ` do lançamento de ${formatData(antigo.data)} (${formatBRL(antigo.valor_cents)})` : ""}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-0.5 flex flex-wrap gap-x-1.5 text-xs text-muted">
+      <span>🏦 Extrato do banco ({formatData(o.data)})</span>
+      {o.conta && (
+        <Link href={`/contas/${o.conta.id}`} className="text-accent hover:underline">
+          → {o.conta.tipo === "receber" ? "recebeu" : "pagou"} a conta #{o.conta.numero}
+          {o.conta.pessoa ? ` de ${o.conta.pessoa}` : ""}
+          {o.conta.vendaId ? " (de uma venda)" : ""}
+        </Link>
+      )}
+    </div>
+  );
+}
 
 export function ListaLancamentos({
   lancamentos,
@@ -21,6 +48,7 @@ export function ListaLancamentos({
 }) {
   const cart = useMemo(() => new Map(carteiras.map((c) => [c.id, c])), [carteiras]);
   const cat = useMemo(() => new Map(categorias.map((c) => [c.id, c])), [categorias]);
+  const porId = useMemo(() => new Map(lancamentos.map((l) => [l.id, l])), [lancamentos]);
   const [tipo, setTipo] = useState<"" | "entrada" | "saida" | "transferencia" | "estornados">("");
   const [carteira, setCarteira] = useState("");
   const [busca, setBusca] = useState("");
@@ -121,8 +149,11 @@ export function ListaLancamentos({
               {ord.ordenados.slice(0, limite).map((l) => (
                 <tr key={l.id} className={cn("hover:bg-hover/50", l.estornado_em && "opacity-50")}>
                   <td className="whitespace-nowrap px-2 py-2 tabular-nums text-muted">{formatData(l.data)}</td>
-                  <td className={cn("px-2 py-2", l.estornado_em && "line-through")}>
-                    {l.descricao ?? <span className="text-faint">{l.tipo === "transferencia" ? "Transferência" : "—"}</span>}
+                  <td className="px-2 py-2">
+                    <div className={cn(l.estornado_em && "line-through")}>
+                      {l.descricao ?? <span className="text-faint">{l.tipo === "transferencia" ? "Transferência" : "—"}</span>}
+                    </div>
+                    <Origem l={l} porId={porId} />
                   </td>
                   <td className="px-2 py-2 text-xs">{nomeCat(l) || <span className="text-faint">—</span>}</td>
                   <td className="whitespace-nowrap px-2 py-2 text-xs text-muted">
@@ -143,7 +174,7 @@ export function ListaLancamentos({
                       <button
                         type="button"
                         onClick={() => setCorrigindo(l)}
-                        className="mr-1 rounded-md border border-line px-2 py-0.5 text-[11px] text-muted hover:text-fg"
+                        className="mr-1 rounded-md border border-line px-2 py-0.5 text-xs text-muted hover:text-fg"
                       >
                         Corrigir
                       </button>
@@ -151,7 +182,7 @@ export function ListaLancamentos({
                     <button
                       type="button"
                       onClick={() => estornar(l, !l.estornado_em)}
-                      className="rounded-md border border-line px-2 py-0.5 text-[11px] text-muted hover:text-fg"
+                      className="rounded-md border border-line px-2 py-0.5 text-xs text-muted hover:text-fg"
                     >
                       {l.estornado_em ? "Reativar" : "Estornar"}
                     </button>
@@ -166,7 +197,7 @@ export function ListaLancamentos({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={() => setCorrigindo(null)}>
           <div className="max-h-[90vh] w-full max-w-md space-y-2 overflow-y-auto rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-semibold">Corrigir lançamento</h2>
-            <p className="text-[11px] text-faint">O antigo fica estornado (riscado, fora do saldo) e o certo entra no lugar.</p>
+            <p className="text-xs text-faint">O antigo fica estornado (riscado, fora do saldo) e o certo entra no lugar.</p>
             <FormLancamento key={corrigindo.id} carteiras={carteiras} categorias={categorias} hoje={hojeISO()} corrigindo={corrigindo} aoTerminar={() => setCorrigindo(null)} />
           </div>
         </div>

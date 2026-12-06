@@ -37,8 +37,8 @@ export function CorrigirEntrada({ loteId, custo, data, prazo }: { loteId: string
         title="Corrigir valor pago e data"
         className={
           custo === 0
-            ? "inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] text-amber-200"
-            : "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-faint hover:text-fg"
+            ? "inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-xs text-amber-200"
+            : "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-faint hover:text-fg"
         }
       >
         <Pencil size={11} /> {custo === 0 ? "sem custo: corrigir" : "corrigir"}
@@ -70,7 +70,7 @@ export function CorrigirEntrada({ loteId, custo, data, prazo }: { loteId: string
       {!prazo && total.trim() !== centsParaTexto(custo) && (
         <OpcoesVendas value={vendas} onChange={setVendas} className="w-full rounded-md border border-line bg-bg px-1.5 py-1" />
       )}
-      {custo !== 0 && <span className="w-full text-[10px] text-faint">Antes: {formatBRL(custo)}</span>}
+      {custo !== 0 && <span className="w-full text-xs text-faint">Antes: {formatBRL(custo)}</span>}
     </div>
   );
 }

@@ -44,7 +44,7 @@ export function ComprasCliente({ compras }: { compras: CompraCliente[] }) {
               </td>
               <td className="px-2 py-2">
                 {c.brinde && (
-                  <span className="mr-1 rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">BRINDE</span>
+                  <span className="mr-1 rounded bg-amber-400/15 px-1.5 py-0.5 text-xs font-bold text-amber-300">BRINDE</span>
                 )}
                 {c.itens.map((i) => i.produto).join(", ")}
               </td>

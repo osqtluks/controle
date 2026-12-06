@@ -132,7 +132,7 @@ export function TudoQueRolou({ pessoaId, eventos }: { pessoaId: string; eventos:
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-medium">Tudo que rolou</h2>
-          <p className="text-[11px] text-muted">
+          <p className="text-xs text-muted">
             {eventos.length} registro(s)
             {entrou > 0 && <> · você recebeu <b className="text-emerald-300">{formatBRL(entrou)}</b></>}
             {saiu > 0 && <> · você pagou <b className="text-orange-300">{formatBRL(saiu)}</b></>}
@@ -187,7 +187,7 @@ export function TudoQueRolou({ pessoaId, eventos }: { pessoaId: string; eventos:
                   <span className={cn("block text-sm", e.tom === "ruim" && "text-red-300", e.anulado && "text-muted line-through")}>
                     {e.texto}
                   </span>
-                  <span className="block text-[11px] text-faint">
+                  <span className="block text-xs text-faint">
                     {e.soData ? formatData(e.em) : formatDataHora(e.em)}
                     {e.detalhe && ` · ${e.detalhe}`}
                   </span>

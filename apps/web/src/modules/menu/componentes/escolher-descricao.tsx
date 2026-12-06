@@ -187,7 +187,7 @@ export function EscolherDescricao({ p, descricoes, salvar }: { p: ProdutoCardDad
             <button type="button" onClick={() => setNova(null)} className="rounded-md border border-line px-3 py-1 text-xs">
               Cancelar
             </button>
-            <span className="ml-auto text-[11px] text-faint">{nova.length}/400</span>
+            <span className="ml-auto text-xs text-faint">{nova.length}/400</span>
           </div>
         </div>
       )}

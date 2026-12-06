@@ -103,7 +103,7 @@ export function Historico({ eventos, nomes }: { eventos: EventoHistorico[]; nome
     <ul className="max-h-72 divide-y divide-line/60 overflow-y-auto pr-1">
       {todas.map((l) => (
         <li key={l.chave} className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:gap-3">
-          <time className="shrink-0 text-[11px] tabular-nums text-faint sm:w-28 sm:pt-0.5">{formatDataHora(l.em)}</time>
+          <time className="shrink-0 text-xs tabular-nums text-faint sm:w-28 sm:pt-0.5">{formatDataHora(l.em)}</time>
           <span>
             {l.texto}
             {l.de !== undefined && (

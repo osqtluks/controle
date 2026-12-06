@@ -77,7 +77,7 @@ export function Diario({ registros, nomes }: { registros: Registro[]; nomes?: Re
                     // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
                     <a href={r.foto_url} target="_blank" rel="noreferrer"><img src={r.foto_url} alt="" className="mt-1 max-h-40 rounded-lg" /></a>
                   )}
-                  <div className="text-[11px] text-faint">{formatDataHora(r.em)}</div>
+                  <div className="text-xs text-faint">{formatDataHora(r.em)}</div>
                 </div>
                 <button type="button" onClick={() => apagar(r)} title="Apagar" className="p-1 text-faint opacity-50 hover:text-red-400 group-hover:opacity-100">
                   <X size={13} />

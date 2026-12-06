@@ -32,7 +32,7 @@ export function ConfigResumo({ inicial }: { inicial: { resumo_ativo: boolean; re
         Resumo do fim do dia às
       </label>
       <Input type="time" value={hora} disabled={!ativo} onChange={(e) => setHora(e.target.value)} onBlur={() => hora !== inicial.resumo_hora && salvar(ativo, hora)} className="w-28 py-1.5" />
-      <span className="w-full text-[11px] text-faint">
+      <span className="w-full text-xs text-faint">
         Push com quem te deve e venceu (“já te pagou?”), entregas sem confirmar e lembretes de amanhã. Só chega com os avisos ligados no aparelho.
       </span>
     </div>

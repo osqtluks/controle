@@ -84,7 +84,7 @@ export function FormConsumo({
       <Botao onClick={salvar} disabled={pendente || !produto || !gramas.trim()} className="w-full">
         {pendente ? "Salvando…" : "Registrar consumo"}
       </Botao>
-      <p className="text-[11px] text-faint">Sai do lote mais antigo, com o custo real. Não entra em faturamento nem lucro.</p>
+      <p className="text-xs text-faint">Sai do lote mais antigo, com o custo real. Não entra em faturamento nem lucro.</p>
     </div>
   );
 }

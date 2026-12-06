@@ -42,7 +42,7 @@ export function AcoesLembrete({ l, editar }: { l: Lembrete; editar?: () => void 
         onClick={concluir}
         disabled={pendente}
         title="Feito"
-        className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30"
+        className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30"
       >
         <Check size={13} /> Feito
       </button>

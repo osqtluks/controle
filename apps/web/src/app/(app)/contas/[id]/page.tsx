@@ -92,7 +92,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           ["Idade da dívida", `${diasEntre(inicioDaDivida(c, hojeISO), hoje)} dias`, "text-muted"],
         ].map(([rot, val, cor]) => (
           <div key={rot} className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">{rot}</div>
+            <div className="text-xs text-faint">{rot}</div>
             <div className={cn("text-lg font-semibold tabular-nums", cor)}>{val}</div>
           </div>
         ))}
@@ -120,7 +120,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           <Secao titulo={parcelas.length > 1 ? `Parcelas (${c.parcelas_pagas}/${parcelas.length} pagas)` : "Vencimento"}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-sm">
-                <thead className="border-b border-line text-left text-[11px] uppercase tracking-wide text-faint">
+                <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-faint">
                   <tr>
                     <th className="px-2 py-2">Nº</th>
                     <th className="px-2 py-2">Valor</th>
@@ -142,18 +142,18 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                         <td className="whitespace-nowrap px-2 py-2 tabular-nums">
                           {formatData(p.vencimento_atual)}
                           {p.dias_remarcados !== 0 && (
-                            <div className="text-[11px] text-faint">
+                            <div className="text-xs text-faint">
                               original <span className="line-through">{formatData(p.vencimento_original)}</span>
                             </div>
                           )}
                         </td>
                         <td className="px-2 py-2">
                           {p.dias_remarcados > 0 ? (
-                            <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium text-violet-300">
+                            <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-xs font-medium text-violet-300">
                               +{p.dias_remarcados} dias
                             </span>
                           ) : p.dias_remarcados < 0 ? (
-                            <span className="text-[11px] text-muted">{p.dias_remarcados} dias</span>
+                            <span className="text-xs text-muted">{p.dias_remarcados} dias</span>
                           ) : (
                             <span className="text-faint">—</span>
                           )}
@@ -184,8 +184,8 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                       <span className="text-muted">
                         · {FORMAS[p.forma]} · {formatData(p.data)}
                       </span>
-                      {p.observacao && <div className="text-[11px] text-muted">{p.observacao}</div>}
-                      {p.estornado_em && <div className="text-[11px] text-red-400">estornado em {formatDataHora(p.estornado_em)}</div>}
+                      {p.observacao && <div className="text-xs text-muted">{p.observacao}</div>}
+                      {p.estornado_em && <div className="text-xs text-red-400">estornado em {formatDataHora(p.estornado_em)}</div>}
                     </div>
                     {!c.cancelada_em && (
                       <span className="flex shrink-0 items-center gap-3">

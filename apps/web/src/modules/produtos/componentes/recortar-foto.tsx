@@ -89,7 +89,7 @@ export function RecortarFoto({ arquivo, onUsar, onCancelar }: { arquivo: File; o
         </div>
 
         {estado.tipo === "erro" && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">{estado.msg}</p>}
-        <p className="text-[11px] text-faint">
+        <p className="text-xs text-faint">
           A IA (ormbg) roda aqui no aparelho: a foto não vai para nenhum servidor para recortar. Na primeira vez ela baixa uns 45 MB; depois fica guardada.
         </p>
 

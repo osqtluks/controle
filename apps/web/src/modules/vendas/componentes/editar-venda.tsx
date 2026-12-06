@@ -53,7 +53,7 @@ export function EditarVenda({ id, data, observacoes }: { id: string; data: strin
         <Campo rotulo="Observações">
           <Textarea rows={3} value={obs} onChange={(e) => setObs(e.target.value)} />
         </Campo>
-        <p className="text-[11px] text-faint">
+        <p className="text-xs text-faint">
           Produtos, quantidades, descontos ou forma de pagamento: use <b>Corrigir venda</b>.
         </p>
         <div className="flex justify-end gap-2">

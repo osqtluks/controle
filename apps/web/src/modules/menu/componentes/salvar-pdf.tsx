@@ -222,7 +222,7 @@ export function SalvarPdf({
             Invisível
           </button>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <span>{nome === NOME_INVISIVEL ? "Nome invisível. No Chrome: ao salvar, cole o nome (Ctrl+V) na janela." : nome ? `Arquivo: ${nome}${semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
           <label className="flex items-center gap-1.5">
             <input type="checkbox" checked={semExtensao} onChange={(e) => setSemExtensao(e.target.checked)} />

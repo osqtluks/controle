@@ -354,7 +354,7 @@ function Coluna({
         ) : (
           <>
             <h3 className={cn("min-w-0 flex-1 truncate text-sm font-semibold", solta && "text-muted")}>{nome}</h3>
-            <span className="rounded-full bg-hover px-1.5 text-[11px] tabular-nums text-muted">{total}</span>
+            <span className="rounded-full bg-hover px-1.5 text-xs tabular-nums text-muted">{total}</span>
             {!solta && (
               <>
                 {importar && temSoltos && (

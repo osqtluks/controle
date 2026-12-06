@@ -80,7 +80,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               <div className="min-w-0 flex-1 space-y-3">
                 <StockBar qty={p.estoque_dg} limites={lim} />
                 {lotes.length > 0 && <ConferirEstoque produtoId={p.id} estoqueDg={p.estoque_dg} />}
-                <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">
+                <div className="flex flex-wrap gap-1.5 text-xs text-muted">
                   <span>Cheio {formatGrams(lim.cheio)}</span>·<span>Metade {formatGrams(lim.metade)}</span>·
                   <span>Fim {formatGrams(lim.acabando)}</span>·<span>Muito baixo {formatGrams(lim.muitoBaixo)}</span>·
                   <span>Acabou {formatGrams(lim.acabou)}</span>
@@ -101,7 +101,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                 {p.observacoes && <p className="whitespace-pre-line text-muted">Obs.: {p.observacoes}</p>}
               </div>
             )}
-            <p className="mt-3 text-[11px] text-faint">Última entrada: {formatData(p.ultima_entrada)}</p>
+            <p className="mt-3 text-xs text-faint">Última entrada: {formatData(p.ultima_entrada)}</p>
 
             <div className="mt-4 border-t border-line pt-3">
               <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Histórico de alterações</h3>

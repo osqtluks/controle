@@ -163,7 +163,7 @@ export function AjustesPanico() {
 
   const coluna = (titulo: string, itens: typeof mods, cor: string) => (
     <div className="rounded-xl border border-line p-2">
-      <div className={cn("mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide", cor)}>
+      <div className={cn("mb-1 px-1 text-xs font-semibold uppercase tracking-wide", cor)}>
         {titulo} ({itens.length})
       </div>
       <div className="flex flex-col gap-1">

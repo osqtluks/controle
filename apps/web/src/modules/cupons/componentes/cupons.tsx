@@ -181,7 +181,7 @@ function EditarCupom({ c }: { c: Cupom }) {
             <Campo rotulo="Anotação">
               <Input value={v.descricao} onChange={m("descricao")} />
             </Campo>
-            <p className="text-[11px] text-faint">Vendas que já usaram o cupom continuam com o desconto daquela hora.</p>
+            <p className="text-xs text-faint">Vendas que já usaram o cupom continuam com o desconto daquela hora.</p>
             <Erro>{erro}</Erro>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setAberto(false)} className="rounded-lg px-3 py-2 text-sm text-muted">
@@ -240,19 +240,19 @@ export function ListaCupons({ cupons }: { cupons: Cupom[] }) {
                   >
                     {c.codigo} <Copy size={12} className="text-faint" />
                   </button>
-                  {c.descricao && <div className="text-[11px] text-muted">{c.descricao}</div>}
+                  {c.descricao && <div className="text-xs text-muted">{c.descricao}</div>}
                 </td>
                 <td className="px-3 py-2.5 font-semibold tabular-nums">{formatBps(c.percentual_bps)}</td>
                 <td className="px-3 py-2.5 tabular-nums">
                   {c.usos}
                   {c.limite_usos ? <span className="text-faint"> / {c.limite_usos}</span> : ""}
-                  {c.ultimo_uso && <div className="text-[10px] text-faint">último {formatDataHora(c.ultimo_uso)}</div>}
+                  {c.ultimo_uso && <div className="text-xs text-faint">último {formatDataHora(c.ultimo_uso)}</div>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">
                   {c.valido_de ? formatData(c.valido_de) : "—"} → {c.valido_ate ? formatData(c.valido_ate) : "sem fim"}
                 </td>
                 <td className="px-3 py-2.5">
-                  <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]", cor)}>{selo}</span>
+                  <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs", cor)}>{selo}</span>
                 </td>
                 <td className="whitespace-nowrap px-2 py-2.5 text-right">
                   <EditarCupom c={c} />

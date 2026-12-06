@@ -20,7 +20,7 @@ function Caixa({ titulo, children }: { titulo: string; children: React.ReactNode
 function Num({ rotulo, v, set }: { rotulo: string; v: string; set: (s: string) => void }) {
   return (
     <label className="space-y-0.5">
-      <span className="text-[11px] text-muted">{rotulo}</span>
+      <span className="text-xs text-muted">{rotulo}</span>
       <Input inputMode="decimal" value={v} onChange={(e) => set(e.target.value)} className="py-1.5" />
     </label>
   );
@@ -48,7 +48,7 @@ export function Calculadoras() {
         {v !== null && (
           <div>
             <div className="text-xl font-bold tabular-nums">{v.toLocaleString("pt-BR")} kPa</div>
-            <ul className="text-[11px]">
+            <ul className="text-xs">
               {(["muda", "vegetativo", "floracao"] as const).map((f) => (
                 <li key={f} className={cn(avaliarVpd(v, f) === "ideal" ? "text-emerald-300" : "text-faint")}>
                   {avaliarVpd(v, f) === "ideal" ? "✔" : "·"} {f === "muda" ? "Muda" : f === "vegetativo" ? "Vegetativo" : "Floração"}: {VPD_IDEAL[f].join("–").replace(/\./g, ",")} kPa
@@ -64,7 +64,7 @@ export function Calculadoras() {
           <Num rotulo="Horas de luz" v={h} set={setH} />
         </div>
         {ok(p) && ok(h) && <div className="text-xl font-bold tabular-nums">{dli(n(p), n(h)).toLocaleString("pt-BR")} mol/m²/dia</div>}
-        <p className="text-[11px] text-faint">Veg ~20–40 · Flora ~35–55</p>
+        <p className="text-xs text-faint">Veg ~20–40 · Flora ~35–55</p>
       </Caixa>
       <Caixa titulo="⚡ EC ↔ PPM">
         <div className="flex gap-1 text-xs">

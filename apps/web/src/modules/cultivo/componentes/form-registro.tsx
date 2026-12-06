@@ -134,7 +134,7 @@ export function FormRegistro({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {CAMPOS[tipo]!.map(([k, r, ph]) => (
             <label key={k} className="space-y-0.5">
-              <span className="text-[11px] text-muted">{r}</span>
+              <span className="text-xs text-muted">{r}</span>
               <Input inputMode="decimal" value={vals[k] ?? ""} placeholder={ph} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} className="py-1.5" />
             </label>
           ))}
@@ -159,7 +159,7 @@ export function FormRegistro({
             <div key={i} className="grid grid-cols-[1fr_90px_auto_auto] items-center gap-1.5">
               <Input value={it.nome} placeholder="Nutriente" onChange={(e) => setItens(itens.map((x, k) => (k === i ? { ...x, nome: e.target.value } : x)))} className="py-1.5" />
               <Input value={it.ml_l} inputMode="decimal" placeholder="ml/L" onChange={(e) => setItens(itens.map((x, k) => (k === i ? { ...x, ml_l: e.target.value } : x)))} className="py-1.5" />
-              <span className="w-16 text-right text-[11px] text-muted">
+              <span className="w-16 text-right text-xs text-muted">
                 {Number.isFinite(litros) && litros > 0 && Number(it.ml_l.replace(",", ".")) > 0 ? `${diluicao(Number(it.ml_l.replace(",", ".")), litros)} ml` : ""}
               </span>
               <button type="button" onClick={() => setItens(itens.filter((_, k) => k !== i))} className="p-1 text-faint hover:text-red-400">

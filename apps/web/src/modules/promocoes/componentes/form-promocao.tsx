@@ -336,7 +336,7 @@ export function FormPromocao({
               {d}
             </button>
           ))}
-          <span className="self-center text-[11px] text-faint">{dias.length ? "" : "nenhum marcado = todos os dias"}</span>
+          <span className="self-center text-xs text-faint">{dias.length ? "" : "nenhum marcado = todos os dias"}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           horário das <input type="time" className={cn(campo, "w-auto")} value={horaDe} onChange={(e) => setHoraDe(e.target.value)} aria-label="Hora inicial" /> às{" "}
@@ -369,7 +369,7 @@ export function FormPromocao({
             </label>
           ))}
         </div>
-        <p className="text-[11px] text-faint">Quando duas não combinam, o sistema escolhe sozinho a que dá mais desconto ao cliente.</p>
+        <p className="text-xs text-faint">Quando duas não combinam, o sistema escolhe sozinho a que dá mais desconto ao cliente.</p>
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

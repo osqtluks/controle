@@ -212,7 +212,7 @@ export function CamposPreco({ iniciais, existente = false }: { iniciais: PrecosI
                 key={p.join("-")}
                 type="button"
                 onClick={() => aplicarPreset(p)}
-                className="rounded-md border border-line px-2 py-1 text-[11px] text-muted hover:bg-hover hover:text-fg"
+                className="rounded-md border border-line px-2 py-1 text-xs text-muted hover:bg-hover hover:text-fg"
                 title="Usar essas faixas"
               >
                 {p.join(" · ")} g
@@ -223,9 +223,9 @@ export function CamposPreco({ iniciais, existente = false }: { iniciais: PrecosI
 
         {modelos.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[11px] text-faint">Minhas tabelas:</span>
+            <span className="text-xs text-faint">Minhas tabelas:</span>
             {modelos.map((m) => (
-              <span key={m.id} className="inline-flex items-center rounded-md border border-accent/40 bg-accent/10 text-[11px] text-accent">
+              <span key={m.id} className="inline-flex items-center rounded-md border border-accent/40 bg-accent/10 text-xs text-accent">
                 <button type="button" onClick={() => aplicarModelo(m)} className="px-2 py-1" title="Aplicar faixas e preços">
                   {m.nome}
                 </button>
@@ -268,7 +268,7 @@ export function CamposPreco({ iniciais, existente = false }: { iniciais: PrecosI
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-faint">{modo === "pacote" ? "total" : "/g"}</span>
                 </div>
-                {modo === "pacote" && v !== null && <span className="mt-0.5 block text-[11px] text-muted">= {formatBRL(v)}/g</span>}
+                {modo === "pacote" && v !== null && <span className="mt-0.5 block text-xs text-muted">= {formatBRL(v)}/g</span>}
                 {lucro !== null && (
                   <span className={cn("mt-0.5 block text-xs", lucro > 0 ? "text-emerald-400" : lucro < 0 ? "text-red-400" : "text-muted")}>
                     {formatLucro(lucro)}/g{lucro < 0 ? " (prejuízo)" : ""}
@@ -336,7 +336,7 @@ export function CamposPreco({ iniciais, existente = false }: { iniciais: PrecosI
           </div>
         )}
         {repetidas.size > 0 && <p className="text-xs text-red-400">Duas faixas com a mesma quantidade.</p>}
-        <p className="text-[11px] text-faint">
+        <p className="text-xs text-faint">
           {modo === "pacote"
             ? "O pacote sai pelo valor redondo (9 g = R$ 910). Quantidades no meio saem proporcionais ao pacote de baixo."
             : "Quem leva menos que a primeira faixa paga o preço da primeira."}

@@ -162,7 +162,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           ["Margem", margem !== null ? formatBps(margem) : "—", ""],
         ].map(([r, val, cor]) => (
           <div key={r} className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">{r}</div>
+            <div className="text-xs text-faint">{r}</div>
             <div className={cn("text-lg font-semibold tabular-nums", cor)}>{val}</div>
           </div>
         ))}
@@ -172,15 +172,15 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
       {v.frete_cents > 0 && (
         <div className="mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 rounded-xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm">
           <span>
-            <span className="text-[11px] text-faint">Produtos </span>
+            <span className="text-xs text-faint">Produtos </span>
             <b className="tabular-nums">{formatBRL(v.total_cents)}</b>
           </span>
           <span className="text-sky-300">
-            <span className="text-[11px]">+ Frete </span>
+            <span className="text-xs">+ Frete </span>
             <b className="tabular-nums">{formatBRL(v.frete_cents)}</b>
           </span>
           <span>
-            <span className="text-[11px] text-faint">= Total a receber </span>
+            <span className="text-xs text-faint">= Total a receber </span>
             <b className="text-lg tabular-nums">{formatBRL(v.total_cents + v.frete_cents)}</b>
           </span>
         </div>
@@ -275,7 +275,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
 
       <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
         <div className="rounded-xl border border-line bg-card p-3">
-          <div className="text-[11px] text-faint">Pagamento</div>
+          <div className="text-xs text-faint">Pagamento</div>
           {v.brinde ? (
             <span className="text-amber-300">Brinde, sem pagamento</span>
           ) : v.pagamento === "fiado" ? (
@@ -300,7 +300,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
         )}
         {v.observacoes && (
           <div className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">Observações</div>
+            <div className="text-xs text-faint">Observações</div>
             <p className="whitespace-pre-line">{v.observacoes}</p>
           </div>
         )}

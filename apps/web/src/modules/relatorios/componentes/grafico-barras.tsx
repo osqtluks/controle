@@ -38,7 +38,7 @@ export function GraficoBarras({ barras, altura = 180 }: { barras: Barra[]; altur
   return (
     <div className="relative">
       <div className="flex gap-2">
-        <div className="relative w-14 shrink-0 text-right text-[10px] tabular-nums text-faint" style={{ height: altura }}>
+        <div className="relative w-14 shrink-0 text-right text-xs tabular-nums text-faint" style={{ height: altura }}>
           {[3, 2, 1, 0].map((k) => (
             <span key={k} className="absolute right-0 -translate-y-1/2" style={{ top: `${(1 - k / 3) * 100}%` }}>
               {formatar(passo * k)}
@@ -90,7 +90,7 @@ export function GraficoBarras({ barras, altura = 180 }: { barras: Barra[]; altur
           )}
         </div>
       </div>
-      <div className="ml-16 mt-1 flex gap-[2px] text-[10px] text-faint">
+      <div className="ml-16 mt-1 flex gap-[2px] text-xs text-faint">
         {barras.map((x, i) => (
           <span key={x.chave} className="min-w-0 flex-1 truncate text-center">
             {i % cadaRotulo === 0 ? (x.eixo ?? x.rotulo) : ""}

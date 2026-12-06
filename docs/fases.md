@@ -15,7 +15,19 @@
 | 9 | Finanças | Entradas/saídas pessoais, saldo, balanço do dia/semana/mês. | ✅ pronto (carteiras, transferências, categorias com orçamento, estorno reversível, corrigir lançamento, **importar extrato Nubank CSV** com abatimento de Pix nas contas e regras aprendidas) |
 | 10 | Cultivo | Diário completo (plantas, fases, medições, fotos, calculadoras). | ✅ pronto (plantas/fases, diário com rega/nutrientes/medição/VPD/fotos/colheita, calculadoras VPD/DLI/EC↔PPM/diluição, desenho do espaço com retângulos medidos e mescláveis; colheita não vira estoque) |
 | 11 | Tomada | Status da tomada Coibeu Smart (Tuya Cloud). | parcial: módulo pronto; falta você ligar a conta Tuya (chaves do projeto Tuya IoT) |
-| 12 | WhatsApp | Envio automático de arquivos com link privado e expirável. | — |
+| 12 | WhatsApp | Envio automático de arquivos com link privado e expirável. **Proposta de ampliação (07/12/2026):** cobrança do fiado, recibo, menu com link que expira, aviso de entrega; depois, pedido recebido vira rascunho de venda. | — |
+| 13 | Fechamento do mês | Conferir estoque e carteiras, depois travar no banco tudo com data até o fim do mês; correção cai no mês aberto. | 📋 proposta |
+| 14 | Origem dos lançamentos | `fin_lancamentos` aponta para venda/conta/extrato/ajuste; venda recebida cai sozinha na carteira; "ver origem". | 📋 proposta |
+| 15 | Contagem de estoque | Rodada de pesagem, diferença vira ajuste com motivo, perda acumulada por produto. | 📋 proposta |
+| 16 | Sugestão de compra | Giro, "acaba em X dias", quanto comprar, alerta pelo prazo do fornecedor. | 📋 proposta |
+| 17 | Busca global e atalhos | Ctrl+K / botão no celular, busca por data, atalhos de teclado. | 📋 proposta |
+| 18 | Sem internet | Fila de vendas/entregas no aparelho, enviada quando a internet voltar, sem duplicar. | 📋 proposta |
+| 19 | Aparelhos e bloqueio | Lista com último uso e desconectar, saída por inatividade, bloqueio de tela, pânico desconecta todos. | 📋 proposta |
+| 20 | Organização | Filtros salvos, favoritos fixados, central de mídia. | 📋 proposta |
+| 21 | Assistente que propõe | IA lê extrato/comprovante/pedido e propõe; você aprova; mesmas regras de estorno e Desfazer. | 📋 proposta |
+| 22 | Novidades do Controle | Tela e aviso de novidades a partir das fases e dos commits. | 📋 proposta |
+
+Fases 13–22 vêm de `reports/Comparativo ERPs e WhatsApp — melhorias.md` e esperam as respostas do questionário de lá. Ordem sugerida: 13 → 14 → 17 → 19 → 15 → 12 → 16 → 18 → 20 → 21 → 22.
 
 Em todas as tabelas: ordenação completa (maior/menor valor, mais/menos atrasado, quem deve mais/menos).
 

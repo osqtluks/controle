@@ -19,7 +19,7 @@ export function SeletorPanico({ valor, mudar }: { valor: boolean; mudar: (v: boo
       <Icone size={16} className="mt-0.5 shrink-0" />
       <span>
         <span className="block text-sm font-medium">{titulo}</span>
-        <span className="block text-[11px] text-muted">{sub}</span>
+        <span className="block text-xs text-muted">{sub}</span>
       </span>
     </button>
   );

@@ -342,14 +342,14 @@ export function Desenhista({
             );
           })}
         </svg>
-        <p className="text-[11px] text-faint">
+        <p className="text-xs text-faint">
           Arraste para mover (encaixa de 5 em 5 cm) · alça branca no canto redimensiona · medidas em cm · grade fina = 10 cm, grossa = 50 cm.
         </p>
       </div>
 
       <aside className="space-y-3">
         <section className="rounded-xl border border-line bg-card p-3 text-sm">
-          <div className="text-[11px] text-faint">Área total</div>
+          <div className="text-xs text-faint">Área total</div>
           <div className="text-2xl font-bold tabular-nums">{formatArea(total)}</div>
           {alturaCm && <div className="text-xs text-muted">Volume: {((total * alturaCm) / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} m³</div>}
           {luzWatts && total > 0 && <div className="text-xs text-muted">Luz: {Math.round(luzWatts / (total / 10000))} W/m²</div>}
@@ -380,7 +380,7 @@ export function Desenhista({
                 ] as const
               ).map(([k, rot]) => (
                 <label key={`${um.id}-${k}`} className="space-y-0.5">
-                  <span className="text-[11px] text-muted">{rot}</span>
+                  <span className="text-xs text-muted">{rot}</span>
                   <input
                     defaultValue={um[k]}
                     inputMode="decimal"
@@ -413,7 +413,7 @@ export function Desenhista({
                       setPosPlantas((m) => new Map(m).set(p.id, { x, y }));
                       iniciar(async () => void (await posicionarPlanta(p.id, x, y)));
                     }}
-                    className="rounded-md border border-line px-2 py-0.5 text-[11px]"
+                    className="rounded-md border border-line px-2 py-0.5 text-xs"
                   >
                     Pôr no desenho
                   </button>

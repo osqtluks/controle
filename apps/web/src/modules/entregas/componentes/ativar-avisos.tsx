@@ -88,7 +88,7 @@ export function AtivarAvisos() {
       </button>
     );
   return (
-    <p className="text-[11px] text-muted">
+    <p className="text-xs text-muted">
       {estado === "ios_instalar"
         ? "No iPhone, os avisos só funcionam com o app instalado: Compartilhar › Adicionar à Tela de Início, e abra por lá."
         : estado === "bloqueado"

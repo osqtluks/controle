@@ -66,7 +66,7 @@ export function CorrigirPagamento({ p }: { p: Pagamento }) {
             <Campo rotulo="Observação">
               <Input value={obs} onChange={(e) => setObs(e.target.value)} />
             </Campo>
-            <p className="text-[11px] text-faint">O pagamento antigo fica estornado no histórico e o certo entra no lugar.</p>
+            <p className="text-xs text-faint">O pagamento antigo fica estornado no histórico e o certo entra no lugar.</p>
             <Erro>{erro}</Erro>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setAberto(false)} className="rounded-lg px-3 py-2 text-sm text-muted">

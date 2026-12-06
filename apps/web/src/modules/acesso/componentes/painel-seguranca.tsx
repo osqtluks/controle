@@ -130,9 +130,9 @@ function Aparelhos({ lista, este, podeDesconectar }: { lista: Aparelho[]; este: 
                   <td className="px-3 py-2">
                     <div className="font-medium">
                       {a.aparelho ?? (a.tipo === "celular" ? "Celular" : "Aparelho")}
-                      {a.session_id === este && <span className="ml-2 rounded-full bg-accent/20 px-1.5 py-0.5 text-[10px] text-accent">este</span>}
+                      {a.session_id === este && <span className="ml-2 rounded-full bg-accent/20 px-1.5 py-0.5 text-xs text-accent">este</span>}
                     </div>
-                    {a.ip && <div className="text-[11px] text-faint">IP {a.ip}</div>}
+                    {a.ip && <div className="text-xs text-faint">IP {a.ip}</div>}
                   </td>
                   <td className="px-3 py-2 text-muted">{a.tipo === "celular" ? "Celular (sem prazo)" : "Liberado por QR"}</td>
                   <td className="px-3 py-2 tabular-nums text-muted">{a.aprovado_em ? formatDataHora(a.aprovado_em) : "pedindo…"}</td>

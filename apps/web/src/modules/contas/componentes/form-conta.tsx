@@ -211,7 +211,7 @@ export function FormConta({ pessoas, emPanico = false }: { pessoas: OpcaoFornece
             </div>
             {linhas.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[11px] text-faint">
+                <p className="text-xs text-faint">
                   {linhas.length} parcela{linhas.length > 1 ? "s" : ""}. Dá para mudar valor e data de cada uma; a última fecha o total sozinha.
                 </p>
                 {linhas.map((l) => (
@@ -219,7 +219,7 @@ export function FormConta({ pessoas, emPanico = false }: { pessoas: OpcaoFornece
                     <span className="text-xs text-muted">{l.numero}ª</span>
                     {l.numero === linhas.length && linhas.length > 1 ? (
                       <span className="px-3 text-sm tabular-nums" title="A última fecha o total sozinha">
-                        {l.valor} <span className="text-[11px] text-faint">(o que falta)</span>
+                        {l.valor} <span className="text-xs text-faint">(o que falta)</span>
                       </span>
                     ) : (
                       <Input

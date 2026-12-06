@@ -148,9 +148,9 @@ export function SeletorFornecedor({
         </select>
       )}
       {criando && nome.trim() && !pendente && (
-        <p className="text-[11px] text-faint">Se não clicar em Criar, &quot;{nome.trim()}&quot; é cadastrado ao salvar.</p>
+        <p className="text-xs text-faint">Se não clicar em Criar, &quot;{nome.trim()}&quot; é cadastrado ao salvar.</p>
       )}
-      {erro && <p className="text-[11px] text-red-400">{erro}</p>}
+      {erro && <p className="text-xs text-red-400">{erro}</p>}
     </div>
   );
 }

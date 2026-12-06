@@ -22,7 +22,7 @@ export function SeloVencimento({ data }: { data: string | null }) {
   const cor = d <= 0 ? "bg-red-500/15 text-red-300" : d <= 3 ? "bg-orange-500/15 text-orange-300" : "bg-hover text-muted";
   const quando = d === 0 ? "hoje" : d === 1 ? "amanhã" : d < 0 ? `há ${-d} dias` : `em ${d} dias`;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]", cor)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs", cor)}>
       <CalendarClock size={12} /> pagar {quando} · {formatData(data)}
     </span>
   );
@@ -68,7 +68,7 @@ export function ProdutoCard({ p }: { p: ProdutoCardDados }) {
         </div>
       )}
 
-      <dl className="mt-auto grid grid-cols-3 border-t border-line text-center text-[11px]">
+      <dl className="mt-auto grid grid-cols-3 border-t border-line text-center text-xs">
         <div className="px-2 py-2">
           <dt className="text-faint">Pago/g</dt>
           <dd className="tabular-nums text-muted">{custoG !== null ? formatBRL(custoG) : "—"}</dd>
@@ -85,7 +85,7 @@ export function ProdutoCard({ p }: { p: ProdutoCardDados }) {
           <dd className="tabular-nums text-muted">
             {formatBRL(p.faturado_cents ?? 0)}
             {p.lucro_real_cents ? (
-              <span className={cn("block text-[10px]", p.lucro_real_cents < 0 ? "text-red-400" : "text-emerald-400")}>
+              <span className={cn("block text-xs", p.lucro_real_cents < 0 ? "text-red-400" : "text-emerald-400")}>
                 {formatLucro(p.lucro_real_cents)} lucro
               </span>
             ) : null}

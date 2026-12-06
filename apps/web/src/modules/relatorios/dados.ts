@@ -165,3 +165,26 @@ export async function previsaoClientes(hoje: DataISO) {
     esfriando: out.filter((x) => x.perfil.status === "esfriando").sort((a, b) => b.perfil.gastoCents - a.perfil.gastoCents),
   };
 }
+
+/** Tudo que o fechamento de um mês precisa: vendas, pagamentos de contas, compras, consumo e finanças pessoais. */
+export async function dadosFechamento(de: DataISO, ate: DataISO) {
+  const sb = await createClient();
+  const [vendas, pag, lotes, cons, lanc] = await Promise.all([
+    vendasDoPeriodo(de, ate),
+    sb.from("pagamentos").select("valor_cents, conta:contas(tipo, origem)").is("estornado_em", null).gte("data", de).lte("data", ate).limit(20000),
+    sb.from("lotes").select("custo_total_cents, pagamento").gte("data_compra", de).lte("data_compra", ate).limit(20000),
+    sb.from("consumos").select("custo_cents").is("desfeito_em", null).gte("data", de).lte("data", ate).limit(20000),
+    sb.from("fin_lancamentos").select("tipo, valor_cents, estornado_em").gte("data", de).lte("data", ate).limit(20000),
+  ]);
+  for (const r of [pag, lotes, cons, lanc]) if (r.error) throw new Error(r.error.message);
+  type Pg = { valor_cents: number; conta: { tipo: "receber" | "pagar"; origem: "manual" | "venda" | "compra" } | null };
+  return {
+    vendas,
+    pagamentos: ((pag.data ?? []) as unknown as Pg[])
+      .filter((p) => p.conta)
+      .map((p) => ({ tipo: p.conta!.tipo, origem: p.conta!.origem, valorCents: Number(p.valor_cents) })),
+    compras: (lotes.data ?? []).map((l) => ({ custoCents: Number(l.custo_total_cents), aPrazo: l.pagamento === "prazo" })),
+    consumoCustoCents: (cons.data ?? []).reduce((s, c) => s + Number(c.custo_cents), 0),
+    lancamentos: (lanc.data ?? []).map((l) => ({ tipo: l.tipo as "entrada" | "saida" | "transferencia", valorCents: Number(l.valor_cents), estornado: !!l.estornado_em })),
+  };
+}

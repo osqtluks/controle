@@ -74,7 +74,7 @@ function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolea
           {ambiente ? ` · ${ambiente}` : ""}
         </div>
         {t.potencia_w !== null && (
-          <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] tabular-nums text-amber-300">
+          <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-xs tabular-nums text-amber-300">
             <Zap size={11} /> {Number(t.potencia_w).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} W
           </div>
         )}

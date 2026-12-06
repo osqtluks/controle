@@ -38,7 +38,7 @@ export function FornecedorProduto({
     <div className="flex items-start gap-2">
       <Truck size={16} className="mt-2.5 shrink-0 text-faint" />
       <div className="min-w-0 flex-1">
-        <div className="mb-0.5 flex items-center gap-2 text-[11px] text-faint">
+        <div className="mb-0.5 flex items-center gap-2 text-xs text-faint">
           Fornecedor
           {pendente && <span>salvando…</span>}
           {status === "ok" && !pendente && (
@@ -48,7 +48,7 @@ export function FornecedorProduto({
           )}
         </div>
         <SeletorFornecedor compacto fornecedores={fornecedores} valor={valor} aoMudar={salvar} desabilitado={pendente} />
-        {status && status !== "ok" && <p className="text-[11px] text-red-400">{status}</p>}
+        {status && status !== "ok" && <p className="text-xs text-red-400">{status}</p>}
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ export function FornecedorLote({
   return (
     <div className="min-w-36">
       <SeletorFornecedor compacto fornecedores={fornecedores} valor={valor} aoMudar={salvar} desabilitado={pendente} />
-      {status && status !== "ok" && <p className="text-[11px] text-red-400">{status}</p>}
+      {status && status !== "ok" && <p className="text-xs text-red-400">{status}</p>}
     </div>
   );
 }

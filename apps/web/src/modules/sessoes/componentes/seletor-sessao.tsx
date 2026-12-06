@@ -57,7 +57,7 @@ export function SeletorSessao({ s }: { s: SituacaoSessoes }) {
       {aberto && (
         <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-line bg-panel p-2 text-sm shadow-xl">
           {!s.configurado && (
-            <p className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-[11px] text-amber-200">
+            <p className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-xs text-amber-200">
               {s.falha ? (
                 <>A chave secreta está configurada, mas o banco recusou: {s.falha}</>
               ) : (
@@ -81,7 +81,7 @@ export function SeletorSessao({ s }: { s: SituacaoSessoes }) {
                 >
                   <Bolinha cor={x.cor} />
                   <span className="flex-1 truncate">{x.real ? "Real (seus dados de verdade)" : x.nome}</span>
-                  {x.id === s.atual.id && <span className="text-[10px] text-faint">agora</span>}
+                  {x.id === s.atual.id && <span className="text-xs text-faint">agora</span>}
                 </button>
                 {!x.real && (
                   <button
@@ -149,7 +149,7 @@ export function SeletorSessao({ s }: { s: SituacaoSessoes }) {
                 <Plus size={14} /> Nova sessão (sistema limpo)
               </button>
             )}
-            <p className="mt-1 px-2 text-[10px] text-faint">
+            <p className="mt-1 px-2 text-xs text-faint">
               Cada sessão é separada: começa vazia e nada nela mexe nos dados reais.
             </p>
           </div>

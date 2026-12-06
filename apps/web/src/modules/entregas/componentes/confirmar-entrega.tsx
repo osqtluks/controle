@@ -126,7 +126,7 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
             </span>
           </div>
           {entrega && e.venda.cliente?.endereco && (
-            <div className="mt-0.5 flex items-start gap-1 text-[11px] text-faint">
+            <div className="mt-0.5 flex items-start gap-1 text-xs text-faint">
               <MapPin size={11} className="mt-0.5 shrink-0" />
               {e.venda.cliente.endereco}
               {e.venda.cliente.referencia && ` · ${e.venda.cliente.referencia}`}
@@ -217,7 +217,7 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
                     <option value="outro">Outro</option>
                   </Select>
                 )}
-                {!pago && <span className="text-[11px] text-muted">Fica devendo; se ele tiver crédito, abate na hora.</span>}
+                {!pago && <span className="text-xs text-muted">Fica devendo; se ele tiver crédito, abate na hora.</span>}
                 <span className={cn("ml-auto text-xs", lucro < 0 ? "text-red-300" : "text-emerald-300")}>
                   Lucro da entrega: {formatLucro(lucro)}
                 </span>
@@ -241,7 +241,7 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
         </div>
       )}
       {!aberto && e.proximo_aviso && (
-        <div className="mt-1 text-[10px] text-faint">
+        <div className="mt-1 text-xs text-faint">
           {e.avisos > 0 ? `${e.avisos} aviso(s) enviado(s) · ` : ""}próximo aviso às {formatDataHora(e.proximo_aviso).slice(11)}
         </div>
       )}

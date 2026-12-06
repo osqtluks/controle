@@ -37,7 +37,7 @@ function Desfazer({ c }: { c: Consumo }) {
           });
         })
       }
-      className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-[11px] text-muted hover:text-fg disabled:opacity-50"
+      className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-xs text-muted hover:text-fg disabled:opacity-50"
     >
       <Undo2 size={12} /> {pendente ? "…" : "Desfazer"}
     </button>
@@ -65,12 +65,12 @@ export function ListaConsumos({ consumos, semProduto = false }: { consumos: Cons
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div className="rounded-xl border border-line bg-card p-3">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Este mês</p>
+          <p className="text-xs uppercase tracking-wide text-muted">Este mês</p>
           <p className="text-lg font-semibold tabular-nums">{formatGrams(tm.g)}</p>
           <p className="text-xs text-muted tabular-nums">custo {formatBRL(tm.r)} · {doMes.length}×</p>
         </div>
         <div className="rounded-xl border border-line bg-card p-3">
-          <p className="text-[11px] uppercase tracking-wide text-muted">Desde o início</p>
+          <p className="text-xs uppercase tracking-wide text-muted">Desde o início</p>
           <p className="text-lg font-semibold tabular-nums">{formatGrams(tt.g)}</p>
           <p className="text-xs text-muted tabular-nums">custo {formatBRL(tt.r)} · {ativos.length}×</p>
         </div>
@@ -111,7 +111,7 @@ export function ListaConsumos({ consumos, semProduto = false }: { consumos: Cons
                 <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">{formatBRL(c.custo_cents)}</td>
                 <td className="px-3 py-2 text-xs text-muted">{c.observacoes}</td>
                 <td className="px-3 py-2 text-right">
-                  {c.desfeito_em ? <span className="text-[11px] text-faint">desfeito</span> : <Desfazer c={c} />}
+                  {c.desfeito_em ? <span className="text-xs text-faint">desfeito</span> : <Desfazer c={c} />}
                 </td>
               </tr>
             ))}

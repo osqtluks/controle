@@ -84,7 +84,7 @@ export function DefinirCliente({
       <button type="button" onClick={() => setAberto(false)} className="text-xs text-muted underline">
         cancelar
       </button>
-      {fiado && <p className="w-full text-[11px] text-faint">A dívida dessa venda (fiado) passa para a pessoa escolhida.</p>}
+      {fiado && <p className="w-full text-xs text-faint">A dívida dessa venda (fiado) passa para a pessoa escolhida.</p>}
     </div>
   );
 }

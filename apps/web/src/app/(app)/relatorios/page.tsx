@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CalendarCheck } from "lucide-react";
 import {
   formatBps,
   formatBRL,
@@ -72,17 +72,17 @@ function Cartao({
   const v = atual !== undefined && anterior !== undefined ? variacaoBps(atual, anterior) : null;
   const bom = v !== null && (inverso ? v < 0 : v > 0);
   return (
-    <div className="rounded-xl border border-line bg-card p-3">
-      <div className="text-[11px] text-faint">{rotulo}</div>
-      <div className={cn("truncate text-lg font-semibold tabular-nums", cor)}>{valor}</div>
-      <div className="flex items-center gap-1 text-[11px]">
+    <div className="rounded-xl border border-line bg-card p-4">
+      <div className="text-sm font-medium text-muted">{rotulo}</div>
+      <div className={cn("truncate text-2xl font-bold tabular-nums", cor)}>{valor}</div>
+      <div className="mt-0.5 flex items-center gap-1 text-sm">
         {v !== null && v !== 0 && (
           <span className={cn("inline-flex items-center font-semibold", bom ? "text-emerald-400" : "text-red-400")}>
             {v > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
             {formatBps(Math.abs(v))}
           </span>
         )}
-        <span className="truncate text-faint">{sub ?? (v === null ? "sem base p/ comparar" : "vs período anterior")}</span>
+        <span className="truncate text-muted">{sub ?? (v === null ? "sem período anterior para comparar" : "vs período anterior")}</span>
       </div>
     </div>
   );
@@ -258,7 +258,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ p?: string; 
               {acabando.map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-2">
                   <Link href={`/produtos/${e.id}`} className="truncate hover:underline">
-                    {e.nome} <span className="text-[11px] text-faint">{formatGrams(e.estoqueDg)}</span>
+                    {e.nome} <span className="text-xs text-faint">{formatGrams(e.estoqueDg)}</span>
                   </Link>
                   <span className={cn("shrink-0 text-xs tabular-nums", e.dias! <= 7 ? "font-semibold text-red-300" : e.dias! <= 15 ? "text-orange-300" : "text-muted")}>
                     {e.dias === 0 ? "acabou" : `~${e.dias} dia(s) · ${formatData(e.acabaEm).slice(0, 5)}`}
@@ -267,7 +267,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ p?: string; 
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[11px] text-faint">No ritmo de venda dos últimos 30 dias.</p>
+          <p className="mt-2 text-xs text-faint">No ritmo de venda dos últimos 30 dias.</p>
         </section>
 
         <section className="rounded-xl border border-line bg-card p-4">
@@ -333,7 +333,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ p?: string; 
                     {x.faixa !== "a_vencer" && x.faixa !== "hoje" ? " atrasado" : ""}
                   </span>
                   <span className="tabular-nums">
-                    {formatBRL(x.cents)} <span className="text-[11px] text-faint">({x.n})</span>
+                    {formatBRL(x.cents)} <span className="text-xs text-faint">({x.n})</span>
                   </span>
                 </li>
               ))}
@@ -351,7 +351,15 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ p?: string; 
 export default function RelatoriosPage({ searchParams }: PageProps<"/relatorios">) {
   return (
     <div className="mx-auto max-w-6xl">
-      <Cabecalho titulo="Relatórios" sub="Como as vendas estão indo, quem mais compra, o que mais sai e o que vem pela frente." />
+      <Cabecalho
+        titulo="Relatórios"
+        sub="Como as vendas estão indo, quem mais compra, o que mais sai e o que vem pela frente."
+        acoes={
+          <Link href="/relatorios/fechamento" className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-black hover:opacity-90">
+            <CalendarCheck size={16} /> Fechamento do mês
+          </Link>
+        }
+      />
       <Suspense fallback={<Carregando linhas={4} />}>
         <Conteudo searchParams={searchParams as Promise<{ p?: string; de?: string; ate?: string }>} />
       </Suspense>

@@ -171,18 +171,18 @@ export function Remarcar({ parcela }: { parcela: Parcela }) {
       )}
       <div className="grid grid-cols-2 gap-1">
         <label className="space-y-0.5">
-          <span className="text-[10px] text-faint">Vencimento</span>
+          <span className="text-xs text-faint">Vencimento</span>
           <Input type="date" value={nova} onChange={(e) => setNova(e.target.value)} className="py-1.5" />
         </label>
         <label className="space-y-0.5">
-          <span className="text-[10px] text-faint">Valor (R$)</span>
+          <span className="text-xs text-faint">Valor (R$)</span>
           <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className="py-1.5" />
         </label>
       </div>
-      {parcela.pago_cents > 0 && <p className="text-[10px] text-faint">Já tem {formatBRL(parcela.pago_cents)} pago nela: não fica menor que isso.</p>}
+      {parcela.pago_cents > 0 && <p className="text-xs text-faint">Já tem {formatBRL(parcela.pago_cents)} pago nela: não fica menor que isso.</p>}
       <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (opcional)" className="py-1.5" />
       {dias !== null && dias !== 0 && (
-        <p className={cn("text-[11px]", dias > 0 ? "text-violet-300" : "text-emerald-400")}>
+        <p className={cn("text-xs", dias > 0 ? "text-violet-300" : "text-emerald-400")}>
           {dias > 0 ? `Posterga ${dias} dia(s)` : `Antecipa ${-dias} dia(s)`} · de {formatData(parcela.vencimento_atual)} para {formatData(nova)}
         </p>
       )}
@@ -330,7 +330,7 @@ export function TotalEditavel({ contaId, totalCents, pagoCents, podeEditar }: { 
   return (
     <div className="rounded-xl border border-line bg-card p-3">
       <div className="flex items-center justify-between gap-1">
-        <span className="text-[11px] text-faint">Total</span>
+        <span className="text-xs text-faint">Total</span>
         {podeEditar && !editando && (
           <button
             type="button"
@@ -358,7 +358,7 @@ export function TotalEditavel({ contaId, totalCents, pagoCents, podeEditar }: { 
             }}
             className="py-1.5 text-base font-semibold tabular-nums"
           />
-          {pagoCents > 0 && <p className="text-[10px] text-faint">Já pago: {formatBRL(pagoCents)} (fica onde está).</p>}
+          {pagoCents > 0 && <p className="text-xs text-faint">Já pago: {formatBRL(pagoCents)} (fica onde está).</p>}
           <Erro>{erro}</Erro>
           <div className="flex gap-1">
             <button type="button" disabled={pendente} onClick={salvar} className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-black disabled:opacity-60">

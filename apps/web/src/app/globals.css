@@ -8,8 +8,8 @@
   --hover: #1c2228;
   --line: #232a31;
   --fg: #e8ecef;
-  --muted: #9aa5ae;
-  --faint: #5d6872;
+  --muted: #c4cdd4;
+  --faint: #a7b2bb;
   --accent: #34d399;
   color-scheme: dark;
 }
@@ -22,8 +22,8 @@
     --hover: #eef1f4;
     --line: #e3e7eb;
     --fg: #14181c;
-    --muted: #5b6670;
-    --faint: #9aa4ad;
+    --muted: #2f373e;
+    --faint: #444d55;
     --accent: #059669;
     color-scheme: light;
   }
@@ -37,8 +37,8 @@
   --hover: #1c2228;
   --line: #232a31;
   --fg: #e8ecef;
-  --muted: #9aa5ae;
-  --faint: #5d6872;
+  --muted: #c4cdd4;
+  --faint: #a7b2bb;
   --accent: #34d399;
   color-scheme: dark;
 }
@@ -49,10 +49,19 @@
   --hover: #eef1f4;
   --line: #e3e7eb;
   --fg: #14181c;
-  --muted: #5b6670;
-  --faint: #9aa4ad;
+  --muted: #2f373e;
+  --faint: #444d55;
   --accent: #059669;
   color-scheme: light;
+}
+
+/* Leitura fácil (padrão; desliga em Ajustes → Aparência): nenhuma letra abaixo de 14 px.
+   Todos os textos já passam de 7:1 de contraste (WCAG AAA, pensado para quem enxerga 20/80). */
+html.leitura {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.45;
 }
 
 /* Modo pânico ligado: some também a seção de ajustes dele. */
@@ -61,11 +70,12 @@ html[data-panico] [data-sem-panico] {
 }
 
 /* Modo discreto: borra números, textos, os dois, ou blocos inteiros (html[data-discreto]).
-   No PC, passar o mouse mostra; no celular só o olhinho (com a senha rápida) mostra. */
-html.discreto:not([data-discreto="textos"]):not([data-discreto="blocos"]) :is(.tabular-nums, [data-valor]),
+   No PC, passar o mouse mostra; no celular só o olhinho (com a senha rápida) mostra.
+   Telas de entrar e a trava da senha rápida ([data-sem-discreto]) nunca borram: não têm dado e o atalho não existe lá. */
+html.discreto:not([data-discreto="textos"]):not([data-discreto="blocos"]) :is(.tabular-nums, [data-valor]):not([data-sem-discreto] *),
 html.discreto:is([data-discreto="textos"], [data-discreto="ambos"])
-  main :is(h1, h2, h3, h4, p, li, td, th, dt, dd, label, summary, a, span, strong, em, small):not(.tabular-nums, [data-valor]):not(:has(.tabular-nums, [data-valor])),
-html.discreto[data-discreto="blocos"] main :is(.bg-card, table, section):not(:is(.bg-card, table, section) *) {
+  main :is(h1, h2, h3, h4, p, li, td, th, dt, dd, label, summary, a, span, strong, em, small):not(.tabular-nums, [data-valor]):not(:has(.tabular-nums, [data-valor])):not([data-sem-discreto] *),
+html.discreto[data-discreto="blocos"] main :is(.bg-card, table, section):not(:is(.bg-card, table, section) *):not([data-sem-discreto] *) {
   filter: blur(7px);
   transition: filter 0.15s;
 }

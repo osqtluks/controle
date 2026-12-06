@@ -54,7 +54,7 @@ async function Conteudo() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{p.nome}</div>
                       <div className="truncate text-xs text-muted">{[p.genetica, p.tipo === "auto" ? "auto" : null, p.ambiente_id ? amb.get(p.ambiente_id)?.nome : null].filter(Boolean).join(" · ")}</div>
-                      <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
+                      <div className="mt-1 flex flex-wrap gap-1 text-xs">
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
                           {f.emoji} {f.rotulo} · sem. {naFase.semana}
                         </span>

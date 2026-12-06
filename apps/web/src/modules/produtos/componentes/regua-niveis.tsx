@@ -43,7 +43,7 @@ export function ReguaNiveis({ limites }: { limites: StockThresholds }) {
 
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] text-faint">Como o estoque vai ser classificado (de 0 até cheio):</p>
+      <p className="text-xs text-faint">Como o estoque vai ser classificado (de 0 até cheio):</p>
       <div className="relative flex h-3 overflow-hidden rounded-full bg-zinc-700">
         <div className="bg-zinc-600" style={{ width: pct(limites.acabou) }} title="Acabou" />
         {FAIXAS.map((f) => (
@@ -55,7 +55,7 @@ export function ReguaNiveis({ limites }: { limites: StockThresholds }) {
           />
         ))}
       </div>
-      <div className="relative h-4 text-[10px] tabular-nums text-faint">
+      <div className="relative h-4 text-xs tabular-nums text-faint">
         {ORDEM.map((k) => (
           <span
             key={k}
@@ -66,7 +66,7 @@ export function ReguaNiveis({ limites }: { limites: StockThresholds }) {
           </span>
         ))}
       </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted sm:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-muted sm:grid-cols-4">
         <li><span className="mr-1 inline-block size-2 rounded-full bg-red-500" />até {formatGrams(limites.muitoBaixo)}: muito baixo</li>
         <li><span className="mr-1 inline-block size-2 rounded-full bg-orange-500" />até {formatGrams(limites.acabando)}: chegando ao fim</li>
         <li><span className="mr-1 inline-block size-2 rounded-full bg-amber-400" />até {formatGrams(limites.metade)}: na metade</li>

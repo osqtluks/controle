@@ -116,13 +116,13 @@ export function ListaExclusoes({ exclusoes }: { exclusoes: Exclusao[] }) {
                     ) : (
                       <span className="font-medium">{e.nome}</span>
                     )}
-                    <div className="text-[11px] text-muted">{detalhe}</div>
+                    <div className="text-xs text-muted">{detalhe}</div>
                   </td>
                   <td className="px-3 py-2.5 text-xs">{e.entidade === "lista" ? "Lista excluída" : e.entidade === "categoria" ? "Categoria excluída" : e.entidade === "rascunho" ? "Venda não concluída excluída" : e.entidade === "consumo" ? "Consumo desfeito" : e.entidade === "pessoa" ? "Pessoa excluída" : e.tipo === "definitiva" ? "Excluído de vez" : e.entidade === "conta" ? "Conta cancelada" : e.tipo === "cancelada" ? "Venda cancelada" : "Lixeira"}</td>
                   <td className="px-3 py-2.5">
-                    <span className={cn("rounded-full px-2 py-0.5 text-[11px]", cor)}>{selo}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs", cor)}>{selo}</span>
                     {e.sit === "restaurado" && e.restaurado_em && (
-                      <div className="mt-0.5 text-[11px] text-faint">{formatDataHora(e.restaurado_em)}</div>
+                      <div className="mt-0.5 text-xs text-faint">{formatDataHora(e.restaurado_em)}</div>
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-right">

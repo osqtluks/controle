@@ -59,7 +59,7 @@ export function RankingIndicacoes({ linhas }: { linhas: LinhaComBonus[] }) {
                         href={`/pessoas/${x.id}`}
                         title={x.ultimaCompra ? `última compra ${x.ultimaCompra.split("-").reverse().join("/")}` : "ainda não comprou"}
                         className={cn(
-                          "rounded-full px-2 py-0.5 text-[11px]",
+                          "rounded-full px-2 py-0.5 text-xs",
                           x.ativo ? "bg-emerald-500/15 text-emerald-300" : "bg-white/5 text-muted line-through decoration-white/20",
                         )}
                       >

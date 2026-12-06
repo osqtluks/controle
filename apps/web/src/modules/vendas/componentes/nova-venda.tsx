@@ -147,7 +147,7 @@ function LinhaItem({
         <Foto url={p.foto_url} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{p.nome}</div>
-          <div className="text-[11px] text-muted">
+          <div className="text-xs text-muted">
             Em estoque: {formatGrams(p.estoque_dg)} · {faixas.map((f) => `${rotuloFaixa(f.minDg)} ${formatBRL(f.precoCents)}`).join(" · ")}
           </div>
         </div>
@@ -235,14 +235,14 @@ function LinhaItem({
           )}
           <div className="grid grid-cols-2 gap-2 border-t border-line/60 pt-1.5">
             <div>
-              <div className="text-[11px] text-faint">Faturamento</div>
+              <div className="text-xs text-faint">Faturamento</div>
               <div className="font-semibold tabular-nums">{formatBRL(fat)}</div>
             </div>
             <div className="text-right">
-              <div className="text-[11px] text-faint">Lucro</div>
+              <div className="text-xs text-faint">Lucro</div>
               <div className={cn("font-semibold tabular-nums", lucro < 0 ? "text-red-400" : "text-emerald-400")}>
                 {formatLucro(lucro)}
-                {fat > 0 && <span className="ml-1 text-[11px] font-normal text-faint">{formatBps(Math.round((lucro * 10000) / fat))}</span>}
+                {fat > 0 && <span className="ml-1 text-xs font-normal text-faint">{formatBps(Math.round((lucro * 10000) / fat))}</span>}
               </div>
             </div>
           </div>
@@ -311,11 +311,11 @@ function DescontoGeral({
         </div>
       )}
       {modo === "cupom" && cupom && (
-        <p className="text-[11px] text-emerald-400">
+        <p className="text-xs text-emerald-400">
           {cupom.codigo}: {formatBps(cupom.bps)} de desconto{cupom.restam !== null ? ` · restam ${cupom.restam} uso(s)` : ""}
         </p>
       )}
-      {modo === "cupom" && erroCupom && codigo && <p className="text-[11px] text-red-400">{erroCupom}</p>}
+      {modo === "cupom" && erroCupom && codigo && <p className="text-xs text-red-400">{erroCupom}</p>}
     </div>
   );
 }
@@ -330,7 +330,7 @@ function InfoDoCliente({ info, aplicado, aplicar }: { info: InfoCliente; aplicad
         <Trophy size={14} className="shrink-0" />
         <span className="flex-1">
           Bônus de indicação: <b>{formatBps(info.bonusBps)}</b>
-          <span className="block text-[11px] text-violet-200/70">{info.bonusTexto}</span>
+          <span className="block text-xs text-violet-200/70">{info.bonusTexto}</span>
         </span>
         <button
           type="button"
@@ -356,13 +356,13 @@ function InfoDoCliente({ info, aplicado, aplicar }: { info: InfoCliente; aplicad
     );
   else if (info.brindeAlvo > 0 && esta < info.brindeAlvo)
     linhas.push(
-      <p key="g" className="text-[11px] text-muted">
+      <p key="g" className="text-xs text-muted">
         {esta}ª compra do mês · brinde na {info.brindeAlvo}ª
       </p>,
     );
   if (info.horarios.length)
     linhas.push(
-      <p key="h" className="flex items-start gap-1 text-[11px] text-muted">
+      <p key="h" className="flex items-start gap-1 text-xs text-muted">
         <Clock size={12} className="mt-0.5 shrink-0" /> Entrega: {info.horarios.join(" · ")}
       </p>,
     );
@@ -640,7 +640,7 @@ export function NovaVenda({
     <div data-sem-rascunho className="grid gap-4 pb-48 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-0">
       <div className="min-w-0 space-y-3">
         {rid && guardado && (
-          <p className={cn("text-[11px]", guardado === "falhou" ? "text-red-400" : "text-faint")}>
+          <p className={cn("text-xs", guardado === "falhou" ? "text-red-400" : "text-faint")}>
             {guardado === "guardando"
               ? "Guardando…"
               : guardado === "guardado"
@@ -702,7 +702,7 @@ export function NovaVenda({
                     <Foto url={p.foto_url} tam="size-9" />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{p.nome}</div>
-                      <div className="text-[11px] text-muted">
+                      <div className="text-xs text-muted">
                         {formatGrams(p.estoque_dg)} · {formatBRL(p.preco_cents_por_grama)}/g
                       </div>
                     </div>
@@ -775,7 +775,7 @@ export function NovaVenda({
               ))}
             </div>
             {modoEntrega === "retirada" && (
-              <p className="text-[11px] text-muted">Em mãos, no seu local: sem frete. Vou te avisar de 10 em 10 minutos até você marcar que retirou (ou descartar o aviso).</p>
+              <p className="text-xs text-muted">Em mãos, no seu local: sem frete. Vou te avisar de 10 em 10 minutos até você marcar que retirou (ou descartar o aviso).</p>
             )}
             {modoEntrega === "entrega" && (
               <div className="grid grid-cols-[1fr_110px] gap-2">
@@ -797,7 +797,7 @@ export function NovaVenda({
                   <Input inputMode="decimal" value={frete} onChange={(e) => setFrete(e.target.value)} placeholder="0,00" className={cn(freteInvalido && "border-red-500")} />
                 </Campo>
                 {entregadores.some((x) => x.eu && x.id === entregador) && (
-                  <p className="col-span-2 text-[11px] text-emerald-300">Você mesmo entrega: o frete fica todo com você.</p>
+                  <p className="col-span-2 text-xs text-emerald-300">Você mesmo entrega: o frete fica todo com você.</p>
                 )}
               </div>
             )}
@@ -822,7 +822,7 @@ export function NovaVenda({
             <Input type="date" value={dia} max={hojeISO()} onChange={(e) => setDia(e.target.value)} />
           </Campo>
           {dia !== hojeISO() && !inicial && (
-            <p className="-mt-1 text-[11px] text-muted">Venda registrada com atraso: entra no dia {dia.split("-").reverse().join("/")}.</p>
+            <p className="-mt-1 text-xs text-muted">Venda registrada com atraso: entra no dia {dia.split("-").reverse().join("/")}.</p>
           )}
           <Campo rotulo="Observações">
             <Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
@@ -878,7 +878,7 @@ export function NovaVenda({
                 </label>
                 {!semPromo &&
                   promo?.quase.slice(0, 3).map((q) => (
-                    <p key={q.id} className="text-[11px] text-muted">
+                    <p key={q.id} className="text-xs text-muted">
                       Quase: <span className="text-fg">{q.nome}</span> · {q.motivo}
                     </p>
                   ))}

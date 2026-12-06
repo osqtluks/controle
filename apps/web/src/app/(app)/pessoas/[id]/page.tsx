@@ -62,9 +62,9 @@ async function Historia({ id }: { id: string }) {
 function Numero({ rotulo, valor, sub, cor }: { rotulo: string; valor: string; sub?: string; cor?: string }) {
   return (
     <div className="rounded-xl border border-line bg-card p-3">
-      <div className="text-[11px] text-faint">{rotulo}</div>
+      <div className="text-xs text-faint">{rotulo}</div>
       <div className={cn("truncate text-lg font-semibold tabular-nums", cor)}>{valor}</div>
-      {sub && <div className="truncate text-[11px] text-muted">{sub}</div>}
+      {sub && <div className="truncate text-xs text-muted">{sub}</div>}
     </div>
   );
 }
@@ -209,7 +209,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                     {indicou.length} pessoa(s){minha ? ` · ${minha.ativos} ativa(s)` : ""}
                   </span>
                   {minha?.posicao && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-300">
                       <Trophy size={11} /> {minha.posicao}º
                     </span>
                   )}
@@ -295,7 +295,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                     <div className={cn("text-sm", (c.tipo === "premio" || c.tipo === "brinde") && "font-semibold text-amber-300")}>
                       {c.texto}
                     </div>
-                    <div className="text-[11px] text-faint">{formatData(c.data)}</div>
+                    <div className="text-xs text-faint">{formatData(c.data)}</div>
                   </li>
                 ))}
               </ol>

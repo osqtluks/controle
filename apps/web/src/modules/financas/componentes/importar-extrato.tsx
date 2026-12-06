@@ -214,7 +214,7 @@ export function ImportarExtrato({
                         <div className="truncate font-medium" title={l.descricao}>
                           {l.nome ?? l.descricao}
                         </div>
-                        <div className="truncate text-[11px] text-faint">{l.repetida ? "já importada" : l.descricao}</div>
+                        <div className="truncate text-xs text-faint">{l.repetida ? "já importada" : l.descricao}</div>
                       </td>
                       <td className={cn("whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums", entrada ? "text-emerald-400" : "text-red-300")}>
                         {entrada ? "+" : "−"}
@@ -284,7 +284,7 @@ export function ImportarExtrato({
               {gravando ? "Importando…" : `Importar ${marcadas.length} linha(s)`}
             </button>
           </div>
-          <p className="text-[11px] text-faint">
+          <p className="text-xs text-faint">
             Pessoa e categoria que você escolher ficam guardadas: da próxima vez, esse nome do banco já vem preenchido.
           </p>
         </section>

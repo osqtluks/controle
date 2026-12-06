@@ -65,7 +65,7 @@ export function VendasNaoConcluidas({ itens, arquivadas = false, semOrdem = fals
               <div className="truncate text-sm font-medium">
                 {r.resumo.cliente ?? "Sem cliente"} · <span className="tabular-nums">{formatBRL(r.resumo.total_cents ?? 0)}</span>
               </div>
-              <div className="truncate text-[11px] text-muted">
+              <div className="truncate text-xs text-muted">
                 {r.resumo.itens ? `${r.resumo.itens} item(ns): ${(r.resumo.produtos ?? []).join(", ")}` : "Sem produtos ainda"} · mexida em{" "}
                 {formatDataHora(r.updated_at)}
               </div>

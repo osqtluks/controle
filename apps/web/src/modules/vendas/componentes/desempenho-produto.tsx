@@ -26,29 +26,29 @@ export function DesempenhoBloco({
   return (
     <div className="space-y-3 rounded-lg bg-bg/60 p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-wide text-faint">Desempenho</span>
-        <span className="text-[11px] text-faint">
+        <span className="text-xs uppercase tracking-wide text-faint">Desempenho</span>
+        <span className="text-xs text-faint">
           {d?.vendas ?? 0} venda(s) · {formatGrams(d?.vendido_dg ?? 0)} vendidos
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <div className="text-[11px] text-faint">Faturado</div>
+          <div className="text-xs text-faint">Faturado</div>
           <div className="text-lg font-semibold tabular-nums">{formatBRL(faturado)}</div>
         </div>
         <div>
-          <div className="text-[11px] text-faint">Lucro</div>
+          <div className="text-xs text-faint">Lucro</div>
           <div className={cn("text-lg font-semibold tabular-nums", r.lucroCents < 0 ? "text-red-400" : faturado ? "text-emerald-400" : "")}>
             {formatLucro(r.lucroCents)}
           </div>
-          {r.margemBps !== null && <div className="text-[11px] text-muted">margem real {formatBps(r.margemBps)}</div>}
+          {r.margemBps !== null && <div className="text-xs text-muted">margem real {formatBps(r.margemBps)}</div>}
         </div>
       </div>
 
       {investido > 0 && (
         <div className="space-y-1">
-          <div className="flex justify-between text-[11px]">
+          <div className="flex justify-between text-xs">
             <span className="text-muted">
               {pagouTudo ? "Pagou tudo que comprou" : "Do que você pagou, já voltou"}
             </span>
@@ -62,7 +62,7 @@ export function DesempenhoBloco({
               style={{ width: `${pctBarra}%` }}
             />
           </div>
-          <div className="text-[11px] text-faint">
+          <div className="text-xs text-faint">
             {formatBRL(faturado)} de {formatBRL(investido)} investidos
             {pagouTudo && <span className="text-emerald-400"> · +{formatBRL(faturado - investido)} além do investido</span>}
           </div>
@@ -70,7 +70,7 @@ export function DesempenhoBloco({
       )}
 
       {estoqueDg > 0 && (
-        <div className="text-[11px] text-muted">
+        <div className="text-xs text-muted">
           O que sobra ({formatGrams(estoqueDg)}) pode render{" "}
           {pot.minCents === pot.maxCents ? (
             <b className="text-fg">{formatBRL(pot.maxCents)}</b>

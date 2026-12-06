@@ -29,7 +29,22 @@ export interface LancamentoLinha {
   descricao: string | null;
   estornado_em: string | null;
   created_at: string;
+  corrige_id?: string | null;
+  /** De onde veio (montado no servidor). */
+  origem?: OrigemLancamento;
 }
+
+/** De onde veio um lançamento: digitado, corrigindo outro, ou importado do extrato (e se abateu alguma conta). */
+export type OrigemLancamento =
+  | { tipo: "manual" }
+  | { tipo: "correcao"; corrigeId: string }
+  | {
+      tipo: "extrato";
+      data: string;
+      descricao: string | null;
+      /** Conta abatida na importação (vazio se não abateu nenhuma ou se for do negócio no modo pânico). */
+      conta: { id: string; numero: number; tipo: "receber" | "pagar"; pessoa: string | null; vendaId: string | null } | null;
+    };
 
 export const paraCore = (l: LancamentoLinha): Lancamento => ({
   id: l.id,

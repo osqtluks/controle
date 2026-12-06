@@ -6,6 +6,7 @@ import { AtalhoDiscreto, OlhoDiscreto } from "@/modules/ajustes/componentes/apar
 import { Panico } from "@/modules/ajustes/componentes/panico";
 import { BarraSessao } from "@/modules/sessoes/componentes/barra-sessao";
 import { GuardaAcesso } from "@/modules/acesso/componentes/guarda-servidor";
+import { BuscaGlobal } from "@/modules/busca/componentes/busca-global";
 import { RascunhosFormularios } from "@/modules/rascunhos/componentes/rascunhos-formularios";
 
 // Área logada. Quem não tem sessão é barrado antes, no `src/proxy.ts`,
@@ -29,6 +30,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       {/* Avisos (ex.: "foi para a Lixeira · Desfazer"); no celular, acima da barra inferior. */}
       <AtalhoDiscreto />
+      {/* Busca em tudo (Ctrl+K, "/" ou o botão Buscar). */}
+      <BuscaGlobal />
       {/* Celular: olhinho que mostra/esconde os números (mostrar pede a senha rápida). */}
       <OlhoDiscreto />
       {/* Modo pânico: atalho, pontinho do nome e botão escondido. */}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { formatBps, formatBRL, formatGrams, formatLucro, resumoPainel, somarMeses, variacaoBps, NIVEIS_DE_ALERTA, situacaoDe, stockLevel, stockPercent } from "@ct/core";
+import { dividirFaturamento, formatBps, formatBRL, formatGrams, formatLucro, resumoPainel, somarMeses, variacaoBps, NIVEIS_DE_ALERTA, situacaoDe, stockLevel, stockPercent } from "@ct/core";
 import { StockBar } from "@/components/stock-bar";
 import { MODULOS, href } from "@/modules/registry";
 import { listarProdutos } from "@/modules/produtos/dados";
@@ -21,6 +21,7 @@ import { AcoesLembrete } from "@/modules/calendario/componentes/acoes-lembrete";
 import { formatData } from "@/lib/datas";
 import { ultimoBackup } from "@/modules/ajustes/dados";
 import { diasEntre } from "@ct/core";
+import { DinheiroDoMes } from "@/components/dinheiro-do-mes";
 import { HardDriveDownload } from "lucide-react";
 
 /** Lembra de baixar o backup a cada 7 dias (o plano grátis do Supabase não guarda cópias para baixar). */
@@ -65,7 +66,7 @@ async function LembretesHoje() {
                 {l.hora && <span className="mr-1.5 tabular-nums text-muted">{l.hora.slice(0, 5)}</span>}
                 {l.titulo}
               </div>
-              <div className="truncate text-[11px] text-muted">
+              <div className="truncate text-xs text-muted">
                 {l.data < hoje ? <span className="font-semibold text-red-300">desde {formatData(l.data)} · </span> : null}
                 {[l.pessoa?.nome, l.detalhes].filter(Boolean).join(" · ")}
               </div>
@@ -162,7 +163,7 @@ async function Atencao() {
         <section className="rounded-xl border-2 border-red-500/50 bg-red-500/[0.06] p-4">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-red-300">⚠ Atrasadas ({atrasadas.length})</h2>
-            <span className="text-[11px] text-red-300/80">
+            <span className="text-xs text-red-300/80">
               receber {formatBRL(soma(atrasadas, "receber"))} · pagar {formatBRL(soma(atrasadas, "pagar"))}
             </span>
           </div>
@@ -239,8 +240,17 @@ async function ResumoVendas() {
   const somaRua = (t: "receber" | "pagar") => rua(t).reduce((s, c) => s + c.restante_cents, 0);
   const consMes = consumos.filter((c) => !c.desfeito_em && c.data >= iniMes);
 
+  const devoFornecedor = rua("pagar").filter((c) => c.origem === "compra");
+
   return (
     <div className="space-y-3">
+      <DinheiroDoMes
+        div={dividirFaturamento(r.mes.faturamentoCents, r.mes.faturamentoCents - r.mes.lucroCents)}
+        vendas={r.mes.vendas}
+        devoFornecedorCents={devoFornecedor.reduce((s, c) => s + c.restante_cents, 0)}
+        devoFornecedorQtd={devoFornecedor.length}
+        faltaReceberCents={somaRua("receber")}
+      />
       <div className="grid gap-3 sm:grid-cols-3">
         {blocos.map(([rotulo, b, ant, rotAnt]) => (
           <Link key={rotulo} href="/relatorios" className="rounded-xl border border-line bg-card p-4 hover:bg-hover">
@@ -248,8 +258,9 @@ async function ResumoVendas() {
               {rotulo} · {b.vendas} venda(s)
             </div>
             <div className="text-xl font-semibold tabular-nums">{formatBRL(b.faturamentoCents)}</div>
-            <div className={b.lucroCents < 0 ? "text-xs text-red-400" : "text-xs text-emerald-400"}>{formatLucro(b.lucroCents)} de lucro</div>
-            <div className="mt-1 flex flex-wrap gap-x-1.5 text-[11px] text-faint">
+            <div className={b.lucroCents < 0 ? "text-sm font-medium text-red-400" : "text-sm font-medium text-emerald-400"}>{formatLucro(b.lucroCents)} de lucro</div>
+            <div className="text-sm tabular-nums text-muted">{formatBRL(b.faturamentoCents - b.lucroCents)} do fornecedor</div>
+            <div className="mt-1 flex flex-wrap gap-x-1.5 text-xs text-faint">
               <Variacao atual={b.faturamentoCents} anterior={ant.faturamentoCents} />
               <span>
                 {rotAnt}: {formatBRL(ant.faturamentoCents)}
@@ -389,7 +400,7 @@ function Modulos() {
                 <Icon size={20} strokeWidth={1.75} className="mb-3 text-accent" />
                 <div className="font-medium">{m.label}</div>
                 <div className="text-xs text-muted">{m.resumo}</div>
-                <div className="mt-2 text-[11px] text-faint">{m.pronto ? "Disponível" : `Fase ${m.fase}`}</div>
+                <div className="mt-2 text-xs text-faint">{m.pronto ? "Disponível" : `Fase ${m.fase}`}</div>
               </Link>
             );
           })}

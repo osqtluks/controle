@@ -91,10 +91,10 @@ export function ListaPromocoes({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{p.nome}</span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[11px]", st.cor)}>{st.texto}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs", st.cor)}>{st.texto}</span>
                   </div>
                   <div className="text-xs text-fuchsia-300">🏷️ {descreverPromo(paraCore(p))}</div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-xs text-muted">
                     {[quando(p), publico(p), p.limite_total ? `limite ${p.limite_total}` : "", p.limite_por_cliente ? `${p.limite_por_cliente}x por cliente` : ""]
                       .filter(Boolean)
                       .join(" · ")}

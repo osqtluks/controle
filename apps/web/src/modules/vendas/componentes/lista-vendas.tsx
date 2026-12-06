@@ -91,7 +91,7 @@ export function ListaVendas({ vendas }: { vendas: Venda[] }) {
           ["Vendas · gramas", `${validas.length} · ${formatGrams(validas.reduce((s, v) => s + gramas(v), 0))}`, ""],
         ].map(([r, v, cor]) => (
           <div key={r} className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">{r}</div>
+            <div className="text-xs text-faint">{r}</div>
             <div className={cn("text-lg font-semibold tabular-nums", cor)}>{v}</div>
           </div>
         ))}
@@ -120,30 +120,30 @@ export function ListaVendas({ vendas }: { vendas: Venda[] }) {
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="truncate">{v.cliente?.nome ?? <span className="text-faint">—</span>}</div>
-                    <div className="truncate text-[11px] text-muted">{v.itens.map((i) => i.produto?.nome).join(", ")}</div>
+                    <div className="truncate text-xs text-muted">{v.itens.map((i) => i.produto?.nome).join(", ")}</div>
                   </td>
                   <td className="px-3 py-2.5 tabular-nums">{formatGrams(gramas(v))}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 font-medium tabular-nums">
                     {formatBRL(v.total_cents)}
-                    {v.frete_cents > 0 && <div className="text-[11px] font-normal text-sky-300">+ frete {formatBRL(v.frete_cents)}</div>}
-                    {v.tipo === "colaborador" && <div className="text-[11px] font-normal text-teal-300">colaborador</div>}
+                    {v.frete_cents > 0 && <div className="text-xs font-normal text-sky-300">+ frete {formatBRL(v.frete_cents)}</div>}
+                    {v.tipo === "colaborador" && <div className="text-xs font-normal text-teal-300">colaborador</div>}
                   </td>
                   <td className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums", lucro(v) < 0 ? "text-red-400" : "text-emerald-400")}>
                     {v.brinde ? <span className="text-faint">—</span> : formatLucro(lucro(v))}
                   </td>
                   <td className="px-3 py-2.5">
                     {v.cancelada_em ? (
-                      <span className="rounded-full bg-hover px-2 py-0.5 text-[11px] text-muted">Cancelada</span>
+                      <span className="rounded-full bg-hover px-2 py-0.5 text-xs text-muted">Cancelada</span>
                     ) : v.brinde ? (
-                      <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">Brinde</span>
+                      <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-300">Brinde</span>
                     ) : v.tipo === "pagamento_entrega" ? (
-                      <span className="whitespace-nowrap rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-300">Pago em produto</span>
+                      <span className="whitespace-nowrap rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-xs font-semibold text-fuchsia-300">Pago em produto</span>
                     ) : v.pagamento === "fiado" ? (
-                      <span className="whitespace-nowrap rounded-full bg-orange-500/15 px-2 py-0.5 text-[11px] text-orange-300">
+                      <span className="whitespace-nowrap rounded-full bg-orange-500/15 px-2 py-0.5 text-xs text-orange-300">
                         Fiado{v.vencimento ? ` · ${formatData(v.vencimento)}` : ""}
                       </span>
                     ) : (
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-300">Recebida</span>
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300">Recebida</span>
                     )}
                   </td>
                 </tr>

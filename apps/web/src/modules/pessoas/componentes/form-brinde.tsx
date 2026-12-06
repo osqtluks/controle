@@ -72,7 +72,7 @@ export function FormBrinde({
       <Campo rotulo="Observação (opcional)">
         <Input value={obs} maxLength={200} onChange={(e) => setObs(e.target.value)} placeholder="ex.: brinde da 4ª compra" />
       </Campo>
-      <p className="text-[11px] text-faint">
+      <p className="text-xs text-faint">
         Sai do estoque (lotes mais antigos) e fica no histórico do cliente. Não conta como venda, faturamento nem lucro. Dá
         para cancelar depois, igual a uma venda.
       </p>

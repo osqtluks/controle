@@ -125,22 +125,22 @@ export function EditarCabecalho({
 
       <div className="grid gap-2 sm:grid-cols-2">
         {cartaz && (
-          <label className="space-y-1 text-[11px] text-muted">
+          <label className="space-y-1 text-xs text-muted">
             Chamada (em cima)
             <input value={c.chamada} maxLength={40} onChange={(e) => mudar(cab({ chamada: e.target.value }))} onBlur={grava} className={CAMPO} placeholder="Escolha o seu" />
           </label>
         )}
-        <label className="space-y-1 text-[11px] text-muted">
+        <label className="space-y-1 text-xs text-muted">
           Título
           <input value={prefs.titulo} maxLength={60} onChange={(e) => mudar({ titulo: e.target.value })} onBlur={grava} className={CAMPO} />
         </label>
         {cartaz && (
-          <label className="space-y-1 text-[11px] text-muted">
+          <label className="space-y-1 text-xs text-muted">
             Assinatura (à mão)
             <input value={c.assinatura} maxLength={30} onChange={(e) => mudar(cab({ assinatura: e.target.value }))} onBlur={grava} className={CAMPO} placeholder="da casa" />
           </label>
         )}
-        <label className="space-y-1 text-[11px] text-muted sm:col-span-2">
+        <label className="space-y-1 text-xs text-muted sm:col-span-2">
           {cartaz ? "Texto ao lado (Enter quebra a linha)" : "Subtítulo"}
           <textarea
             value={prefs.subtitulo}
@@ -154,7 +154,7 @@ export function EditarCabecalho({
       </div>
 
       <div className="space-y-1">
-        <span className="text-[11px] text-muted">Letra do título</span>
+        <span className="text-xs text-muted">Letra do título</span>
         <div className="flex flex-wrap gap-2">
           {FONTES_TITULO.map((f) => (
             <button
@@ -172,7 +172,7 @@ export function EditarCabecalho({
 
       {cartaz && (
         <div className="space-y-1">
-          <span className="text-[11px] text-muted">Letra da assinatura</span>
+          <span className="text-xs text-muted">Letra da assinatura</span>
           <div className="flex flex-wrap gap-2">
             {LETRAS_ASSINATURA.map((f) => (
               <button

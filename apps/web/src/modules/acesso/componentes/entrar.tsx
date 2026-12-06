@@ -78,7 +78,7 @@ export function SenhaRapida({ s, aoAbrir }: { s: Situacao; aoAbrir: () => Promis
       <button disabled={pendente || pin.length < 4} className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-black disabled:opacity-50">
         {pendente ? "Conferindo…" : "Abrir"}
       </button>
-      <p className="text-[11px] text-faint">Esqueceu? Use “Sair”, entre de novo e use um código de recuperação.</p>
+      <p className="text-xs text-faint">Esqueceu? Use “Sair”, entre de novo e use um código de recuperação.</p>
     </form>
   );
 }

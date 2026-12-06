@@ -29,7 +29,7 @@ const ORDEM: OpcaoOrdem<Linha>[] = [
 export function SeloSituacao({ info }: { info: InfoSituacao }) {
   const cor = COR_SITUACAO[info.situacao];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", cor.selo)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", cor.selo)}>
       <span className={cn("size-1.5 rounded-full", cor.ponto)} />
       {info.situacao === "em_dia" || info.situacao === "vence_logo" || info.situacao === "atrasada"
         ? descreverPrazo(info)
@@ -112,7 +112,7 @@ export function ListaContas({
           >
             <div className="text-xs text-muted">{rot}</div>
             <div className={cn("text-2xl font-semibold tabular-nums", cor)}>{formatBRL(r.total)}</div>
-            <div className="mt-1 flex flex-wrap gap-2 text-[11px]">
+            <div className="mt-1 flex flex-wrap gap-2 text-xs">
               {r.nAtrasadas > 0 ? (
                 <span className="rounded-full bg-red-500/15 px-2 py-0.5 font-medium text-red-300">
                   {formatBRL(r.atrasado)} atrasado ({r.nAtrasadas})
@@ -185,7 +185,7 @@ export function ListaContas({
                         tipo={c.tipo}
                       />
                     </span>
-                    <div className={cn("text-[11px]", c.tipo === "receber" ? "text-emerald-400/80" : "text-sky-300/80")}>
+                    <div className={cn("text-xs", c.tipo === "receber" ? "text-emerald-400/80" : "text-sky-300/80")}>
                       {c.tipo === "receber" ? "me deve" : "eu devo"}
                     </div>
                   </td>
@@ -197,7 +197,7 @@ export function ListaContas({
                     <span
                       title={c.panico === false ? "Pessoal: continua no modo pânico" : "Negócio: some no modo pânico"}
                       className={cn(
-                        "ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px align-middle text-[10px] font-medium",
+                        "ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px align-middle text-xs font-medium",
                         c.panico === false ? "bg-emerald-500/10 text-emerald-300" : "bg-hover text-muted",
                       )}
                     >
@@ -206,7 +206,7 @@ export function ListaContas({
                     </span>
                     )}
                     {c.parcelas > 1 && (
-                      <div className="text-[11px] text-muted">
+                      <div className="text-xs text-muted">
                         {c.parcelas_pagas}/{c.parcelas} parcelas pagas
                       </div>
                     )}
@@ -214,28 +214,28 @@ export function ListaContas({
                   <td className="whitespace-nowrap px-3 py-2.5 font-semibold tabular-nums">{formatBRL(c.restante_cents)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-muted">
                     {formatBRL(c.valor_total_cents)}
-                    {c.pago_cents > 0 && <div className="text-[11px] text-emerald-400/80">pago {formatBRL(c.pago_cents)}</div>}
+                    {c.pago_cents > 0 && <div className="text-xs text-emerald-400/80">pago {formatBRL(c.pago_cents)}</div>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                     {formatData(c.proximo_vencimento)}
                     {c.dias_remarcados !== 0 && c.proximo_vencimento_original && (
-                      <div className="text-[11px] text-faint line-through">{formatData(c.proximo_vencimento_original)}</div>
+                      <div className="text-xs text-faint line-through">{formatData(c.proximo_vencimento_original)}</div>
                     )}
                   </td>
                   <td className="px-3 py-2.5">
                     {c.dias_remarcados > 0 ? (
-                      <span className="whitespace-nowrap rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium text-violet-300">
+                      <span className="whitespace-nowrap rounded-full bg-violet-500/15 px-2 py-0.5 text-xs font-medium text-violet-300">
                         +{c.dias_remarcados} dias
                       </span>
                     ) : c.dias_remarcados < 0 ? (
-                      <span className="text-[11px] text-muted">{c.dias_remarcados} dias</span>
+                      <span className="text-xs text-muted">{c.dias_remarcados} dias</span>
                     ) : (
                       <span className="text-faint">—</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">
                     {c.idade === 0 ? "hoje" : `${c.idade} dia${c.idade === 1 ? "" : "s"}`}
-                    <div className="text-[10px] text-faint">desde {formatData(inicioDaDivida(c, hojeISO))}</div>
+                    <div className="text-xs text-faint">desde {formatData(inicioDaDivida(c, hojeISO))}</div>
                   </td>
                 </tr>
               ))}
@@ -243,7 +243,7 @@ export function ListaContas({
           </table>
         </div>
       )}
-      <p className="text-[11px] text-faint">
+      <p className="text-xs text-faint">
         <span className="text-red-400">Vermelho</span>: atrasada · <span className="text-orange-400">laranja</span>: vence em até 3 dias ·{" "}
         <span className="text-emerald-400">verde</span>: em dia · <span className="text-violet-300">roxo</span>: dias que a data foi empurrada
         desde a original. Idade = dias desde que a dívida foi criada.

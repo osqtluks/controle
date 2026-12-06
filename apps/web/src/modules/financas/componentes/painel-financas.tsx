@@ -59,7 +59,7 @@ function EditarCarteira({ c, fechar }: { c?: Carteira; fechar: () => void }) {
         </Select>
         <Input inputMode="decimal" value={saldo} onChange={(e) => setSaldo(e.target.value)} placeholder="Saldo inicial (ex.: 1200,00)" />
       </div>
-      <p className="text-[11px] text-faint">Saldo inicial = quanto tinha antes do primeiro lançamento aqui. Cartão de crédito: use negativo para fatura em aberto (ex.: -350,00).</p>
+      <p className="text-xs text-faint">Saldo inicial = quanto tinha antes do primeiro lançamento aqui. Cartão de crédito: use negativo para fatura em aberto (ex.: -350,00).</p>
       <Erro>{erro}</Erro>
       <div className="flex gap-2">
         <button type="button" disabled={pendente} onClick={() => salvar()} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-black">
@@ -94,7 +94,7 @@ function Categorias({ categorias }: { categorias: Categoria[] }) {
     <div className="space-y-2">
       {(["saida", "entrada"] as const).map((t) => (
         <div key={t}>
-          <div className="mb-1 text-[11px] uppercase tracking-wide text-faint">{t === "saida" ? "Gastos" : "Entradas"}</div>
+          <div className="mb-1 text-xs uppercase tracking-wide text-faint">{t === "saida" ? "Gastos" : "Entradas"}</div>
           <ul className="space-y-1">
             {categorias
               .filter((c) => c.tipo === t)
@@ -116,7 +116,7 @@ function Categorias({ categorias }: { categorias: Categoria[] }) {
                   <li key={c.id} className={cn("flex items-center gap-2 text-sm", c.arquivada && "opacity-40")}>
                     <span className="w-6 text-center">{c.emoji}</span>
                     <span className="flex-1 truncate">{c.nome}</span>
-                    {c.orcamento_cents && <span className="text-[11px] text-faint">orçamento {formatBRL(c.orcamento_cents)}/mês</span>}
+                    {c.orcamento_cents && <span className="text-xs text-faint">orçamento {formatBRL(c.orcamento_cents)}/mês</span>}
                     <button
                       type="button"
                       title="Editar"
@@ -131,7 +131,7 @@ function Categorias({ categorias }: { categorias: Categoria[] }) {
                     <button
                       type="button"
                       onClick={() => salvar({ id: c.id, nome: c.nome, tipo: c.tipo, emoji: c.emoji ?? "", orcamento: centsTexto(c.orcamento_cents ?? 0), arquivada: !c.arquivada }, () => undefined)}
-                      className="text-[11px] text-muted hover:text-fg"
+                      className="text-xs text-muted hover:text-fg"
                     >
                       {c.arquivada ? "Voltar" : "Arquivar"}
                     </button>
@@ -165,10 +165,10 @@ function Categorias({ categorias }: { categorias: Categoria[] }) {
 
 function Var({ a, b, inverso }: { a: number; b: number; inverso?: boolean }) {
   const v = variacaoBps(a, b);
-  if (v === null || v === 0) return <span className="text-[11px] text-faint">vs período anterior</span>;
+  if (v === null || v === 0) return <span className="text-xs text-faint">vs período anterior</span>;
   const bom = inverso ? v < 0 : v > 0;
   return (
-    <span className={cn("text-[11px] font-semibold", bom ? "text-emerald-400" : "text-red-400")}>
+    <span className={cn("text-xs font-semibold", bom ? "text-emerald-400" : "text-red-400")}>
       {v > 0 ? "▲" : "▼"} {formatBps(Math.abs(v))} <span className="font-normal text-faint">vs anterior</span>
     </span>
   );
@@ -222,21 +222,21 @@ export function PainelFinancas({
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">Saldo agora (todas)</div>
+            <div className="text-xs text-faint">Saldo agora (todas)</div>
             <div className={cn("text-lg font-semibold tabular-nums", total < 0 && "text-red-400")}>{formatBRL(total)}</div>
           </div>
           <div className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">Entrou</div>
+            <div className="text-xs text-faint">Entrou</div>
             <div className="text-lg font-semibold tabular-nums text-emerald-300">{formatBRL(r.entradasCents)}</div>
             <Var a={r.entradasCents} b={ra.entradasCents} />
           </div>
           <div className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">Saiu</div>
+            <div className="text-xs text-faint">Saiu</div>
             <div className="text-lg font-semibold tabular-nums text-red-300">{formatBRL(r.saidasCents)}</div>
             <Var a={r.saidasCents} b={ra.saidasCents} inverso />
           </div>
           <div className="rounded-xl border border-line bg-card p-3">
-            <div className="text-[11px] text-faint">Balanço</div>
+            <div className="text-xs text-faint">Balanço</div>
             <div className={cn("text-lg font-semibold tabular-nums", r.resultadoCents < 0 ? "text-red-400" : "text-emerald-400")}>{formatLucro(r.resultadoCents)}</div>
             <Var a={r.resultadoCents} b={ra.resultadoCents} />
           </div>
@@ -284,11 +284,11 @@ export function PainelFinancas({
                   <li key={`${g.categoriaId}`}>
                     <div className="flex justify-between gap-2 text-sm">
                       <span className="truncate">
-                        {c?.emoji} {c?.nome ?? "Sem categoria"} <span className="text-[11px] text-faint">({g.n})</span>
+                        {c?.emoji} {c?.nome ?? "Sem categoria"} <span className="text-xs text-faint">({g.n})</span>
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {formatBRL(g.cents)}
-                        {orc && <span className="text-[11px] text-faint"> / {formatBRL(orc)}</span>}
+                        {orc && <span className="text-xs text-faint"> / {formatBRL(orc)}</span>}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/5">
@@ -300,8 +300,8 @@ export function PainelFinancas({
                         style={{ width: `${Math.min(100, (g.cents / base) * 100)}%` }}
                       />
                     </div>
-                    {sit === "estourou" && <div className="text-[11px] text-red-300">▲ Passou do orçamento em {formatBRL(g.cents - orc!)}</div>}
-                    {sit === "atencao" && <div className="text-[11px] text-orange-300">● Perto do limite</div>}
+                    {sit === "estourou" && <div className="text-xs text-red-300">▲ Passou do orçamento em {formatBRL(g.cents - orc!)}</div>}
+                    {sit === "atencao" && <div className="text-xs text-orange-300">● Perto do limite</div>}
                   </li>
                 );
               })}
@@ -319,9 +319,9 @@ export function PainelFinancas({
         </section>
         {lucroNegocioMes !== null && (
         <section className="rounded-xl border border-line bg-card p-4 text-sm">
-          <div className="text-[11px] text-faint">Lucro do negócio neste mês (vendas)</div>
+          <div className="text-xs text-faint">Lucro do negócio neste mês (vendas)</div>
           <div className={cn("text-lg font-semibold tabular-nums", lucroNegocioMes < 0 ? "text-red-400" : "text-emerald-300")}>{formatLucro(lucroNegocioMes)}</div>
-          <p className="mt-1 text-[11px] text-faint">
+          <p className="mt-1 text-xs text-faint">
             O negócio fica separado. Quando tirar dinheiro dele para você, lance uma entrada na categoria {retirada ? `"${retirada.emoji} ${retirada.nome}"` : "de retirada"}.
           </p>
         </section>

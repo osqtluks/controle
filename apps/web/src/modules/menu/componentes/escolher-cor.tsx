@@ -50,31 +50,31 @@ export function EscolherCor({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted">{rotulo}</span>
         {cor && (
-          <button type="button" onClick={() => salvar(null)} className="text-[11px] text-muted underline hover:text-fg">
+          <button type="button" onClick={() => salvar(null)} className="text-xs text-muted underline hover:text-fg">
             {textoPadrao}
           </button>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="w-14 text-[10px] uppercase tracking-wide text-faint">Gemas</span>
+        <span className="w-14 text-xs uppercase tracking-wide text-faint">Gemas</span>
         {GEMAS.map((g) => (
           <Amostra key={g.nome} nome={g.nome} cor={g.cor} ativa={cor === g.cor || (!cor && g.cor === corPadrao)} onClick={() => salvar(g.cor === corPadrao ? null : g.cor)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="w-14 text-[10px] uppercase tracking-wide text-faint">Pastel</span>
+        <span className="w-14 text-xs uppercase tracking-wide text-faint">Pastel</span>
         {PASTEIS.map((g) => (
           <Amostra key={g.nome} nome={g.nome} cor={g.cor} ativa={cor === g.cor} onClick={() => salvar(g.cor)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="w-14 text-[10px] uppercase tracking-wide text-faint">Vibes</span>
+        <span className="w-14 text-xs uppercase tracking-wide text-faint">Vibes</span>
         {VIBES.map((g) => (
           <Amostra key={g.nome} nome={g.nome} cor={g.cor} ativa={cor === g.cor} onClick={() => salvar(g.cor)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <span className="w-14 text-[10px] uppercase tracking-wide text-faint">Sua cor</span>
+        <span className="w-14 text-xs uppercase tracking-wide text-faint">Sua cor</span>
         {/* onChange do seletor dispara a cada arrasto; salva só ao soltar (blur) para não gravar dezenas de vezes. */}
         <input
           type="color"

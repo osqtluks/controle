@@ -48,7 +48,7 @@ export function FiltroGruposBotao({
     <label key={k} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-hover">
       <input type="checkbox" checked={marcado(k)} onChange={() => alternar(k)} />
       <span className="min-w-0 flex-1 truncate">{nome}</span>
-      {n !== undefined && <span className="text-[11px] tabular-nums text-faint">{n}</span>}
+      {n !== undefined && <span className="text-xs tabular-nums text-faint">{n}</span>}
     </label>
   );
 
@@ -70,19 +70,19 @@ export function FiltroGruposBotao({
       {aberto && (
         <div className="absolute right-0 z-40 mt-1 max-h-[70vh] w-64 overflow-y-auto rounded-xl border border-line bg-panel p-2 shadow-2xl">
           <div className="mb-1 flex items-center justify-between px-2">
-            <span className="text-[11px] text-faint">Mostrar só o que está em:</span>
+            <span className="text-xs text-faint">Mostrar só o que está em:</span>
             {valor.length > 0 && (
-              <button type="button" onClick={() => mudar([])} className="text-[11px] text-accent hover:underline">
+              <button type="button" onClick={() => mudar([])} className="text-xs text-accent hover:underline">
                 Limpar
               </button>
             )}
           </div>
-          <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide text-faint">Listas</div>
+          <div className="px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-faint">Listas</div>
           {grupos.listas.map((l) => (
             caixa(`l:${l.id}`, l.nome, l.produtos.length)
           ))}
           {caixa(SEM_LISTA, "Sem lista")}
-          <div className="mt-2 px-2 pt-1 text-[10px] font-semibold uppercase tracking-wide text-faint">Categorias</div>
+          <div className="mt-2 px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-faint">Categorias</div>
           {grupos.categorias.map((c) => (
             caixa(`c:${c.nome}`, c.nome)
           ))}

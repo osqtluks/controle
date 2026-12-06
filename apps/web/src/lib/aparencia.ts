@@ -3,7 +3,7 @@
  * Fica no aparelho de propósito: no celular você pode querer "Amplo" e no PC "Denso".
  */
 
-export type Densidade = "denso" | "padrao" | "amplo";
+export type Densidade = "denso" | "padrao" | "amplo" | "grande";
 export type Tema = "auto" | "escuro" | "claro";
 
 export interface Aparencia {
@@ -13,16 +13,18 @@ export interface Aparencia {
   discreto: boolean;
   /** O que o modo discreto borra. */
   alvo: AlvoDiscreto;
+  /** Leitura fácil: letras pequenas maiores (12→14 px, 14→16 px). Ligada por padrão. */
+  leitura: boolean;
 }
 
 export type AlvoDiscreto = "numeros" | "textos" | "ambos" | "blocos";
 const ALVOS: AlvoDiscreto[] = ["numeros", "textos", "ambos", "blocos"];
 
-export const APARENCIA_PADRAO: Aparencia = { densidade: "padrao", tema: "auto", discreto: false, alvo: "numeros" };
+export const APARENCIA_PADRAO: Aparencia = { densidade: "padrao", tema: "auto", discreto: false, alvo: "numeros", leitura: true };
 export const CHAVE_APARENCIA = "ct-aparencia";
 
 /** Tamanho da fonte raiz: tudo no Tailwind é em rem, então a tela inteira escala junto. */
-export const ESCALA: Record<Densidade, string> = { denso: "87.5%", padrao: "100%", amplo: "112.5%" };
+export const ESCALA: Record<Densidade, string> = { denso: "87.5%", padrao: "100%", amplo: "112.5%", grande: "125%" };
 
 export function lerAparencia(): Aparencia {
   try {
@@ -32,6 +34,7 @@ export function lerAparencia(): Aparencia {
       tema: bruto.tema === "escuro" || bruto.tema === "claro" ? bruto.tema : "auto",
       discreto: bruto.discreto === true,
       alvo: bruto.alvo && ALVOS.includes(bruto.alvo) ? bruto.alvo : "numeros",
+      leitura: bruto.leitura !== false,
     };
   } catch {
     return APARENCIA_PADRAO;
@@ -45,6 +48,7 @@ export function aplicarAparencia(a: Aparencia) {
   else html.dataset.tema = a.tema;
   html.classList.toggle("discreto", a.discreto);
   html.dataset.discreto = a.alvo;
+  html.classList.toggle("leitura", a.leitura);
 }
 
 export function salvarAparencia(a: Aparencia) {
@@ -54,4 +58,4 @@ export function salvarAparencia(a: Aparencia) {
 }
 
 /** Roda no <head> antes da pintura (sem "piscar" no tamanho/tema errado). Mesma lógica de aplicarAparencia. */
-export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_APARENCIA)})||"{}");var e=${JSON.stringify(ESCALA)};var h=document.documentElement;if(e[a.densidade])h.style.fontSize=e[a.densidade];if(a.tema==="escuro"||a.tema==="claro")h.dataset.tema=a.tema;if(a.discreto===true)h.classList.add("discreto");if(a.alvo)h.dataset.discreto=a.alvo;}catch(_){}})();`;
+export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_APARENCIA)})||"{}");var e=${JSON.stringify(ESCALA)};var h=document.documentElement;if(e[a.densidade])h.style.fontSize=e[a.densidade];if(a.tema==="escuro"||a.tema==="claro")h.dataset.tema=a.tema;if(a.discreto===true)h.classList.add("discreto");if(a.alvo)h.dataset.discreto=a.alvo;if(a.leitura!==false)h.classList.add("leitura");}catch(_){}})();`;

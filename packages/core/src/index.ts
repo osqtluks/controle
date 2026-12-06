@@ -16,3 +16,5 @@ export * from "./cultivo";
 export * from "./senha";
 export * from "./promocoes";
 export * from "./extrato";
+export * from "./dinheiro";
+export * from "./fechamento";

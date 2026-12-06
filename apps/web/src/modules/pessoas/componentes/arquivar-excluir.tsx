@@ -132,7 +132,7 @@ export function BotaoArquivadas({ pessoas }: { pessoas: { id: string; nome: stri
       >
         <UserRound size={17} />
         {pessoas.length > 0 && (
-          <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-sky-500/80 px-1 text-[10px] font-semibold leading-4 text-black">
+          <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-sky-500/80 px-1 text-xs font-semibold leading-4 text-black">
             {pessoas.length}
           </span>
         )}

@@ -48,7 +48,7 @@ export function EntregaDaVenda({
   return (
     <div className="rounded-xl border border-line bg-card p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
-        <div className="text-[11px] text-faint">Entrega</div>
+        <div className="text-xs text-faint">Entrega</div>
         {!feita && !editando && (
           <button type="button" onClick={() => setEditando(true)} className="inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
             <Pencil size={12} /> Mudar

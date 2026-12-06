@@ -147,7 +147,7 @@ export function PagarEmProduto({
           <span className="text-faint">Fica devendo</span>
           <span className="tabular-nums">{formatBRL(devendo - abate)}</span>
         </div>
-        <p className="text-[11px] text-faint">
+        <p className="text-xs text-faint">
           Sai do estoque como venda especial com lucro fixo de {formatBps(bps)} sobre o custo. Dá para cancelar depois, como qualquer venda.
         </p>
         <Erro>{erro}</Erro>

@@ -49,9 +49,9 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
             ["Colheita", seco ? `${seco.toLocaleString("pt-BR")} g secos` : umido ? `${umido.toLocaleString("pt-BR")} g úmidos` : "—", "não vai para o estoque"],
           ].map(([r, v, s]) => (
             <div key={r} className="rounded-xl border border-line bg-card p-3">
-              <div className="text-[11px] text-faint">{r}</div>
+              <div className="text-xs text-faint">{r}</div>
               <div className="truncate font-semibold">{v}</div>
-              {s && <div className="truncate text-[11px] text-muted">{s}</div>}
+              {s && <div className="truncate text-xs text-muted">{s}</div>}
             </div>
           ))}
         </div>

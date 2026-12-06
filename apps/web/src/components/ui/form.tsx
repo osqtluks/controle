@@ -19,7 +19,7 @@ export function Campo({
     <label className={cn("block space-y-1", className)}>
       <span className="text-xs font-medium text-muted">{rotulo}</span>
       {children}
-      {dica && <span className="block text-[11px] text-faint">{dica}</span>}
+      {dica && <span className="block text-xs text-faint">{dica}</span>}
     </label>
   );
 }

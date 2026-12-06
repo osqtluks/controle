@@ -61,7 +61,7 @@ export function ListaAtencao({ xs, parcelas }: { xs: (Conta & { info: InfoSituac
                   <div className="truncate text-sm font-medium">
                     {c.pessoa?.nome ?? "—"} <span className="font-normal text-muted">· {c.descricao}</span>
                   </div>
-                  <div className={c.tipo === "receber" ? "text-[11px] text-emerald-400/80" : "text-[11px] text-sky-300/80"}>
+                  <div className={c.tipo === "receber" ? "text-xs text-emerald-400/80" : "text-xs text-sky-300/80"}>
                     {c.tipo === "receber" ? "me deve" : "eu devo"}
                     {expande && (
                       <span className="text-muted">
@@ -81,7 +81,7 @@ export function ListaAtencao({ xs, parcelas }: { xs: (Conta & { info: InfoSituac
             {expande && aberta && (
               <div className="mt-2 overflow-x-auto rounded-lg border border-line/60 bg-black/20">
                 <table className="w-full text-xs">
-                  <thead className="text-left text-[10px] uppercase tracking-wide text-faint">
+                  <thead className="text-left text-xs uppercase tracking-wide text-faint">
                     <tr>
                       <th className="px-2 py-1.5">Nº</th>
                       <th className="px-2 py-1.5">Valor</th>

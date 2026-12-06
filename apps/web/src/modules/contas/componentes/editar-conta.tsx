@@ -81,7 +81,7 @@ export function EditarConta({
             <SeletorPanico valor={pn} mudar={setPn} />
           </Campo>
         )}
-        <p className="text-[11px] text-faint">Valores e vencimentos: use Remarcar nas parcelas e Registrar pagamento.</p>
+        <p className="text-xs text-faint">Valores e vencimentos: use Remarcar nas parcelas e Registrar pagamento.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => setAberto(false)} className="rounded-lg px-3 py-2 text-sm text-muted">
             Cancelar

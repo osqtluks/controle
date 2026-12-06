@@ -136,7 +136,7 @@ export function PlanoPagamento({
       {comEntrada && (
         <div className="space-y-1.5 rounded-lg border border-line bg-bg/60 p-2">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[11px] font-medium text-muted">Entrada (ele já paga agora)</span>
+            <span className="text-xs font-medium text-muted">Entrada (ele já paga agora)</span>
             <div className="flex flex-wrap gap-1">
               {PORCENTAGENS.map((pct) => {
                 const v = Math.round((totalVenda * pct) / 100);
@@ -189,7 +189,7 @@ export function PlanoPagamento({
       )}
 
       {regra.tipo === "data" ? (
-        <label className="block space-y-1 text-[11px] text-muted">
+        <label className="block space-y-1 text-xs text-muted">
           {ent && ent > 0 && !entradaErro ? `Paga o resto (${formatBRL(total)}) em` : "Combinou pagar em"}
           <input type="date" min={hojeISO()} value={regra.data} onChange={(e) => m({ data: e.target.value })} className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg" />
         </label>
@@ -204,7 +204,7 @@ export function PlanoPagamento({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <div className="flex gap-1 text-[11px]">
+              <div className="flex gap-1 text-xs">
                 {(["valor", "vezes"] as const).map((d) => (
                   <button key={d} type="button" onClick={() => m({ dividir: d })} className={cn("rounded px-1.5 py-0.5", regra.dividir === d ? "bg-hover text-fg" : "text-muted")}>
                     {d === "valor" ? `R$ por ${cada}` : "Nº de vezes"}
@@ -217,7 +217,7 @@ export function PlanoPagamento({
                 <input type="number" min={1} max={120} value={regra.vezes} onChange={(e) => m({ vezes: e.target.value })} aria-label="Número de parcelas" className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm tabular-nums" />
               )}
             </div>
-            <label className="space-y-1 text-[11px] text-muted">
+            <label className="space-y-1 text-xs text-muted">
               1ª parcela em
               <input type="date" min={hojeISO()} value={regra.data} onChange={(e) => m({ data: e.target.value })} className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg" />
             </label>
@@ -258,7 +258,7 @@ export function PlanoPagamento({
                   );
                 })}
               </ol>
-              <p className="mt-1 text-[11px] text-faint">
+              <p className="mt-1 text-xs text-faint">
                 Dá para mudar a data e o valor de cada parcela; a última fecha o total sozinha.
                 {mexeu && (
                   <>
@@ -271,7 +271,7 @@ export function PlanoPagamento({
               </p>
             </div>
           )}
-          <p className="text-[11px] text-faint">Ele pode pagar qualquer valor quando quiser: o pagamento abate da parcela mais antiga.</p>
+          <p className="text-xs text-faint">Ele pode pagar qualquer valor quando quiser: o pagamento abate da parcela mais antiga.</p>
         </>
       )}
     </div>

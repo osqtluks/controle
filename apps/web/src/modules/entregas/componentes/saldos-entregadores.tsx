@@ -69,15 +69,15 @@ export function SaldosEntregadores({ saldos }: { saldos: SaldoEntregador[] }) {
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-lg bg-bg/60 p-1.5">
-              <div className="text-[10px] text-faint">Devo</div>
+              <div className="text-xs text-faint">Devo</div>
               <div className={cn("text-sm font-semibold tabular-nums", s.devendo_cents > 0 && "text-orange-300")}>{formatBRL(s.devendo_cents)}</div>
             </div>
             <div className="rounded-lg bg-bg/60 p-1.5">
-              <div className="text-[10px] text-faint">Crédito dele</div>
+              <div className="text-xs text-faint">Crédito dele</div>
               <div className={cn("text-sm font-semibold tabular-nums", s.credito_cents > 0 && "text-emerald-300")}>{formatBRL(s.credito_cents)}</div>
             </div>
             <div className="rounded-lg bg-bg/60 p-1.5">
-              <div className="text-[10px] text-faint">Entregas</div>
+              <div className="text-xs text-faint">Entregas</div>
               <div className="text-sm font-semibold tabular-nums">{s.entregas_feitas}</div>
             </div>
           </div>
