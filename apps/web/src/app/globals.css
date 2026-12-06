@@ -55,6 +55,11 @@
   color-scheme: light;
 }
 
+/* Modo pânico ligado: some também a seção de ajustes dele. */
+html[data-panico] [data-sem-panico] {
+  display: none !important;
+}
+
 /* Modo discreto: borra números, textos, os dois, ou blocos inteiros (html[data-discreto]).
    No PC, passar o mouse mostra; no celular só o olhinho (com a senha rápida) mostra. */
 html.discreto:not([data-discreto="textos"]):not([data-discreto="blocos"]) :is(.tabular-nums, [data-valor]),

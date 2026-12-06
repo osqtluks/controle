@@ -76,9 +76,12 @@ export default function AjustesPage() {
         <AjustesAparencia />
       </Secao>
 
-      <Secao titulo="Modo pânico">
-        <AjustesPanico />
-      </Secao>
+      {/* Some junto quando o pânico está ligado (ninguém vê que ele existe). */}
+      <div data-sem-panico>
+        <Secao titulo="Modo pânico">
+          <AjustesPanico />
+        </Secao>
+      </div>
 
       <Secao titulo="Avisos">
         <div className="mb-1 border-b border-line pb-3">
