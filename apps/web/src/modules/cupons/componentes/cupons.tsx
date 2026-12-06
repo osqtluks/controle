@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { Copy, Pencil, Power, RefreshCw } from "lucide-react";
+import { Archive, Copy, Pencil, Power, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { formatBps } from "@ct/core";
 import { Botao, Campo, Erro, Input } from "@/components/ui/form";
@@ -9,6 +9,7 @@ import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenaca
 import { cn } from "@/lib/cn";
 import { formatData, formatDataHora, hojeISO } from "@/lib/datas";
 import { criarCupom, definirCupomAtivo, editarCupom, type EstadoCupom } from "../acoes";
+import { arquivar } from "@/modules/arquivo/acoes";
 import { gerarCodigo, SELO_CUPOM, situacaoCupom, type Cupom } from "../tipos";
 
 function maisDias(iso: string, n: number) {
@@ -89,6 +90,37 @@ function Alternar({ c }: { c: Cupom }) {
       className={cn("rounded-md p-1.5 hover:bg-hover", c.ativo ? "text-red-400/80" : "text-emerald-400")}
     >
       <Power size={15} />
+    </button>
+  );
+}
+
+/** Guarda o cupom no Arquivo (desativa e tira da lista; nada é apagado). */
+function ArquivarCupom({ c }: { c: Cupom }) {
+  const [pendente, iniciar] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pendente}
+      onClick={() =>
+        iniciar(async () => {
+          const r = await arquivar("cupom", c.id, true);
+          if ("erro" in r) return void toast.error(r.erro);
+          toast(`Cupom ${c.codigo} foi para o Arquivo.`, {
+            duration: 10_000,
+            action: {
+              label: "Desfazer",
+              onClick: async () => {
+                await arquivar("cupom", c.id, false);
+                if (c.ativo) await definirCupomAtivo(c.id, true);
+              },
+            },
+          });
+        })
+      }
+      title="Arquivar"
+      className="rounded-md p-1.5 text-muted hover:bg-hover"
+    >
+      <Archive size={15} />
     </button>
   );
 }
@@ -225,6 +257,7 @@ export function ListaCupons({ cupons }: { cupons: Cupom[] }) {
                 <td className="whitespace-nowrap px-2 py-2.5 text-right">
                   <EditarCupom c={c} />
                   <Alternar c={c} />
+                  <ArquivarCupom c={c} />
                 </td>
               </tr>
             );

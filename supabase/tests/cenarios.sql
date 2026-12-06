@@ -28,6 +28,7 @@ declare
   v uuid; v2 uuid; vb uuid; vc uuid; vp uuid; ve uuid;
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
+  rz uuid; rzx uuid; parq uuid;
   outro uuid := gen_random_uuid();
   pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
@@ -466,6 +467,34 @@ begin
   r := r || jsonb_build_object('t', 'regra em 3 vezes mensal divide os centavos e respeita fim de mês', 'ok',
     (select array_agg(p.valor_cents::text || '@' || p.vencimento_original order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2)
       = array['3334@2027-01-31','3333@2027-02-28','3333@2027-03-31']);
+
+  -- ── rascunhos e Arquivo ──
+  insert into rascunhos (chave, tipo, titulo, resumo, dados) values ('v:' || gen_random_uuid(), 'venda', 'ZZTESTE venda', '{"total_cents": 500}', '{"v":1}') returning id into rz;
+  t := pg_temp.erro(format('delete from rascunhos where id = %L', rz));
+  r := r || jsonb_build_object('t', 'venda pela metade não se apaga direto', 'ok', (select count(*) from rascunhos where id = rz) = 1, 'msg', t);
+  rzx := excluir_rascunho(rz);
+  r := r || jsonb_build_object('t', 'excluir venda pela metade vai para Exclusões', 'ok',
+    (select excluido_em is not null from rascunhos where id = rz) and exists (select 1 from exclusoes where id = rzx and entidade = 'rascunho'));
+  perform restaurar_exclusao(rzx);
+  r := r || jsonb_build_object('t', 'desfazer exclusão traz a venda pela metade de volta', 'ok', (select excluido_em is null from rascunhos where id = rz));
+  insert into rascunhos (chave, dados) values ('f:/zzteste#form0', '{"a":["INPUT:text:"],"v":["oi"]}');
+  delete from rascunhos where chave = 'f:/zzteste#form0';
+  r := r || jsonb_build_object('t', 'rascunho de formulário se apaga ao salvar', 'ok', not exists (select 1 from rascunhos where chave = 'f:/zzteste#form0'));
+  insert into produtos (nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values ('ZZTESTE arquivo', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into parq;
+  insert into lotes (produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (parq, 100, 100, 'avista', current_date);
+  t := pg_temp.erro(format('select arquivar(%L, %L, true)', 'produto', parq));
+  r := r || jsonb_build_object('t', 'produto com estoque não vai para o Arquivo', 'ok', t like '%sem estoque%', 'msg', t);
+  perform ajustar_estoque(parq, 0, 'zzteste');
+  perform arquivar('produto', parq, true);
+  r := r || jsonb_build_object('t', 'produto sem estoque vai para o Arquivo', 'ok', exists (select 1 from arquivo where registro_id = parq));
+  perform arquivar('produto', parq, false);
+  r := r || jsonb_build_object('t', 'desarquivar tira do Arquivo', 'ok', not exists (select 1 from arquivo where registro_id = parq));
+  t := pg_temp.erro(format('select arquivar(%L, %L, true)', 'conta', c));
+  r := r || jsonb_build_object('t', 'conta com dinheiro em aberto não vai para o Arquivo', 'ok',
+    t like '%quitada ou cancelada%' or (select restante_cents = 0 or cancelada_em is not null from contas_saldo where id = c), 'msg', t);
+  t := pg_temp.erro(format($q$insert into arquivo (entidade, registro_id, nome) values ('produto', %L, 'x')$q$, parq));
+  r := r || jsonb_build_object('t', 'app não escreve no Arquivo direto', 'ok', t is not null, 'msg', t);
 
   -- ── sessão de teste: conta à parte, apagar leva tudo dela e nada da real ──
   select count(*) into n_real from vendas where owner_id = o;

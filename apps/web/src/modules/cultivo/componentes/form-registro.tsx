@@ -96,7 +96,7 @@ export function FormRegistro({
   }
 
   return (
-    <div className="space-y-3">
+    <div data-rascunho="registro-cultivo" className="space-y-3">
       <div className="flex flex-wrap gap-1">
         {TIPOS_REGISTRO.filter((t) => t.manual).map((t) => (
           <button

@@ -45,7 +45,10 @@ export async function proxy(request: NextRequest) {
   // aqui é só para levar à tela certa. Guarda a resposta por 30 s num cookie para não perguntar a cada clique.
   // Só em navegação (GET): server actions (POST) nunca podem receber redirecionamento daqui,
   // senão a tela de entrada para de perceber que foi liberada.
-  if (logado && !publica && request.method === "GET") {
+  // Também não em pedidos internos do Next (rsc/prefetch): um redirecionamento ali fica guardado no navegador
+  // e depois a tela abre no lugar errado (404). A senha rápida aparece por cima da tela; quem tranca os dados é o banco.
+  const interno = request.headers.has("rsc") || request.headers.has("next-router-prefetch") || request.nextUrl.searchParams.has("_rsc");
+  if (logado && !publica && request.method === "GET" && !interno) {
     const sid = (data?.claims?.session_id as string | undefined) ?? "";
     const [csid, ate] = (request.cookies.get(COOKIE)?.value ?? "").split("|");
     const emCache = csid === sid && Number(ate) > Date.now();
@@ -57,7 +60,10 @@ export async function proxy(request: NextRequest) {
         if (!sit.autorizado && !naEntrada) {
           const url = request.nextUrl.clone();
           url.pathname = ENTRADA;
-          url.search = `?volta=${encodeURIComponent(pathname + request.nextUrl.search)}`;
+          const busca = new URLSearchParams(request.nextUrl.search);
+          busca.delete("_rsc");
+          const q = busca.toString();
+          url.search = `?volta=${encodeURIComponent(pathname + (q ? `?${q}` : ""))}`;
           const r = NextResponse.redirect(url);
           r.cookies.delete(COOKIE);
           return r;

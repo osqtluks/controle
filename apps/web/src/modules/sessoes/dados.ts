@@ -34,5 +34,5 @@ export async function situacaoSessoes(): Promise<SituacaoSessoes | null> {
   const f = await familia();
   if (!f) return null;
   const lista = [REAL(f.dono), ...f.sessoes];
-  return { configurado: clienteAdmin() !== null && !f.falha, atual: lista.find((s) => s.id === f.uid) ?? REAL(f.uid), lista };
+  return { configurado: clienteAdmin() !== null && !f.falha, falha: f.falha ?? null, atual: lista.find((s) => s.id === f.uid) ?? REAL(f.uid), lista };
 }

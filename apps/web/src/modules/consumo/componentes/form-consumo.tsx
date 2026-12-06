@@ -50,7 +50,7 @@ export function FormConsumo({
   }
 
   return (
-    <div className="space-y-3">
+    <div data-rascunho="consumo" className="space-y-3">
       {produtos && (
         <Campo rotulo="Produto *">
           <Select value={produto} onChange={(e) => setProduto(e.target.value)}>

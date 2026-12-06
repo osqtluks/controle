@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { idsArquivados } from "@/modules/arquivo/dados";
 import type { Conta, EventoConta, Pagamento, Parcela } from "./tipos";
 
 /** contas_saldo não tem as colunas novas de contas: junta a data do negócio aqui. */
@@ -11,14 +12,15 @@ async function comDataNegocio<T extends Conta>(contas: T[]): Promise<T[]> {
   return contas.map((c) => ({ ...c, data_negocio: m.get(c.id) ?? null }));
 }
 
+/** Contas quitadas/canceladas guardadas no Arquivo ficam de fora da lista. */
 export async function listarContas(): Promise<Conta[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("contas_saldo")
-    .select("*, pessoa:pessoas(nome)")
-    .order("proximo_vencimento", { ascending: true, nullsFirst: false });
+  const [{ data, error }, noArquivo] = await Promise.all([
+    supabase.from("contas_saldo").select("*, pessoa:pessoas(nome)").order("proximo_vencimento", { ascending: true, nullsFirst: false }),
+    idsArquivados("conta"),
+  ]);
   if (error) throw new Error(`Não foi possível carregar as contas: ${error.message}`);
-  return comDataNegocio((data ?? []) as Conta[]);
+  return comDataNegocio(((data ?? []) as Conta[]).filter((c) => !noArquivo.has(c.id)));
 }
 
 export async function obterConta(id: string) {

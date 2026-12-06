@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { BadgePercent, Check, Clock, Gift, ImageOff, Plus, Ticket, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -44,6 +44,32 @@ import {
   type InicialVenda,
 } from "../tipos";
 import { hojeISO } from "@/lib/datas";
+import { concluirVendaNaoConcluida, salvarVendaNaoConcluida } from "@/modules/rascunhos/acoes";
+import type { ResumoVenda } from "@/modules/rascunhos/tipos";
+
+/** Tudo que está preenchido numa Nova venda (para guardar e continuar depois). */
+export interface EstadoNovaVenda {
+  v: 1;
+  chave: string;
+  linhas: Linha[];
+  cliente: string | null;
+  /** null = hoje (quem continua amanhã registra no dia em que concluir, a não ser que tenha escolhido o dia). */
+  dia: string | null;
+  novoCliente: string;
+  pctBonus: string | null;
+  precoColab: boolean;
+  modoEntrega: "na_hora" | "retirada" | "entrega";
+  entregador: string;
+  semPromo: boolean;
+  frete: string;
+  pagamento: "pago" | "fiado";
+  regra: RegraPlano;
+  obs: string;
+  seq: number;
+  modoGeral: "cupom" | "percent";
+  codigo: string;
+  pctGeral: string;
+}
 
 interface Linha {
   chave: number;
@@ -351,6 +377,7 @@ export function NovaVenda({
   promocoes = [],
   usosPromo = {},
   inicial = null,
+  rascunho = null,
 }: {
   produtos: ProdutoCardDados[];
   clientes: OpcaoFornecedor[];
@@ -363,32 +390,42 @@ export function NovaVenda({
   usosPromo?: UsosPromo;
   /** Corrigir venda: formulário já preenchido com a venda antiga. */
   inicial?: InicialVenda | null;
+  /** Continuar uma venda que ficou pela metade. */
+  rascunho?: { id: string; dados: Partial<EstadoNovaVenda> | null } | null;
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
+  // Venda pela metade que está sendo continuada (correção de venda não vira rascunho).
+  const r0 = !inicial && rascunho?.dados?.v === 1 ? rascunho.dados : null;
+  const [rid] = useState(() => (inicial ? null : (rascunho?.id ?? crypto.randomUUID())));
   // Uma chave por venda: se o envio repetir (toque duplo, internet caindo), o banco devolve a mesma venda.
-  const [chave] = useState(() => crypto.randomUUID());
-  const [linhas, setLinhas] = useState<Linha[]>(() => (inicial?.itens ?? []).map((it, k) => ({ chave: k + 1, ...it })));
-  const [cliente, setCliente] = useState<string | null>(inicial ? inicial.cliente_id : clienteInicial);
-  const [dia, setDia] = useState(() => inicial?.dia ?? hojeISO());
+  const [chave] = useState(() => r0?.chave ?? crypto.randomUUID());
+  const [linhas, setLinhas] = useState<Linha[]>(() =>
+    r0?.linhas
+      ? r0.linhas.filter((l) => produtos.some((p) => p.id === l.produto_id))
+      : (inicial?.itens ?? []).map((it, k) => ({ chave: k + 1, ...it })),
+  );
+  const [cliente, setCliente] = useState<string | null>(inicial ? inicial.cliente_id : r0 ? (r0.cliente ?? null) : clienteInicial);
+  const [dia, setDia] = useState(() => inicial?.dia ?? r0?.dia ?? hojeISO());
   /** Nome digitado em "+ Novo cliente…" sem clicar em Criar: cadastra ao registrar. */
-  const [novoCliente, setNovoCliente] = useState("");
+  const [novoCliente, setNovoCliente] = useState(r0?.novoCliente ?? "");
   /** % aplicado pelo bônus de indicação (para guardar o motivo, se não mudar). */
-  const [pctBonus, setPctBonus] = useState<string | null>(null);
-  const [precoColab, setPrecoColab] = useState(inicial ? inicial.colaborador : true);
-  const [modoEntrega, setModoEntrega] = useState<"na_hora" | "retirada" | "entrega">(inicial?.entrega?.modo ?? "na_hora");
-  const [entregador, setEntregador] = useState(inicial?.entrega?.entregador_id ?? "");
-  const [semPromo, setSemPromo] = useState(false);
-  const [frete, setFrete] = useState(inicial?.entrega?.frete ?? "");
-  const [pagamento, setPagamento] = useState<"pago" | "fiado">(inicial?.pagamento ?? "pago");
-  const [regra, setRegra] = useState<RegraPlano>(REGRA_INICIAL);
-  const [obs, setObs] = useState(inicial?.obs ?? "");
+  const [pctBonus, setPctBonus] = useState<string | null>(r0?.pctBonus ?? null);
+  const [precoColab, setPrecoColab] = useState(inicial ? inicial.colaborador : (r0?.precoColab ?? true));
+  const [modoEntrega, setModoEntrega] = useState<"na_hora" | "retirada" | "entrega">(inicial?.entrega?.modo ?? r0?.modoEntrega ?? "na_hora");
+  const [entregador, setEntregador] = useState(inicial?.entrega?.entregador_id ?? r0?.entregador ?? "");
+  const [semPromo, setSemPromo] = useState(r0?.semPromo ?? false);
+  const [frete, setFrete] = useState(inicial?.entrega?.frete ?? r0?.frete ?? "");
+  const [pagamento, setPagamento] = useState<"pago" | "fiado">(inicial?.pagamento ?? r0?.pagamento ?? "pago");
+  const [regra, setRegra] = useState<RegraPlano>(r0?.regra ?? REGRA_INICIAL);
+  const [obs, setObs] = useState(inicial?.obs ?? r0?.obs ?? "");
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const [seq, setSeq] = useState((inicial?.itens.length ?? 0) + 1);
-  const [modoGeral, setModoGeral] = useState<"cupom" | "percent">(inicial?.geral?.modo ?? "cupom");
-  const [codigo, setCodigo] = useState(inicial?.geral?.modo === "cupom" ? inicial.geral.codigo : "");
-  const [pctGeral, setPctGeral] = useState(inicial?.geral?.modo === "percent" ? inicial.geral.valor : "");
+  const [seq, setSeq] = useState(r0?.seq ?? (inicial?.itens.length ?? 0) + 1);
+  const [modoGeral, setModoGeral] = useState<"cupom" | "percent">(inicial?.geral?.modo ?? r0?.modoGeral ?? "cupom");
+  const [codigo, setCodigo] = useState(inicial?.geral?.modo === "cupom" ? inicial.geral.codigo : (r0?.codigo ?? ""));
+  const [pctGeral, setPctGeral] = useState(inicial?.geral?.modo === "percent" ? inicial.geral.valor : (r0?.pctGeral ?? ""));
+  const [guardado, setGuardado] = useState<"" | "guardando" | "guardado" | "falhou">(r0 ? "guardado" : "");
   const [cupomAchado, setCupomAchado] = useState<{ codigo: string; r: CupomValido | { erro: string } } | null>(null);
 
   // Confere o cupom enquanto digita (com pequena espera).
@@ -495,6 +532,49 @@ export function NovaVenda({
           : `${formatBps(bpsGeral)} na venda toda${pctBonus !== null && pctGeral === pctBonus ? " (bônus de indicação)" : ""}`,
     });
 
+  // Guarda a venda enquanto preenche: se sair, trancar ou cair a internet, ela fica em "Não concluídas".
+  const estado: EstadoNovaVenda = {
+    v: 1,
+    chave,
+    linhas,
+    cliente,
+    dia: dia === hojeISO() ? null : dia,
+    novoCliente,
+    pctBonus,
+    precoColab,
+    modoEntrega,
+    entregador,
+    semPromo,
+    frete,
+    pagamento,
+    regra,
+    obs,
+    seq,
+    modoGeral,
+    codigo,
+    pctGeral,
+  };
+  const nomeCliente = cliente ? (clientes.find((c) => c.id === cliente)?.nome ?? null) : novoCliente.trim() || null;
+  const resumo: ResumoVenda = {
+    cliente: nomeCliente,
+    itens: linhas.length,
+    total_cents: total + freteCents,
+    produtos: linhas.map((l) => porId.get(l.produto_id)?.nome ?? "").filter(Boolean).slice(0, 6),
+  };
+  const foto = JSON.stringify([estado, resumo]);
+  const temAlgo = linhas.length > 0 || Boolean(cliente) || novoCliente.trim() !== "" || obs.trim() !== "";
+  const concluida = useRef(false);
+  useEffect(() => {
+    if (!rid || concluida.current || (!temAlgo && !rascunho)) return;
+    const t = setTimeout(async () => {
+      setGuardado("guardando");
+      const [e, r] = JSON.parse(foto) as [EstadoNovaVenda, ResumoVenda];
+      const ok = await salvarVendaNaoConcluida(rid, e, r.cliente ? `Venda para ${r.cliente}` : "Venda sem cliente", r).catch(() => false);
+      if (!concluida.current) setGuardado(ok ? "guardado" : "falhou");
+    }, 800);
+    return () => clearTimeout(t);
+  }, [foto, rid, temAlgo, rascunho]);
+
   function adicionar(id: string) {
     setLinhas((ls) => [...ls, { chave: seq, produto_id: id, quantidade: "", desconto: { tipo: "none", valor: "" } }]);
     setSeq((s) => s + 1);
@@ -535,6 +615,10 @@ export function NovaVenda({
               : { modo: "none" },
       });
       if ("erro" in r) return setErro(r.erro);
+      if (rid) {
+        concluida.current = true;
+        await concluirVendaNaoConcluida(rid).catch(() => {});
+      }
       toast.success(
         inicial ? `Venda #${inicial.venda.numero} corrigida: ${formatBRL(total + freteCents)}` : `Venda registrada: ${formatBRL(total + freteCents)}`,
       );
@@ -543,8 +627,17 @@ export function NovaVenda({
   }
 
   return (
-    <div className="grid gap-4 pb-48 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-0">
+    <div data-sem-rascunho className="grid gap-4 pb-48 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-0">
       <div className="min-w-0 space-y-3">
+        {rid && guardado && (
+          <p className={cn("text-[11px]", guardado === "falhou" ? "text-red-400" : "text-faint")}>
+            {guardado === "guardando"
+              ? "Guardando…"
+              : guardado === "guardado"
+                ? "Guardada em “Não concluídas” enquanto você preenche: se sair agora, dá para continuar depois."
+                : "Não consegui guardar agora (sem internet?). Tento de novo na próxima mudança."}
+          </p>
+        )}
         {inicial && (
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
             Corrigindo a venda #{inicial.venda.numero}. Ao salvar, a antiga é cancelada (as gramas voltam ao estoque), esta entra no lugar

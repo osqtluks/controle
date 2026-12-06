@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { idsArquivados } from "@/modules/arquivo/dados";
 import type { EventoHistorico, LoteSaldo, ProdutoEstoque } from "./tipos";
 
 const FOTO_TTL = 60 * 60; // 1 h
@@ -18,13 +19,14 @@ async function comFotos<T extends { foto_path: string | null }>(itens: T[]) {
 
 export type ProdutoComFoto = ProdutoEstoque & { foto_url: string | null };
 
+/** `incluirArquivados` = inclui a Lixeira. Produto guardado no Arquivo (sem estoque) nunca entra nas listas. */
 export async function listarProdutos(incluirArquivados = false): Promise<ProdutoComFoto[]> {
   const supabase = await createClient();
   let q = supabase.from("produtos_estoque").select("*").order("nome");
   if (!incluirArquivados) q = q.eq("arquivado", false);
-  const { data, error } = await q;
+  const [{ data, error }, noArquivo] = await Promise.all([q, idsArquivados("produto")]);
   if (error) throw new Error(`Não foi possível carregar os produtos: ${error.message}`);
-  return comFotos((data ?? []) as ProdutoEstoque[]);
+  return comFotos(((data ?? []) as ProdutoEstoque[]).filter((p) => !noArquivo.has(p.id)));
 }
 
 export async function obterProduto(id: string): Promise<ProdutoComFoto | null> {

@@ -9,6 +9,8 @@ export interface Sessao {
 export interface SituacaoSessoes {
   /** A chave secreta está configurada no servidor? Sem ela não dá para criar/trocar. */
   configurado: boolean;
+  /** A chave existe, mas o banco recusou (mensagem do erro). */
+  falha?: string | null;
   atual: Sessao;
   lista: Sessao[];
 }

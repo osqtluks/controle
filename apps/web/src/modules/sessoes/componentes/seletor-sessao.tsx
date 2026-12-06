@@ -58,7 +58,13 @@ export function SeletorSessao({ s }: { s: SituacaoSessoes }) {
         <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-line bg-panel p-2 text-sm shadow-xl">
           {!s.configurado && (
             <p className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-[11px] text-amber-200">
-              Para criar e trocar sessões falta configurar a chave secreta do Supabase no servidor (variável <b>SUPABASE_SECRET_KEY</b>).
+              {s.falha ? (
+                <>A chave secreta está configurada, mas o banco recusou: {s.falha}</>
+              ) : (
+                <>
+                  Para criar e trocar sessões falta configurar a chave secreta do Supabase no servidor (variável <b>SUPABASE_SECRET_KEY</b>).
+                </>
+              )}
             </p>
           )}
           <ul className="space-y-0.5">

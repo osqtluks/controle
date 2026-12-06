@@ -190,7 +190,7 @@ export function SalvarPdf({
   }
 
   return (
-    <form data-nao-exportar onSubmit={gerar} className="space-y-3 rounded-xl border border-line bg-card p-3 text-sm">
+    <form data-nao-exportar data-sem-rascunho onSubmit={gerar} className="space-y-3 rounded-xl border border-line bg-card p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5 font-semibold">

@@ -69,7 +69,7 @@ export function FormPagamento({
     iniciar(async () => {
       const r = await registrarPagamento(contaId, valor, data, forma, obs);
       if ("erro" in r) return setErro(r.erro);
-      toast(`${tipo === "receber" ? "Recebimento" : "Pagamento"} de ${formatBRL(v ?? 0)} registrado.`, {
+      toast.success(`${tipo === "receber" ? "Recebimento" : "Pagamento"} de ${formatBRL(v ?? 0)} registrado.`, {
         duration: 10_000,
         action: { label: "Desfazer", onClick: () => toast.promise(estornarPagamento(r.id), { success: "Desfeito.", error: (e: Error) => e.message }) },
       });
@@ -79,7 +79,7 @@ export function FormPagamento({
   }
 
   return (
-    <div className="space-y-3">
+    <div data-rascunho="pagamento" className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
         {proxima && proxima.restante_cents !== falta && (
           <button

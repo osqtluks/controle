@@ -1,4 +1,5 @@
 import {
+  Archive,
   BadgePercent,
   BarChart3,
   CalendarDays,
@@ -51,6 +52,7 @@ export const MODULOS: Modulo[] = [
   { slug: "financas", label: "Finanças", icon: Wallet, fase: 9, pronto: true, resumo: "Carteiras, gastos, orçamento e balanço" },
   { slug: "cultivo", label: "Cultivo", icon: Leaf, fase: 10, pronto: true, resumo: "Plantas, diário, medições e desenho do espaço" },
   { slug: "tomadas", label: "Tomadas", icon: Plug, fase: 11, pronto: true, resumo: "Liga e desliga das tomadas inteligentes (Smart Life/Tuya)" },
+  { slug: "arquivo", label: "Arquivo", icon: Archive, fase: 1, pronto: true, resumo: "Vendas pela metade e tudo que foi arquivado, para continuar ou desarquivar" },
   { slug: "exclusoes", label: "Exclusões", icon: History, fase: 1, pronto: true, resumo: "Histórico de exclusões e restauração" },
   { slug: "seguranca", label: "Segurança", icon: ShieldCheck, fase: 7, pronto: true, resumo: "Celular principal, QR para outros aparelhos e senha rápida" },
   { slug: "configuracoes", label: "Ajustes", icon: Settings, fase: 7, pronto: true, resumo: "Aparência, avisos, armazenamento, backup e conta" },

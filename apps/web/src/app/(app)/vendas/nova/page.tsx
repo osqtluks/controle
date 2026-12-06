@@ -15,6 +15,9 @@ import type { InfoCliente, InicialVenda } from "@/modules/vendas/tipos";
 import { DG_POR_GRAMA } from "@ct/core";
 import { obterVenda, saidasDaVenda } from "@/modules/vendas/dados";
 import { entregaDaVenda } from "@/modules/entregas/dados";
+import { dadosDaVendaNaoConcluida, vendasNaoConcluidas } from "@/modules/rascunhos/dados";
+import { VendasNaoConcluidas } from "@/modules/rascunhos/componentes/vendas-nao-concluidas";
+import type { EstadoNovaVenda } from "@/modules/vendas/componentes/nova-venda";
 
 const virgula = (n: number) => String(n).replace(".", ",");
 const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
@@ -53,10 +56,12 @@ async function preparaCorrecao(id: string) {
 
 export const metadata: Metadata = { title: "Nova venda" };
 
-async function Form({ searchParams }: { searchParams: Promise<{ cliente?: string; corrigir?: string }> }) {
+type Busca = { cliente?: string; corrigir?: string; rascunho?: string };
+
+async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
   await connection();
   const hoje = hojeISO();
-  const [produtosBase, ind, lotes, sp, regras, promos, usosPromo] = await Promise.all([
+  const [produtosBase, ind, lotes, sp, regras, promos, usosPromo, abertas] = await Promise.all([
     listarProdutos(),
     dadosIndicacoes(),
     lotesDisponiveis(),
@@ -64,7 +69,14 @@ async function Form({ searchParams }: { searchParams: Promise<{ cliente?: string
     lerRegras(),
     listarPromocoes(),
     usosPromocoes(),
+    vendasNaoConcluidas(false),
   ]);
+  const uuid = (x?: string) => (x && /^[0-9a-f-]{36}$/i.test(x) ? x : null);
+  const rasc = !sp.corrigir && uuid(sp.rascunho) ? await dadosDaVendaNaoConcluida(uuid(sp.rascunho)!) : null;
+  if (sp.rascunho && !sp.corrigir && !rasc) {
+    return <p className="rounded-xl border border-line bg-card p-4 text-sm text-muted">Essa venda não concluída não existe mais (foi registrada ou excluída).</p>;
+  }
+  const outras = abertas.filter((r) => r.id !== rasc?.id);
   const correcao = sp.corrigir && /^[0-9a-f-]{36}$/i.test(sp.corrigir) ? await preparaCorrecao(sp.corrigir) : null;
   if (sp.corrigir && !correcao) {
     return <p className="rounded-xl border border-line bg-card p-4 text-sm text-muted">Essa venda não pode ser corrigida (cancelada, brinde ou pagamento ao entregador).</p>;
@@ -111,7 +123,20 @@ async function Form({ searchParams }: { searchParams: Promise<{ cliente?: string
   const inicial = sp.cliente && clientes.some((c) => c.id === sp.cliente) ? sp.cliente : null;
 
   return (
-    <NovaVenda
+    <>
+      {!correcao && outras.length > 0 && (
+        <details className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3" open={!rasc}>
+          <summary className="cursor-pointer text-sm font-medium text-amber-100">
+            {outras.length === 1 ? "1 venda ficou pela metade" : `${outras.length} vendas ficaram pela metade`}: continuar, arquivar ou excluir
+          </summary>
+          <div className="mt-3">
+            <VendasNaoConcluidas itens={outras} />
+          </div>
+        </details>
+      )}
+      <NovaVenda
+      key={rasc?.id ?? "nova"}
+      rascunho={rasc ? { id: rasc.id, dados: rasc.dados as Partial<EstadoNovaVenda> | null } : null}
       produtos={produtos}
       clientes={clientes.map((c) => ({ id: c.id, nome: c.nome }))}
       lotes={lotes}
@@ -121,7 +146,8 @@ async function Form({ searchParams }: { searchParams: Promise<{ cliente?: string
       promocoes={promos.filter((x) => x.ativa).map(paraCore)}
       usosPromo={usosPromo}
       inicial={correcao?.inicial ?? null}
-    />
+      />
+    </>
   );
 }
 
@@ -130,7 +156,7 @@ export default function NovaVendaPage({ searchParams }: PageProps<"/vendas/nova"
     <div className="mx-auto max-w-5xl">
       <Cabecalho titulo="Nova venda" voltar="/vendas" />
       <Suspense fallback={<div className="h-64 animate-pulse rounded-xl border border-line bg-card" />}>
-        <Form searchParams={searchParams as Promise<{ cliente?: string; corrigir?: string }>} />
+        <Form searchParams={searchParams as Promise<Busca>} />
       </Suspense>
     </div>
   );

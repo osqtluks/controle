@@ -165,7 +165,7 @@ export function FormPromocao({
   }
 
   return (
-    <div className="space-y-4 text-sm">
+    <div data-rascunho="promocao" className="space-y-4 text-sm">
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <label className="space-y-1">
           <span className={rotulo}>Nome (aparece na venda)</span>

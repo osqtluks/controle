@@ -58,7 +58,7 @@ export function EditarConta({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={() => setAberto(false)}>
-      <div className="w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
+      <div data-rascunho="editar-conta" className="w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-semibold">Editar conta</h2>
         <Campo rotulo="Descrição *">
           <Input value={d} maxLength={200} onChange={(e) => setD(e.target.value)} />

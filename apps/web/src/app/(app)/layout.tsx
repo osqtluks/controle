@@ -5,6 +5,7 @@ import { SoltarImagem } from "@/components/soltar-imagem";
 import { AtalhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
 import { BarraSessao } from "@/modules/sessoes/componentes/barra-sessao";
 import { GuardaAcesso } from "@/modules/acesso/componentes/guarda-servidor";
+import { RascunhosFormularios } from "@/modules/rascunhos/componentes/rascunhos-formularios";
 
 // Área logada. Quem não tem sessão é barrado antes, no `src/proxy.ts`,
 // e os dados em si são protegidos por RLS no banco.
@@ -32,6 +33,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       {/* Senha rápida: tranca ao abrir e depois de um tempo parado. */}
       <Suspense fallback={null}>
         <GuardaAcesso />
+      </Suspense>
+      {/* Tudo que é digitado fica guardado (volta ao abrir a tela de novo). */}
+      <Suspense fallback={null}>
+        <RascunhosFormularios />
       </Suspense>
       <Toaster theme="dark" position="bottom-center" richColors closeButton mobileOffset={{ bottom: 80 }} />
     </>

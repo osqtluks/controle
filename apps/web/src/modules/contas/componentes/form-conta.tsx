@@ -107,7 +107,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
     );
 
   return (
-    <div className="space-y-4">
+    <div data-rascunho="conta-nova" className="space-y-4">
       <section className="space-y-3 rounded-xl border border-line bg-card p-4">
         <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-bg p-1">
           <button type="button" onClick={() => { setTipo("receber"); setNovoNome(""); }} className={botaoTipo("receber")}>

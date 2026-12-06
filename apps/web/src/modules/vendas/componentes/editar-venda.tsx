@@ -45,7 +45,7 @@ export function EditarVenda({ id, data, observacoes }: { id: string; data: strin
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={() => setAberto(false)}>
-      <div className="w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
+      <div data-rascunho="editar-venda" className="w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-semibold">Editar venda</h2>
         <Campo rotulo="Quando foi a venda" dica="Se for fiado, a idade da dívida acompanha.">
           <Input type="date" max={hojeISO()} value={dia} onChange={(e) => setDia(e.target.value)} />

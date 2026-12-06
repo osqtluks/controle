@@ -44,7 +44,7 @@ export function FormLembrete({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-violet-500/40 bg-violet-500/5 p-3">
+    <div data-rascunho="lembrete" className="space-y-3 rounded-xl border border-violet-500/40 bg-violet-500/5 p-3">
       <Input value={titulo} maxLength={120} autoFocus onChange={(e) => setTitulo(e.target.value)} placeholder="ex.: Cobrar o João · Buscar encomenda" />
       <div className="grid grid-cols-2 gap-2">
         <Campo rotulo="Dia">

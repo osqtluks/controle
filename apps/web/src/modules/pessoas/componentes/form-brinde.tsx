@@ -52,7 +52,7 @@ export function FormBrinde({
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-amber-400/30 bg-amber-400/5 p-3">
+    <div data-rascunho="brinde" className="space-y-2 rounded-lg border border-amber-400/30 bg-amber-400/5 p-3">
       <div className="text-sm font-medium text-amber-200">Dar brinde</div>
       <div className="grid gap-2 sm:grid-cols-[1fr_110px]">
         <Campo rotulo="Produto">

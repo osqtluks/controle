@@ -23,12 +23,15 @@ import {
 } from "@/modules/contas/componentes/acoes-conta";
 import { FORMAS, inicioDaDivida } from "@/modules/contas/tipos";
 
+import { estaArquivado } from "@/modules/arquivo/dados";
+import { BotaoArquivar } from "@/modules/arquivo/componentes/lista-arquivo";
+
 export const metadata: Metadata = { title: "Conta" };
 
 async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const [r, pessoas] = await Promise.all([obterConta(id), listarPessoas()]);
+  const [r, pessoas, noArquivo] = await Promise.all([obterConta(id), listarPessoas(), estaArquivado("conta", id)]);
   if (!r) notFound();
   const { conta: c, parcelas, pagamentos, eventos } = r;
   const hoje = hojeISO();
@@ -62,6 +65,9 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               registradaEm={hojeISO(new Date(c.created_at))}
             />
             {!c.cancelada_em && <BotaoCancelarConta id={c.id} numero={c.numero} />}
+            {(noArquivo || c.cancelada_em || c.restante_cents <= 0) && (
+              <BotaoArquivar tipo="conta" id={c.id} nome={`Conta #${c.numero}`} arquivado={noArquivo} />
+            )}
           </>
         }
       />

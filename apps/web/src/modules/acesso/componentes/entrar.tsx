@@ -21,7 +21,11 @@ export function Entrar({ inicial, volta }: { inicial: Situacao; volta: string })
       return window.location.reload(); // na dúvida, recarrega: o servidor leva à tela certa
     }
     if (!n) return window.location.replace("/login");
-    if (n.autorizado) return window.location.replace(volta);
+    if (n.autorizado) {
+      // Já conta como "aberto" nesta aba: a tela de destino não pede a senha rápida de novo.
+      sessionStorage.setItem("ct_aberto", "1");
+      return window.location.replace(volta);
+    }
     setS((a) => (a.desbloqueado === n.desbloqueado && a.liberado === n.liberado ? a : n));
   }, [volta]);
 
@@ -35,7 +39,7 @@ export function Entrar({ inicial, volta }: { inicial: Situacao; volta: string })
   );
 }
 
-function SenhaRapida({ s, aoAbrir }: { s: Situacao; aoAbrir: () => Promise<void> }) {
+export function SenhaRapida({ s, aoAbrir }: { s: Situacao; aoAbrir: () => Promise<void> }) {
   const [pin, setPin] = useState("");
   const [msg, setMsg] = useState<string | null>(s.pin_bloqueado_ate && new Date(s.pin_bloqueado_ate) > new Date() ? `Muitas tentativas. Tente depois das ${hora(s.pin_bloqueado_ate)}.` : null);
   const [pendente, iniciar] = useTransition();

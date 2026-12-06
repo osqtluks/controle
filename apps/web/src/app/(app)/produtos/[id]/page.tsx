@@ -24,6 +24,8 @@ import { listarConsumos } from "@/modules/consumo/dados";
 import { EditarPrecos } from "@/modules/produtos/componentes/editar-precos";
 import { AcoesLixeira } from "@/modules/produtos/componentes/botoes-lixeira";
 import { limitesDe, tabelaDe } from "@/modules/produtos/tipos";
+import { estaArquivado } from "@/modules/arquivo/dados";
+import { BotaoArquivar } from "@/modules/arquivo/componentes/lista-arquivo";
 
 export const metadata: Metadata = { title: "Produto" };
 
@@ -31,11 +33,12 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await obterProduto(id);
   if (!p) notFound();
-  const [lotes, fornecedores, desemp, consumos] = await Promise.all([
+  const [lotes, fornecedores, desemp, consumos, noArquivo] = await Promise.all([
     listarLotes(id),
     listarPessoas("fornecedores"),
     desempenhoDosProdutos(),
     listarConsumos(id),
+    estaArquivado("produto", id),
   ]);
   const eventos = await historicoDe([id, ...lotes.map((l) => l.id)]);
 
@@ -52,10 +55,16 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
             <Link href={`/produtos/${p.id}/editar`} className={linkBotaoSec}>
               <Pencil size={15} /> Editar
             </Link>
+            {!p.arquivado && (noArquivo || p.estoque_dg <= 0) && <BotaoArquivar tipo="produto" id={p.id} nome={p.nome} arquivado={noArquivo} />}
           </>
         }
       />
 
+      {noArquivo && (
+        <p className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm text-muted">
+          Este produto está no Arquivo: não aparece nas listas, no Menu nem na Nova venda. Dê entrada de novo ou desarquive para voltar.
+        </p>
+      )}
       {p.arquivado && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3">
           <p className="text-sm text-red-300">Este produto está na Lixeira e não aparece nas listas.</p>

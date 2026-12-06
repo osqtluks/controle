@@ -24,7 +24,7 @@ export function SeletorPeriodo({ atual, de, ate }: { atual: Preset; de: string; 
           </Link>
         ))}
       </div>
-      <form
+      <form data-sem-rascunho
         className={cn("flex items-center gap-1 rounded-lg border p-1", atual === "custom" ? "border-accent/50" : "border-line")}
         onSubmit={(e) => {
           e.preventDefault();

@@ -62,7 +62,7 @@ export function FormLancamento({
   }
 
   return (
-    <div className="space-y-3">
+    <div data-rascunho="lancamento" className="space-y-3">
       <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-bg p-1 text-sm">
         {(
           [
