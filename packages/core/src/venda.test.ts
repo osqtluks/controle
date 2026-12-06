@@ -15,8 +15,11 @@ describe("item de venda", () => {
   });
   it("aplica desconto sobre o preço da faixa", () => {
     const i = calcularItem(500, tabela, { kind: "percent", bps: 1000 }); // 5 g, 10%
-    expect(i).toEqual({ faixaMinDg: 300, precoListaPorGrama: 10000, subtotalCents: 50000, descontoCents: 5000, totalCents: 45000 });
+    expect(i).toEqual({ faixaMinDg: 300, precoListaPorGrama: 10000, subtotalCents: 50000, descontoCents: 5000, totalCents: 45000, acrescimoCents: 0 });
     expect(calcularItem(500, tabela, { kind: "perGram", centsPerGram: 9000 }).totalCents).toBe(45000);
+    // 15 g a R$ 120/g combinado: R$ 1.800, mesmo com a tabela mais barata
+    const acima = calcularItem(1500, [{ minDg: 300, precoCents: 10000 }, { minDg: 1500, precoCents: 8000 }], { kind: "perGram", centsPerGram: 12000 });
+    expect(acima).toMatchObject({ precoListaPorGrama: 8000, subtotalCents: 180000, descontoCents: 0, totalCents: 180000, acrescimoCents: 60000 });
     expect(calcularItem(500, tabela, { kind: "fixed", cents: 2000 }).totalCents).toBe(48000);
   });
 });

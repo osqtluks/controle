@@ -61,7 +61,7 @@ export const ROTULO_DESCONTO: Record<TipoDesconto, string> = {
   none: "Sem desconto",
   percent: "% de desconto",
   fixed: "R$ de desconto",
-  perGram: "Novo preço por grama",
+  perGram: "Preço por grama combinado",
 };
 
 /** "10" (%) → bps; "5,00" → centavos. Inválido → null. */

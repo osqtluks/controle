@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { bonusIndicacao, formatBps, formatBRL, formatGrams, formatLucro, mensagensPosVenda } from "@ct/core";
+import { bonusIndicacao, formatBps, formatBRL, formatGrams, formatLucro, mensagensPosVenda, priceFor } from "@ct/core";
 import { connection } from "next/server";
 import { MensagemPronta } from "@/components/ui/copiar";
 import { hojeISO } from "@/lib/datas";
@@ -216,7 +216,15 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
                       {rotuloDaFaixa(i.faixa)} · {formatBRL(i.preco_lista_cents_por_grama)}/g
                     </td>
                     <td className="px-2 py-2 text-xs text-orange-300">
-                      {i.desconto_cents > 0 ? `${descreverDesconto(i.desconto_tipo, i.desconto_valor)} (−${formatBRL(i.desconto_cents)})` : "—"}
+                      {i.desconto_cents > 0 ? (
+                        `${descreverDesconto(i.desconto_tipo, i.desconto_valor)} (−${formatBRL(i.desconto_cents)})`
+                      ) : i.desconto_tipo === "perGram" && i.desconto_valor > i.preco_lista_cents_por_grama ? (
+                        <span className="text-sky-300">
+                          combinado {descreverDesconto("perGram", i.desconto_valor)} (+{formatBRL(i.subtotal_cents - priceFor(i.quantidade_dg, i.preco_lista_cents_por_grama))} acima da tabela)
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                       {i.desconto_geral_cents > 0 && <div>geral −{formatBRL(i.desconto_geral_cents)}</div>}
                     </td>
                     <td className="px-2 py-2 text-right font-medium tabular-nums">{formatBRL(liquido)}</td>

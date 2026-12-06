@@ -13,7 +13,7 @@ Sistema pessoal (1 usuário) de vendas, estoque, contas a pagar/receber, calend�
 - Peso: inteiro em **centigramas** (0,01 g; 71,38 g = 7138). O tipo `Dg` e as colunas `_dg` mantêm o nome antigo (era decigrama até 02/12/2026) — sempre converter via `DG_POR_GRAMA`/`gramsToDg`/`parseGrams`, nunca ×10/×100 na mão. Preço é **centavos por grama**.
 - Estoque não se edita: correção é `ajustar_lote`/`ajustar_estoque` (movimento 'ajuste').
 - Lucro = valor recebido − custo real das gramas que saíram (custo vem do lote de entrada).
-- Descontos: `percent` (pontos-base), `fixed` (centavos) ou `perGram` (novo preço/grama). Nunca vira acréscimo.
+- Descontos: `percent` (pontos-base), `fixed` (centavos) ou `perGram` (preço/grama combinado). `percent`/`fixed` nunca viram acréscimo. `perGram` pode ficar ACIMA da tabela (pedido do usuário, 06/12/2026): aí o subtotal vira o preço combinado, desconto = 0 e `acrescimoCents` mostra a diferença — nada negativo no banco.
 - Lançamentos financeiros e histórico de dívidas são **só de acrescentar**: corrigir = novo registro (estorno/evento), nunca UPDATE/DELETE do passado.
 - Vencimento original de parcela é imutável; postergar cria evento e muda só o vencimento atual.
 - Módulos não importam telas uns dos outros. Integração entre módulos por eventos/tabelas, regras compartilhadas via `@ct/core`.

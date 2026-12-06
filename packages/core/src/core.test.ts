@@ -40,7 +40,7 @@ describe("descontos", () => {
   const dg = 350, preco = 1250; // subtotal R$ 43,75
   it("percentual", () => {
     expect(priceLine(dg, preco, { kind: "percent", bps: 1000 })).toEqual({
-      subtotalCents: 4375, discountCents: 438, totalCents: 3937,
+      subtotalCents: 4375, discountCents: 438, totalCents: 3937, acrescimoCents: 0,
     });
   });
   it("valor fixo nunca deixa negativo", () => {
@@ -49,8 +49,14 @@ describe("descontos", () => {
   it("novo preço por grama", () => {
     expect(priceLine(dg, preco, { kind: "perGram", centsPerGram: 1000 }).totalCents).toBe(3500);
   });
-  it("preço por grama maior que o de lista não vira acréscimo", () => {
-    expect(priceLine(dg, preco, { kind: "perGram", centsPerGram: 2000 }).totalCents).toBe(4375);
+  it("preço por grama combinado pode ser MAIOR que a tabela (vira o preço cheio, sem desconto)", () => {
+    expect(priceLine(dg, preco, { kind: "perGram", centsPerGram: 2000 })).toEqual({
+      subtotalCents: 7000, discountCents: 0, totalCents: 7000, acrescimoCents: 2625,
+    });
+  });
+  it("percentual e valor fixo continuam nunca virando acréscimo", () => {
+    expect(priceLine(dg, preco, { kind: "fixed", cents: 0 }).totalCents).toBe(4375);
+    expect(priceLine(dg, preco, { kind: "percent", bps: 0 }).acrescimoCents).toBe(0);
   });
 });
 

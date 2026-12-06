@@ -9,6 +9,7 @@ export interface ItemCalculado {
   subtotalCents: Cents;
   descontoCents: Cents;
   totalCents: Cents;
+  acrescimoCents: Cents; // preço combinado acima da tabela (já somado no subtotal/total)
 }
 
 /** Preço de uma linha da venda: escolhe a faixa pela quantidade e aplica o desconto. */
@@ -16,7 +17,7 @@ export function calcularItem(dg: Dg, tabela: TabelaPreco, desconto: Discount): I
   const f = faixaPara(dg, tabela);
   const precoListaPorGrama = f.precoCents;
   const l = priceLine(dg, precoListaPorGrama, desconto, subtotalNaFaixa(dg, f));
-  return { faixaMinDg: f.minDg, precoListaPorGrama, subtotalCents: l.subtotalCents, descontoCents: l.discountCents, totalCents: l.totalCents };
+  return { faixaMinDg: f.minDg, precoListaPorGrama, subtotalCents: l.subtotalCents, descontoCents: l.discountCents, totalCents: l.totalCents, acrescimoCents: l.acrescimoCents };
 }
 
 /** Desconto no formato gravado no banco: tipo + valor inteiro (bps, centavos ou centavos/g). */

@@ -69,7 +69,7 @@ function calcular(l: Linha, p: ProdutoCardDados | undefined, lotes: SaldoDeLote[
   if (especialBps !== null) {
     // Preço especial: custo real + margem (o banco confere com os lotes na hora de gravar).
     const t = precoCustoMais(custo, especialBps);
-    return { ok: true, dg, ...c, precoListaPorGrama: Math.round((t * DG_POR_GRAMA) / dg), subtotalCents: t, descontoCents: 0, totalCents: t, custo, semEstoque };
+    return { ok: true, dg, ...c, precoListaPorGrama: Math.round((t * DG_POR_GRAMA) / dg), subtotalCents: t, descontoCents: 0, totalCents: t, acrescimoCents: 0, custo, semEstoque };
   }
   return { ok: true, dg, ...c, custo, semEstoque };
 }
@@ -168,7 +168,7 @@ function LinhaItem({
           </select>
         </Campo>
         {l.desconto.tipo !== "none" && (
-          <Campo rotulo={l.desconto.tipo === "percent" ? "Quantos %" : l.desconto.tipo === "fixed" ? "Quanto (R$)" : "Preço por grama (R$)"}>
+          <Campo rotulo={l.desconto.tipo === "percent" ? "Quantos %" : l.desconto.tipo === "fixed" ? "Quanto (R$)" : "Preço por grama (R$) · mais ou menos que a tabela"}>
             <Input
               inputMode="decimal"
               value={l.desconto.valor}
@@ -185,10 +185,17 @@ function LinhaItem({
             <span>
               {especialBps !== null ? "Custo + margem" : <>Faixa <b className="text-fg">{rotuloFaixa(c.faixaMinDg)}</b></>} ·{" "}
               {formatBRL(c.precoListaPorGrama)}/g ·{" "}
-              {formatBRL(c.subtotalCents)}
+              {formatBRL(c.subtotalCents - c.acrescimoCents)}
             </span>
             {c.descontoCents > 0 && <span className="text-orange-300">−{formatBRL(c.descontoCents)}</span>}
+            {c.acrescimoCents > 0 && <span className="text-sky-300">+{formatBRL(c.acrescimoCents)}</span>}
           </div>
+          {l.desconto.tipo === "perGram" && c.descontoCents + c.acrescimoCents > 0 && (
+            <div className={cn("text-xs", c.acrescimoCents > 0 ? "text-sky-300" : "text-orange-300")}>
+              Preço combinado {formatBRL(Math.round((c.totalCents * DG_POR_GRAMA) / c.dg))}/g:{" "}
+              {formatBRL(c.acrescimoCents > 0 ? c.acrescimoCents : c.descontoCents)} {c.acrescimoCents > 0 ? "acima" : "abaixo"} da tabela
+            </div>
+          )}
           {rateio > 0 && (
             <div className="flex justify-between text-xs text-orange-300">
               <span>Parte do desconto geral</span>
