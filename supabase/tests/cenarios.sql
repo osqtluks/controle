@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -379,6 +379,26 @@ begin
     and (select data_compra from lotes where id = lz0) = current_date - 4);
   t := pg_temp.erro(format('update lotes set custo_total_cents = 1 where id = %L', lz0));
   r := r || jsonb_build_object('t', 'fora da correção, valor da entrada continua travado', 'ok', t like '%fornecedor e observações%' or t like '%permission denied%', 'msg', t);
+
+  -- ── mudar "Pago por grama" corrige as entradas com estoque (no valor antigo ou em R$ 0) ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg, custo_ref_cents_por_grama)
+  values (o, 'ZZTESTE Pago por grama', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600, 4000) returning id into pcr;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pcr, 5000, 0, 'avista', current_date - 5) returning id into lc1;           -- 50 g a R$ 0 (engano)
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pcr, 2000, 80000, 'avista', current_date - 4) returning id into lc2;       -- 20 g a R$ 40/g (valor antigo)
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pcr, 1000, 30000, 'avista', current_date - 3) returning id into lc3;       -- 10 g a R$ 30/g (outra compra)
+  vcr := registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pcr, 300, 30000))));                  -- 3 g saem do lote a R$ 0
+  jcr := definir_custo_ref(pcr, 6500);
+  r := r || jsonb_build_object('t', 'mudar "Pago por grama" corrige entradas a R$ 0 e no valor antigo, e o lucro da venda', 'ok',
+    (jcr ->> 'corrigidas')::int = 2
+    and (select custo_total_cents from lotes where id = lc1) = 325000
+    and (select custo_total_cents from lotes where id = lc2) = 130000
+    and (select custo_total_cents from lotes where id = lc3) = 30000
+    and (select custo_cents from vendas where id = vcr) = 19500
+    and (select custo_ref_cents_por_grama from produtos where id = pcr) = 6500, 'msg', jcr::text);
 
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),

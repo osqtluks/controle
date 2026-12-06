@@ -35,6 +35,7 @@ export function EditarPrecos({
         <CamposPreco iniciais={{ custo, faixas: tabela }} />
         <Erro>{estado.erro}</Erro>
         {estado.ok && inicialAberto && <p className="text-xs text-emerald-400">Salvo.</p>}
+        {estado.aviso && <p className="text-xs text-emerald-400">{estado.aviso}</p>}
         <div className="flex gap-2">
           <Botao disabled={enviando}>{enviando ? "Salvando…" : "Salvar preços"}</Botao>
           {!inicialAberto && (
@@ -49,6 +50,7 @@ export function EditarPrecos({
   const faixas = ordenarFaixas(tabela);
   return (
     <div className="space-y-2">
+      {estado.aviso && <p className="text-xs text-emerald-400">{estado.aviso}</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-lg bg-bg/60 p-3">
           <div className="text-sm font-medium text-muted">Pago/g</div>

@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import type { EstiloMenu, ModeloFaixas } from "./tipos";
 
-export type EstadoForm = { erro?: string; ok?: boolean };
+export type EstadoForm = { erro?: string; ok?: boolean; aviso?: string };
 
 const texto = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -83,10 +83,30 @@ export async function atualizarPrecos(_: EstadoForm, f: FormData): Promise<Estad
   const precos = lerPrecos(f);
   if ("erro" in precos) return precos;
   const supabase = await createClient();
-  const { error } = await supabase.from("produtos").update(precos).eq("id", id);
+  const { custo_ref_cents_por_grama, ...resto } = precos;
+  const { error } = await supabase.from("produtos").update(resto).eq("id", id);
   if (error) return { erro: `Não foi possível salvar: ${error.message}` };
+  const r = await definirCustoRef(supabase, id, custo_ref_cents_por_grama);
   refresh();
-  return { ok: true };
+  return "erro" in r ? r : { ok: true, aviso: r.aviso };
+}
+
+/**
+ * Grava o "Pago por grama" e corrige o custo das entradas com estoque que estavam no valor antigo
+ * ou em R$ 0 (a venda usa o custo do lote; sem isso o lucro continuava errado).
+ */
+async function definirCustoRef(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  produtoId: string,
+  custo: number | null,
+): Promise<{ aviso?: string } | { erro: string }> {
+  const { data, error } = await supabase.rpc("definir_custo_ref", { p_produto: produtoId, p_custo: custo });
+  if (error) return { erro: `Não foi possível salvar o valor pago: ${error.message}` };
+  const r = data as { corrigidas: number; a_prazo: number };
+  const partes: string[] = [];
+  if (r.corrigidas > 0) partes.push(`Custo corrigido em ${r.corrigidas} entrada${r.corrigidas > 1 ? "s" : ""} com estoque (o lucro das vendas que já saíram delas foi recalculado).`);
+  if (r.a_prazo > 0) partes.push(`${r.a_prazo} entrada${r.a_prazo > 1 ? "s" : ""} a prazo não ${r.a_prazo > 1 ? "foram mudadas" : "foi mudada"} (tem conta a pagar ligada).`);
+  return { aviso: partes.join(" ") || undefined };
 }
 
 /** Cria (sem `id`) ou edita (com `id`) um produto. */
@@ -144,8 +164,11 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
   const supabase = await createClient();
   let produtoId = id;
   if (id) {
-    const { error } = await supabase.from("produtos").update(linha).eq("id", id);
+    const { custo_ref_cents_por_grama, ...semCusto } = linha;
+    const { error } = await supabase.from("produtos").update(semCusto).eq("id", id);
     if (error) return { erro: `Não foi possível salvar: ${error.message}` };
+    const r = await definirCustoRef(supabase, id, custo_ref_cents_por_grama);
+    if ("erro" in r) return r;
   } else {
     const { data, error } = await supabase.from("produtos").insert(linha).select("id").single();
     if (error) return { erro: `Não foi possível criar: ${error.message}` };
