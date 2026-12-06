@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Controle",
-    short_name: "Controle",
+    name: "Roblox",
+    short_name: "Roblox",
     description: "Vendas, estoque, contas e cultivo num lugar só.",
     start_url: "/",
     display: "standalone",
@@ -11,6 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0b0d10",
     lang: "pt-BR",
     icons: [
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
   };

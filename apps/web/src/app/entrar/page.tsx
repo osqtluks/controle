@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { situacaoAcesso } from "@/modules/acesso/dados";
 import { Entrar } from "@/modules/acesso/componentes/entrar";
 
-export const metadata: Metadata = { title: "Liberar aparelho" };
+export const metadata: Metadata = { title: { absolute: "Liberar aparelho" } };
 
 async function Conteudo({ searchParams }: { searchParams: Promise<{ volta?: string }> }) {
   await connection();

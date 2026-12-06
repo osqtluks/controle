@@ -8,9 +8,11 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Controle", template: "%s · Controle" },
+  // Disfarce: todas as abas e o app instalado se chamam "Roblox" (a tela de entrar fica neutra).
+  title: { default: "Roblox", template: "Roblox" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", type: "image/png", sizes: "192x192" }] },
   description: "Vendas, estoque, contas e cultivo num lugar só.",
-  appleWebApp: { capable: true, title: "Controle", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Roblox", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

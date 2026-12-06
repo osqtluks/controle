@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
       tag: d.tag,
       renotify: true,
       requireInteraction: true,
-      icon: "/icon.svg",
+      icon: "/icon-192.png",
       badge: "/icon.svg",
       data: { url: d.url || "/" },
     }),

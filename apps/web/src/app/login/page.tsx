@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { FormLogin } from "./form";
 
-export const metadata: Metadata = { title: "Entrar" };
+// Título neutro de propósito: uma tela de senha com nome de marca é marcada como golpe pelo navegador.
+export const metadata: Metadata = { title: { absolute: "Entrar" } };
 
 export default function Login() {
   return (
