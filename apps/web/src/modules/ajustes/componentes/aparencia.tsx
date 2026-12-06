@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { DialogoSenha } from "@/modules/acesso/componentes/dialogo-senha";
 import { cn } from "@/lib/cn";
 import { APARENCIA_PADRAO, lerAparencia, salvarAparencia, type Aparencia, type Densidade } from "@/lib/aparencia";
 import { Interruptor, LinhaAjuste, Pilulas } from "./controles";
@@ -41,9 +43,22 @@ export function AjustesAparencia() {
     <div className="divide-y divide-line">
       <LinhaAjuste
         titulo="Modo discreto"
-        descricao="Borra valores e números na tela, para quando tem alguém olhando. Passe o mouse ou toque no número para ver. Também liga e desliga com Alt + D."
+        descricao="Borra a tela para quando tem alguém olhando. No PC, passe o mouse para ver; liga e desliga com Alt + D. No celular, use o olhinho (pede a senha rápida para mostrar)."
       >
         <Interruptor rotulo="Modo discreto" ligado={a.discreto} onMudar={(v) => mudar({ discreto: v })} />
+      </LinhaAjuste>
+      <LinhaAjuste titulo="O que borrar" descricao="Blocos inteiros borra cada card/tabela de uma vez.">
+        <Pilulas
+          rotulo="O que borrar"
+          valor={a.alvo}
+          onMudar={(v) => mudar({ alvo: v })}
+          opcoes={[
+            { v: "numeros", r: "Só números" },
+            { v: "textos", r: "Só textos" },
+            { v: "ambos", r: "Números e textos" },
+            { v: "blocos", r: "Blocos inteiros" },
+          ]}
+        />
       </LinhaAjuste>
       <LinhaAjuste titulo="Tema" descricao="Automático segue o celular ou o computador (claro de dia, escuro à noite, se estiver configurado assim).">
         <Pilulas
@@ -124,4 +139,43 @@ export function AtalhoDiscreto() {
     return () => window.removeEventListener("keydown", tecla);
   }, []);
   return null;
+}
+
+/**
+ * Celular: olhinho flutuante. Aberto = mostrando; fechado = escondido (modo discreto).
+ * Para MOSTRAR pede a senha rápida (camada extra no celular); para esconder, é só tocar.
+ */
+export function OlhoDiscreto() {
+  const [discreto, setDiscreto] = useState(false);
+  const [pedindo, setPedindo] = useState(false);
+  useEffect(() => {
+    const ler = () => setDiscreto(lerAparencia().discreto);
+    ler();
+    window.addEventListener("ct-aparencia", ler);
+    window.addEventListener("storage", ler);
+    return () => {
+      window.removeEventListener("ct-aparencia", ler);
+      window.removeEventListener("storage", ler);
+    };
+  }, []);
+  const mostrar = () => {
+    setPedindo(false);
+    salvarAparencia({ ...lerAparencia(), discreto: false });
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => (discreto ? setPedindo(true) : salvarAparencia({ ...lerAparencia(), discreto: true }))}
+        aria-label={discreto ? "Mostrar os números" : "Esconder os números"}
+        className={cn(
+          "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 z-30 grid size-11 place-items-center rounded-full border shadow-lg backdrop-blur md:hidden",
+          discreto ? "border-line bg-panel/90 text-muted" : "border-accent/40 bg-panel/90 text-accent",
+        )}
+      >
+        {discreto ? <EyeOff size={19} /> : <Eye size={19} />}
+      </button>
+      {pedindo && <DialogoSenha motivo="Senha rápida para mostrar os números" aoLiberar={mostrar} aoFechar={() => setPedindo(false)} />}
+    </>
+  );
 }

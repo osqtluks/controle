@@ -55,17 +55,19 @@
   color-scheme: light;
 }
 
-/* Modo discreto: borra números/valores; passar o mouse ou tocar mostra. */
-html.discreto .tabular-nums,
-html.discreto [data-valor] {
+/* Modo discreto: borra números, textos, os dois, ou blocos inteiros (html[data-discreto]).
+   No PC, passar o mouse mostra; no celular só o olhinho (com a senha rápida) mostra. */
+html.discreto:not([data-discreto="textos"]):not([data-discreto="blocos"]) :is(.tabular-nums, [data-valor]),
+html.discreto:is([data-discreto="textos"], [data-discreto="ambos"])
+  main :is(h1, h2, h3, h4, p, li, td, th, dt, dd, label, summary, a, span, strong, em, small):not(.tabular-nums, [data-valor]):not(:has(.tabular-nums, [data-valor])),
+html.discreto[data-discreto="blocos"] main :is(.bg-card, table, section):not(:is(.bg-card, table, section) *) {
   filter: blur(7px);
   transition: filter 0.15s;
 }
-html.discreto .tabular-nums:hover,
-html.discreto .tabular-nums:active,
-html.discreto [data-valor]:hover,
-html.discreto [data-valor]:active {
-  filter: none;
+@media (hover: hover) {
+  html.discreto :is(.tabular-nums, [data-valor], h1, h2, h3, h4, p, li, td, th, dt, dd, label, summary, a, span, strong, em, small, .bg-card, table, section):hover {
+    filter: none;
+  }
 }
 
 @theme inline {

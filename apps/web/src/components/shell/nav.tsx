@@ -20,7 +20,16 @@ export function SidebarView({ pathname }: { pathname: string }) {
   return (
     <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-line bg-panel px-3 py-5">
       <div className="px-3 pb-6 text-lg font-semibold tracking-tight">
-        Controle<span className="text-accent">.</span>
+        AM420N
+        <button
+          type="button"
+          aria-label="."
+          onClick={() => window.dispatchEvent(new Event("ct-panico-alternar"))}
+          className="mx-px inline-block cursor-default text-accent outline-none"
+        >
+          .
+        </button>
+        IA
       </div>
       <nav className="flex flex-col gap-0.5">
         {MODULOS.map((m) => {
@@ -30,6 +39,7 @@ export function SidebarView({ pathname }: { pathname: string }) {
             <Link
               key={m.slug}
               href={h}
+              data-mod={m.slug || "painel"}
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-hover hover:text-fg",
                 ativo(pathname, h) && "bg-hover text-fg font-medium",
@@ -62,7 +72,7 @@ export function BottomNav() {
 export function BottomNavView({ pathname }: { pathname: string }) {
   const itens = NO_CELULAR.map((s) => MODULOS.find((m) => m.slug === s)!);
   return (
-    <nav className="md:hidden fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav className="md:hidden fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       {itens.map((m) => {
         const h = href(m);
         const Icon = m.icon;
@@ -70,8 +80,9 @@ export function BottomNavView({ pathname }: { pathname: string }) {
           <Link
             key={m.slug}
             href={h}
+            data-mod={m.slug || "painel"}
             className={cn(
-              "flex flex-col items-center gap-1 py-2.5 text-[11px] text-muted",
+              "flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] text-muted",
               ativo(pathname, h) && "text-accent",
             )}
           >

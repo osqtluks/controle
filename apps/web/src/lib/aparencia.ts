@@ -11,9 +11,14 @@ export interface Aparencia {
   tema: Tema;
   /** Borra valores e números na tela (tocar/passar o mouse mostra). */
   discreto: boolean;
+  /** O que o modo discreto borra. */
+  alvo: AlvoDiscreto;
 }
 
-export const APARENCIA_PADRAO: Aparencia = { densidade: "padrao", tema: "auto", discreto: false };
+export type AlvoDiscreto = "numeros" | "textos" | "ambos" | "blocos";
+const ALVOS: AlvoDiscreto[] = ["numeros", "textos", "ambos", "blocos"];
+
+export const APARENCIA_PADRAO: Aparencia = { densidade: "padrao", tema: "auto", discreto: false, alvo: "numeros" };
 export const CHAVE_APARENCIA = "ct-aparencia";
 
 /** Tamanho da fonte raiz: tudo no Tailwind é em rem, então a tela inteira escala junto. */
@@ -26,6 +31,7 @@ export function lerAparencia(): Aparencia {
       densidade: bruto.densidade && bruto.densidade in ESCALA ? bruto.densidade : "padrao",
       tema: bruto.tema === "escuro" || bruto.tema === "claro" ? bruto.tema : "auto",
       discreto: bruto.discreto === true,
+      alvo: bruto.alvo && ALVOS.includes(bruto.alvo) ? bruto.alvo : "numeros",
     };
   } catch {
     return APARENCIA_PADRAO;
@@ -38,6 +44,7 @@ export function aplicarAparencia(a: Aparencia) {
   if (a.tema === "auto") delete html.dataset.tema;
   else html.dataset.tema = a.tema;
   html.classList.toggle("discreto", a.discreto);
+  html.dataset.discreto = a.alvo;
 }
 
 export function salvarAparencia(a: Aparencia) {
@@ -47,4 +54,4 @@ export function salvarAparencia(a: Aparencia) {
 }
 
 /** Roda no <head> antes da pintura (sem "piscar" no tamanho/tema errado). Mesma lógica de aplicarAparencia. */
-export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_APARENCIA)})||"{}");var e=${JSON.stringify(ESCALA)};var h=document.documentElement;if(e[a.densidade])h.style.fontSize=e[a.densidade];if(a.tema==="escuro"||a.tema==="claro")h.dataset.tema=a.tema;if(a.discreto===true)h.classList.add("discreto");}catch(_){}})();`;
+export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_APARENCIA)})||"{}");var e=${JSON.stringify(ESCALA)};var h=document.documentElement;if(e[a.densidade])h.style.fontSize=e[a.densidade];if(a.tema==="escuro"||a.tema==="claro")h.dataset.tema=a.tema;if(a.discreto===true)h.classList.add("discreto");if(a.alvo)h.dataset.discreto=a.alvo;}catch(_){}})();`;

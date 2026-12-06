@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { SCRIPT_APARENCIA } from "@/lib/aparencia";
+import { SCRIPT_PANICO } from "@/lib/panico";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_APARENCIA }} />
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_PANICO }} />
       </head>
       <body className="flex min-h-full font-sans">{children}</body>
     </html>

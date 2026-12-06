@@ -10,6 +10,7 @@ import { sairDeTodos } from "@/modules/ajustes/acoes";
 import { contaAtual, lerAvisosCompletos, lerRegras, ultimoBackup, usoArmazenamento } from "@/modules/ajustes/dados";
 import { AjustesRegras } from "@/modules/ajustes/componentes/regras";
 import { AjustesAparencia } from "@/modules/ajustes/componentes/aparencia";
+import { AjustesPanico } from "@/modules/ajustes/componentes/panico";
 import { AjustesArmazenamento } from "@/modules/ajustes/componentes/armazenamento";
 import { AjustesAvisos } from "@/modules/ajustes/componentes/avisos";
 import { LinhaAjuste } from "@/modules/ajustes/componentes/controles";
@@ -73,6 +74,10 @@ export default function AjustesPage() {
 
       <Secao titulo="Aparência">
         <AjustesAparencia />
+      </Secao>
+
+      <Secao titulo="Modo pânico">
+        <AjustesPanico />
       </Secao>
 
       <Secao titulo="Avisos">

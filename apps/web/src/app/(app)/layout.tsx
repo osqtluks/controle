@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { Toaster } from "sonner";
 import { BottomNav, BottomNavView, Sidebar, SidebarView } from "@/components/shell/nav";
 import { SoltarImagem } from "@/components/soltar-imagem";
-import { AtalhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
+import { AtalhoDiscreto, OlhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
+import { Panico } from "@/modules/ajustes/componentes/panico";
 import { BarraSessao } from "@/modules/sessoes/componentes/barra-sessao";
 import { GuardaAcesso } from "@/modules/acesso/componentes/guarda-servidor";
 import { RascunhosFormularios } from "@/modules/rascunhos/componentes/rascunhos-formularios";
@@ -28,6 +29,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       {/* Avisos (ex.: "foi para a Lixeira · Desfazer"); no celular, acima da barra inferior. */}
       <AtalhoDiscreto />
+      {/* Celular: olhinho que mostra/esconde os números (mostrar pede a senha rápida). */}
+      <OlhoDiscreto />
+      {/* Modo pânico: atalho, pontinho do nome e botão escondido. */}
+      <Suspense fallback={null}>
+        <Panico />
+      </Suspense>
       {/* Arrastar/colar imagem em qualquer página com campo de foto. */}
       <SoltarImagem />
       {/* Senha rápida: tranca ao abrir e depois de um tempo parado. */}
