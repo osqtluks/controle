@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -417,6 +417,31 @@ begin
   r := r || jsonb_build_object('t', 'corrigir valor pago sem mexer nas vendas feitas', 'ok',
     (select custo_cents from vendas where id = vjv) = 0 and (select custo_cents from vendas where id = vjn) = 5000
     and (select custo_estoque_cents from produtos_estoque where id = pjn) = 288000);
+
+  -- ── entrada no fiado: 1ª parcela paga na hora, o resto dividido ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Entrada', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pen;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (o, pen, 2000, 20000, 'avista', current_date - 3);
+  ven1 := registrar_venda_unica(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', hsp + 15, 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pen, 500, 50000)),
+        'plano', jsonb_build_object('intervalo', 'quinzenal', 'primeiro', hsp + 15, 'vezes', 2),
+        'entrada', jsonb_build_object('valor_cents', 20000, 'forma', 'dinheiro')), gen_random_uuid());
+  r := r || jsonb_build_object('t', 'entrada no fiado: paga na hora e as parcelas dividem só o resto', 'ok',
+    (select array_agg(ps.valor_cents::text || '@' || (ps.vencimento_original - hsp) || '/' || ps.restante_cents order by ps.numero)
+       from parcelas_saldo ps join contas c on c.id = ps.conta_id where c.venda_id = ven1) = array['20000@0/0','15000@15/15000','15000@30/15000']
+    and (select total_cents from vendas where id = ven1) = 50000
+    and (select vencimento from vendas where id = ven1) = hsp + 15
+    and (select forma from pagamentos pg join contas c on c.id = pg.conta_id where c.venda_id = ven1) = 'dinheiro');
+  ven2 := registrar_venda_unica(jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', hsp + 10, 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pen, 500, 50000)),
+        'entrada', jsonb_build_object('valor_cents', 10000, 'forma', 'pix')), gen_random_uuid());
+  r := r || jsonb_build_object('t', 'entrada com o resto numa data só', 'ok',
+    (select array_agg(ps.valor_cents::text || '@' || (ps.vencimento_original - hsp) || '/' || ps.restante_cents order by ps.numero)
+       from parcelas_saldo ps join contas c on c.id = ps.conta_id where c.venda_id = ven2) = array['10000@0/0','40000@10/40000']);
+  t := pg_temp.erro(format('select registrar_venda_unica(%L::jsonb, gen_random_uuid())', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', hsp + 10,
+        'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pen, 100, 10000)),
+        'entrada', jsonb_build_object('valor_cents', 10000, 'forma', 'pix'))));
+  r := r || jsonb_build_object('t', 'entrada igual ao total é recusada (use Recebi agora)', 'ok', t like '%menor que o total%', 'msg', t);
 
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),

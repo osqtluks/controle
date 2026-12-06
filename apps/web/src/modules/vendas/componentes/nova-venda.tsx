@@ -23,9 +23,10 @@ import {
   type ItemCalculado,
   type SaldoDeLote,
   DG_POR_GRAMA,
+  dgToGrams,
 } from "@ct/core";
 import { Campo, Input, Textarea } from "@/components/ui/form";
-import { PlanoPagamento, REGRA_INICIAL, regraParaEnvio, type RegraPlano } from "@/components/plano-pagamento";
+import { entradaParaEnvio, PlanoPagamento, REGRA_INICIAL, regraParaEnvio, type RegraPlano } from "@/components/plano-pagamento";
 import { cn } from "@/lib/cn";
 import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
@@ -55,6 +56,7 @@ type Calculo =
   | ({ ok: true; dg: number; custo: number; semEstoque: boolean } & ItemCalculado)
   | { ok: false; erro: "quantidade" | "desconto" };
 
+/** Atalhos de quantidade quando o produto não tem faixas (normalmente vêm das faixas dele: 3 g, 6 g, 12 g…). */
 const ATALHOS = ["1", "3,5", "5", "10", "30"];
 
 /** Preço pela tabela + custo EXATO pelos lotes que vão sair (mais antigos primeiro). */
@@ -107,6 +109,7 @@ function LinhaItem({
   remover: () => void;
 }) {
   const faixas = ordenarFaixas(tabelaDe(p));
+  const atalhos = faixas.length ? faixas.map((f) => String(dgToGrams(f.minDg)).replace(".", ",")) : ATALHOS;
   const fat = c?.ok ? c.totalCents - rateio : 0;
   const lucro = c?.ok ? fat - c.custo : 0;
 
@@ -134,8 +137,8 @@ function LinhaItem({
             className={cn(c?.ok && c.semEstoque && "border-red-500")}
           />
         </Campo>
-        <div className="flex gap-1 pb-0.5">
-          {ATALHOS.map((a) => (
+        <div className="flex flex-wrap justify-end gap-1 pb-0.5">
+          {atalhos.map((a) => (
             <button
               key={a}
               type="button"
@@ -517,6 +520,7 @@ export function NovaVenda({
         pagamento,
         vencimento: regra.data || null,
         plano: pagamento === "fiado" ? regraParaEnvio(regra) : null,
+        entrada: pagamento === "fiado" && !inicial ? entradaParaEnvio(regra) : null,
         observacoes: obs,
         itens: linhas.map((l) => ({ produto_id: l.produto_id, quantidade: l.quantidade, desconto: l.desconto })),
         tipo: especialBps !== null ? "colaborador" : "normal",
@@ -705,7 +709,7 @@ export function NovaVenda({
               </button>
             ))}
           </div>
-          {pagamento === "fiado" && <PlanoPagamento regra={regra} mudar={setRegra} total={total + freteCents} />}
+          {pagamento === "fiado" && <PlanoPagamento regra={regra} mudar={setRegra} total={total + freteCents} comEntrada={!inicial} />}
           <Campo rotulo="Quando foi a venda">
             <Input type="date" value={dia} max={hojeISO()} onChange={(e) => setDia(e.target.value)} />
           </Campo>

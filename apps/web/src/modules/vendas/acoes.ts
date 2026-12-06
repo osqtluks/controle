@@ -19,6 +19,8 @@ export interface NovaVenda {
   vencimento: string | null;
   /** Fiado aos poucos: o banco monta as parcelas com o total real. Null = paga tudo em `vencimento`. */
   plano?: { intervalo: "semanal" | "quinzenal" | "mensal"; primeiro: string; vezes?: number; por_vez_cents?: number } | null;
+  /** Fiado com entrada: parte paga na hora (vira a 1ª parcela, já paga); as parcelas dividem o resto. */
+  entrada?: { valor_cents: number; forma: "pix" | "dinheiro" | "cartao" | "transferencia" | "outro" } | null;
   observacoes: string;
   itens: { produto_id: string; quantidade: string; desconto: DescontoDigitado }[];
   /** Desconto da venda toda: código de cupom ou % digitada. */
@@ -169,6 +171,12 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     if (pl.por_vez_cents == null && !(Number.isInteger(pl.vezes) && pl.vezes! >= 1 && pl.vezes! <= 120)) return { erro: "Número de parcelas inválido (1 a 120)." };
     if (pl.por_vez_cents != null && !(Number.isSafeInteger(pl.por_vez_cents) && pl.por_vez_cents > 0)) return { erro: "Valor por vez inválido." };
   }
+  const entrada = v.pagamento === "fiado" && !v.corrige && v.entrada && v.entrada.valor_cents > 0 ? v.entrada : null;
+  if (entrada) {
+    if (!Number.isSafeInteger(entrada.valor_cents)) return { erro: "Entrada inválida." };
+    if (!["pix", "dinheiro", "cartao", "transferencia", "outro"].includes(entrada.forma)) return { erro: "Forma da entrada inválida." };
+    if (!v.plano && !v.vencimento) return { erro: "Diga quando ele paga o resto." };
+  }
   let quando: string | null = null;
   if (v.data) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.data)) return { erro: "Data da venda inválida." };
@@ -184,6 +192,7 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     pagamento: v.pagamento,
     vencimento: v.pagamento === "fiado" ? v.vencimento || null : null,
     plano: v.pagamento === "fiado" && v.plano ? v.plano : null,
+    entrada,
     observacoes: v.observacoes.trim() || null,
     desconto_geral: geral,
     desconto_motivo: geral.tipo === "percent" ? (v.motivoDesconto ?? null) : null,
