@@ -185,7 +185,8 @@ export function PainelFinancas({
   categorias: Categoria[];
   lancamentos: LancamentoLinha[];
   hoje: string;
-  lucroNegocioMes: number;
+  /** null = modo pânico (o cartão do negócio some). */
+  lucroNegocioMes: number | null;
 }) {
   const [preset, setPreset] = useState<Preset>("mes");
   const [editCarteira, setEditCarteira] = useState<Carteira | "nova" | null>(null);
@@ -316,6 +317,7 @@ export function PainelFinancas({
           <h2 className="mb-3 font-medium">Lançar</h2>
           <FormLancamento carteiras={carteiras} categorias={categorias} hoje={hoje} />
         </section>
+        {lucroNegocioMes !== null && (
         <section className="rounded-xl border border-line bg-card p-4 text-sm">
           <div className="text-[11px] text-faint">Lucro do negócio neste mês (vendas)</div>
           <div className={cn("text-lg font-semibold tabular-nums", lucroNegocioMes < 0 ? "text-red-400" : "text-emerald-300")}>{formatLucro(lucroNegocioMes)}</div>
@@ -323,6 +325,7 @@ export function PainelFinancas({
             O negócio fica separado. Quando tirar dinheiro dele para você, lance uma entrada na categoria {retirada ? `"${retirada.emoji} ${retirada.nome}"` : "de retirada"}.
           </p>
         </section>
+        )}
       </aside>
     </div>
   );

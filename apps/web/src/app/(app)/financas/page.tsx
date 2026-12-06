@@ -9,14 +9,17 @@ import { hojeISO } from "@/lib/datas";
 import { dadosFinancas } from "@/modules/financas/dados";
 import { PainelFinancas } from "@/modules/financas/componentes/painel-financas";
 import { vendasDoPeriodo } from "@/modules/relatorios/dados";
+import { emPanico } from "@/lib/panico-servidor";
 
 export const metadata: Metadata = { title: "Finanças" };
 
 async function Conteudo() {
   await connection();
   const hoje = hojeISO();
-  const [d, vendas] = await Promise.all([dadosFinancas(), vendasDoPeriodo(`${hoje.slice(0, 7)}-01`, hoje)]);
-  return <PainelFinancas {...d} hoje={hoje} lucroNegocioMes={resumir(vendas).lucroCents} />;
+  // Modo pânico: nada do negócio aqui (nem é calculado).
+  const panico = await emPanico();
+  const [d, vendas] = await Promise.all([dadosFinancas(), panico ? null : vendasDoPeriodo(`${hoje.slice(0, 7)}-01`, hoje)]);
+  return <PainelFinancas {...d} hoje={hoje} lucroNegocioMes={vendas ? resumir(vendas).lucroCents : null} />;
 }
 
 export default function FinancasPage() {

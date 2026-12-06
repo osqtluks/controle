@@ -1,4 +1,5 @@
 import "server-only";
+import { moduloEscondido } from "@/lib/panico-servidor";
 import {
   bonusIndicacao,
   brindeDoMes,
@@ -23,7 +24,14 @@ export async function listarPessoas(filtro?: "fornecedores" | "clientes"): Promi
   if (filtro === "clientes") q = q.in("tipo", ["cliente", "ambos"]);
   const { data, error } = await q;
   if (error) throw new Error(`Não foi possível carregar as pessoas: ${error.message}`);
-  return (data ?? []) as Pessoa[];
+  const todas = (data ?? []) as Pessoa[];
+  // Modo pânico com Pessoas escondido: nos seletores só aparece quem está em conta pessoal (e "Eu").
+  if (await moduloEscondido("pessoas")) {
+    const { data: pessoais } = await supabase.from("contas").select("pessoa_id").eq("panico", false).not("pessoa_id", "is", null);
+    const ok = new Set((pessoais ?? []).map((x) => x.pessoa_id as string));
+    return todas.filter((p) => ok.has(p.id) || (p as Pessoa & { sou_eu?: boolean }).sou_eu);
+  }
+  return todas;
 }
 
 /** Pessoas "no gelo" (arquivadas, não excluídas). */

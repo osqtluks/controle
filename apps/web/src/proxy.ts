@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 import { descreverAparelho } from "@/modules/acesso/tipos";
+import { lerCookiePanico, rotaEscondida } from "@/lib/panico-cookie";
+import { MODULOS, href } from "@/modules/registry";
 
 const PUBLICAS = ["/login"];
 /** Telas de liberar o aparelho (QR / senha rápida): logado, mas ainda sem acesso aos dados. */
@@ -39,6 +41,18 @@ export async function proxy(request: NextRequest) {
   if (logado && publica) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
+    return NextResponse.redirect(url);
+  }
+
+  // Modo pânico ligado neste aparelho: telas dos módulos escondidos (e o backup, que leva tudo) não abrem.
+  const pan = lerCookiePanico(request.cookies.get("ct_panico")?.value);
+  if (logado && pan.ativo && (rotaEscondida(pathname, pan.somem) || pathname.startsWith("/api/backup"))) {
+    const internoP = request.headers.has("rsc") || request.headers.has("next-router-prefetch") || request.nextUrl.searchParams.has("_rsc");
+    if (internoP || request.method !== "GET" || pathname.startsWith("/api/")) return new NextResponse(null, { status: 404 });
+    const fica = MODULOS.find((m) => m.pronto && !pan.somem.has(m.slug));
+    const url = request.nextUrl.clone();
+    url.pathname = fica ? href(fica) : "/configuracoes";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

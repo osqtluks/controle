@@ -1,5 +1,6 @@
 import "server-only";
-import { emPanico } from "@/lib/panico-servidor";
+import { emPanico, situacaoPanico } from "@/lib/panico-servidor";
+import { rotaEscondida } from "@/lib/panico-cookie";
 import { aniversarioNoAno, formatBRL, ocorrencias, perfilCliente, somarDias, type Repeticao } from "@ct/core";
 import { FUSO } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
@@ -168,5 +169,15 @@ export async function eventosDoPeriodo(de: string, ate: string, hoje: string): P
   for (const [d, x] of porDia)
     out.push({ id: `vd-${d}`, data: d, camada: "vendas", titulo: `${x.n} venda(s)`, detalhe: formatBRL(x.total), link: "/vendas", feito: true });
 
-  return out.sort((a, b) => (a.data + (a.hora ?? "00:00")).localeCompare(b.data + (b.hora ?? "00:00")));
+  // Modo pânico: some tudo que é de um módulo escondido (pela camada e pelo link de cada item).
+  const pan = await situacaoPanico();
+  const DONO: Partial<Record<EventoAgenda["camada"], string>> = { receber: "contas", pagar: "contas", entrega: "entregas", aniversario: "pessoas", previsao: "pessoas", vendas: "vendas" };
+  const visiveis = pan.ativo
+    ? out.filter((e) => {
+        const dono = DONO[e.camada];
+        if (dono && pan.somem.has(dono)) return false;
+        return !(e.link && rotaEscondida(e.link.split(/[?#]/)[0]!, pan.somem));
+      })
+    : out;
+  return visiveis.sort((a, b) => (a.data + (a.hora ?? "00:00")).localeCompare(b.data + (b.hora ?? "00:00")));
 }

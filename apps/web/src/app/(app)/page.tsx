@@ -8,7 +8,7 @@ import { listarProdutos } from "@/modules/produtos/dados";
 import { limitesDe } from "@/modules/produtos/tipos";
 import { FUSO, hojeISO } from "@/lib/datas";
 import { contasAbertas, parcelasDasContas } from "@/modules/contas/dados";
-import { emPanico } from "@/lib/panico-servidor";
+import { situacaoPanico } from "@/lib/panico-servidor";
 import { ListaAtencao, type ParcelaAtencao } from "@/modules/contas/componentes/atencao";
 import { totaisDesde } from "@/modules/vendas/dados";
 import { listarConsumos } from "@/modules/consumo/dados";
@@ -284,8 +284,10 @@ const ATALHOS = [
   ["/financas#lancar", Wallet, "Registrar finanças"],
 ] as const;
 
-/** Modo pânico: nada de vendas/estoque; só os atalhos pessoais, lembretes e as contas pessoais. */
-function PainelPanico() {
+/** Modo pânico: nada de vendas/estoque; só os atalhos pessoais, lembretes e as contas pessoais
+ * (e cada pedaço só se o módulo dele ficou visível). */
+function PainelPanico({ somem }: { somem: Set<string> }) {
+  const fica = (m: string) => !somem.has(m);
   return (
     <>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
@@ -299,22 +301,29 @@ function PainelPanico() {
           </Link>
         ))}
       </div>
-      <Suspense fallback={null}>
-        <LembretesHoje />
-      </Suspense>
-      <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border border-line bg-card" />}>
-        <Atencao />
-      </Suspense>
-      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl border border-line bg-card" />}>
-        <SoContas />
-      </Suspense>
+      {fica("calendario") && (
+        <Suspense fallback={null}>
+          <LembretesHoje />
+        </Suspense>
+      )}
+      {fica("contas") && (
+        <>
+          <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border border-line bg-card" />}>
+            <Atencao />
+          </Suspense>
+          <Suspense fallback={<div className="h-24 animate-pulse rounded-xl border border-line bg-card" />}>
+            <SoContas />
+          </Suspense>
+        </>
+      )}
       <Modulos />
     </>
   );
 }
 
 async function CorpoPainel() {
-  if (await emPanico()) return <PainelPanico />;
+  const pan = await situacaoPanico();
+  if (pan.ativo) return <PainelPanico somem={pan.somem} />;
   return (
     <>
       {/* Atalhos do dia a dia. */}
