@@ -483,7 +483,7 @@ begin
   va1 := registrar_venda(jsonb_build_object('pagamento', 'fiado', 'vencimento', current_date + 7, 'data', (now() - interval '5 days'),
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pcv, 300, 30000))));
   r := r || jsonb_build_object('t', 'conta de venda com data passada começa no dia da venda', 'ok',
-    (select data_negocio from contas where venda_id = va1) = (now() - interval '5 days')::date);
+    (select data_negocio from contas where venda_id = va1) = ((now() - interval '5 days') at time zone 'America/Sao_Paulo')::date);
   perform registrar_pagamento((select id from contas where venda_id = va1), 10000, current_date - 2, 'pix', null);
   va2 := substituir_venda(va1, jsonb_build_object('pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pcv, 200, 20000))), kcv);
