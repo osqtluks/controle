@@ -11,12 +11,14 @@ import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 import { centsParaTexto } from "@/modules/produtos/componentes/campos-preco";
 import { criarConta } from "../acoes";
+import { SeletorPanico } from "./seletor-panico";
 
 export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const hoje = hojeISO();
   const [tipo, setTipo] = useState<"receber" | "pagar">("receber");
+  const [panico, setPanico] = useState(true);
   const [pessoa, setPessoa] = useState<string | null>(null);
   /** Nome digitado em "+ Novo…" sem clicar em Criar: cadastra ao salvar. */
   const [novoNome, setNovoNome] = useState("");
@@ -92,6 +94,7 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
         primeiro,
         intervalo,
         data_negocio: negocio === hoje ? "" : negocio,
+        panico,
         ajustadas: ajustado || dividir === "valor" ? linhas.map((l) => ({ valor: l.valor, vencimento: l.vencimento })) : undefined,
       });
       if ("erro" in r) return setErro(r.erro);
@@ -242,6 +245,9 @@ export function FormConta({ pessoas }: { pessoas: OpcaoFornecedor[] }) {
       </section>
 
       <section className="rounded-xl border border-line bg-card p-4">
+        <Campo rotulo="Modo pânico" dica="Negócio some quando o modo pânico estiver ligado; pessoal continua aparecendo.">
+          <SeletorPanico valor={panico} mudar={setPanico} />
+        </Campo>
         <Campo rotulo="Observações">
           <Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
         </Campo>

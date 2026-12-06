@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Campo, Input, Textarea } from "@/components/ui/form";
 import { hojeISO } from "@/lib/datas";
 import { editarConta } from "../acoes";
+import { SeletorPanico } from "./seletor-panico";
 
 /** Editar descrição, observações e a data do negócio (ex.: fiado de 14 dias atrás registrado hoje). */
 export function EditarConta({
@@ -14,22 +15,25 @@ export function EditarConta({
   observacoes,
   dataNegocio,
   registradaEm,
+  panico = true,
 }: {
   contaId: string;
   descricao: string;
   observacoes: string | null;
   dataNegocio: string | null;
   registradaEm: string;
+  panico?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [d, setD] = useState(descricao);
   const [o, setO] = useState(observacoes ?? "");
   const [n, setN] = useState(dataNegocio ?? registradaEm);
+  const [pn, setPn] = useState(panico);
   const [pendente, iniciar] = useTransition();
 
   function salvar() {
     iniciar(async () => {
-      const r = await editarConta(contaId, { descricao: d, observacoes: o, data_negocio: n === registradaEm && !dataNegocio ? "" : n });
+      const r = await editarConta(contaId, { descricao: d, observacoes: o, data_negocio: n === registradaEm && !dataNegocio ? "" : n, panico: pn });
       if ("erro" in r) return void toast.error(r.erro);
       setAberto(false);
       toast.success("Conta atualizada (fica no histórico).", {
@@ -37,7 +41,7 @@ export function EditarConta({
         action: {
           label: "Desfazer",
           onClick: () =>
-            void editarConta(contaId, { descricao, observacoes: observacoes ?? "", data_negocio: dataNegocio ?? "" }).then(
+            void editarConta(contaId, { descricao, observacoes: observacoes ?? "", data_negocio: dataNegocio ?? "", panico }).then(
               (x) => "erro" in x && toast.error(x.erro),
             ),
         },
@@ -68,6 +72,9 @@ export function EditarConta({
         </Campo>
         <Campo rotulo="Observações">
           <Textarea rows={3} value={o} onChange={(e) => setO(e.target.value)} />
+        </Campo>
+        <Campo rotulo="Modo pânico">
+          <SeletorPanico valor={pn} mudar={setPn} />
         </Campo>
         <p className="text-[11px] text-faint">Valores e vencimentos: use Remarcar nas parcelas e Registrar pagamento.</p>
         <div className="flex justify-end gap-2">

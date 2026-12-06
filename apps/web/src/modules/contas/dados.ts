@@ -1,15 +1,18 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { idsArquivados } from "@/modules/arquivo/dados";
+import { emPanico } from "@/lib/panico-servidor";
 import type { Conta, EventoConta, Pagamento, Parcela } from "./tipos";
 
-/** contas_saldo não tem as colunas novas de contas: junta a data do negócio aqui. */
+/** contas_saldo não tem as colunas novas de contas: junta a data do negócio e o "some no pânico" aqui. */
 async function comDataNegocio<T extends Conta>(contas: T[]): Promise<T[]> {
   if (!contas.length) return contas;
   const supabase = await createClient();
-  const { data } = await supabase.from("contas").select("id, data_negocio").not("data_negocio", "is", null);
-  const m = new Map((data ?? []).map((x) => [x.id as string, x.data_negocio as string]));
-  return contas.map((c) => ({ ...c, data_negocio: m.get(c.id) ?? null }));
+  const { data } = await supabase.from("contas").select("id, data_negocio, panico");
+  const m = new Map((data ?? []).map((x) => [x.id as string, x as { data_negocio: string | null; panico: boolean }]));
+  const xs = contas.map((c) => ({ ...c, data_negocio: m.get(c.id)?.data_negocio ?? null, panico: m.get(c.id)?.panico ?? true }));
+  // Modo pânico ligado neste aparelho: as de negócio nem saem do servidor.
+  return (await emPanico()) ? xs.filter((c) => !c.panico) : xs;
 }
 
 /** Contas quitadas/canceladas guardadas no Arquivo ficam de fora da lista. */
@@ -33,8 +36,10 @@ export async function obterConta(id: string) {
   ]);
   for (const r of [c, p, pg, ev]) if (r.error) throw new Error(r.error.message);
   if (!c.data) return null;
+  const conta = (await comDataNegocio([c.data as Conta]))[0];
+  if (!conta) return null;
   return {
-    conta: (await comDataNegocio([c.data as Conta]))[0]!,
+    conta,
     parcelas: (p.data ?? []) as Parcela[],
     pagamentos: (pg.data ?? []) as Pagamento[],
     eventos: (ev.data ?? []) as EventoConta[],

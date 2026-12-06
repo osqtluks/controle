@@ -75,7 +75,8 @@ export function Panico() {
       if (!a.discreto) salvarAparencia({ ...a, discreto: true });
     }
     definirPanicoAtivo(true);
-  }, []);
+    router.refresh(); // o servidor manda de novo, já sem as coisas de negócio
+  }, [router]);
   const sairDeVez = useCallback(() => {
     setPedindo(false);
     definirPanicoAtivo(false);
@@ -85,7 +86,8 @@ export function Panico() {
       const a = lerAparencia();
       if (a.discreto !== (antes === "1")) salvarAparencia({ ...a, discreto: antes === "1" });
     }
-  }, []);
+    router.refresh();
+  }, [router]);
   const alternar = useCallback(() => {
     if (!panicoAtivo()) return entrar();
     if (lerPanico().senhaParaSair) setPedindo(true);

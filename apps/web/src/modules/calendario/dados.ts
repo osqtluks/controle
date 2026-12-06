@@ -1,4 +1,5 @@
 import "server-only";
+import { emPanico } from "@/lib/panico-servidor";
 import { aniversarioNoAno, formatBRL, ocorrencias, perfilCliente, somarDias, type Repeticao } from "@ct/core";
 import { FUSO } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
@@ -60,12 +61,13 @@ export async function eventosDoPeriodo(de: string, ate: string, hoje: string): P
   if (ps.length) {
     const { data: contas } = await sb
       .from("contas")
-      .select("id, numero, tipo, descricao, cancelada_em, pessoa:pessoas(nome)")
+      .select("id, numero, tipo, descricao, cancelada_em, panico, pessoa:pessoas(nome)")
       .in("id", [...new Set(ps.map((p) => p.conta_id))]);
-    const porId = new Map(((contas ?? []) as unknown as { id: string; numero: number; tipo: "receber" | "pagar"; descricao: string; cancelada_em: string | null; pessoa: { nome: string } | null }[]).map((c) => [c.id, c]));
+    const porId = new Map(((contas ?? []) as unknown as { id: string; numero: number; tipo: "receber" | "pagar"; descricao: string; cancelada_em: string | null; panico: boolean; pessoa: { nome: string } | null }[]).map((c) => [c.id, c]));
+    const panico = await emPanico();
     for (const p of ps) {
       const c = porId.get(p.conta_id);
-      if (!c || c.cancelada_em) continue;
+      if (!c || c.cancelada_em || (panico && c.panico)) continue;
       const aberto = p.restante_cents > 0;
       out.push({
         id: `p-${p.id}`,

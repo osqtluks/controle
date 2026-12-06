@@ -64,6 +64,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               observacoes={c.observacoes}
               dataNegocio={c.data_negocio ?? null}
               registradaEm={hojeISO(new Date(c.created_at))}
+              panico={c.panico ?? true}
             />
             {!c.cancelada_em && <BotaoCancelarConta id={c.id} numero={c.numero} />}
             {(noArquivo || c.cancelada_em || c.restante_cents <= 0) && (

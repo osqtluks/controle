@@ -494,6 +494,15 @@ begin
   t := pg_temp.erro(format('select mudar_total_conta(%L, 100, null)', cvl));
   r := r || jsonb_build_object('t', 'total não fica menor que o já pago', 'ok', t like '%já pago%', 'msg', t);
 
+  -- ── negócio x pessoal (modo pânico) ──
+  r := r || jsonb_build_object('t', 'conta nova é de negócio (some no pânico) por padrão', 'ok', (select panico from contas where id = cm));
+  perform conta_panico(cm, false);
+  r := r || jsonb_build_object('t', 'marcar conta como pessoal fica no histórico', 'ok',
+    (select not panico from contas where id = cm) and exists (select 1 from conta_eventos where conta_id = cm and tipo = 'panico'));
+  t := pg_temp.erro(format('update contas set panico = true where id = %L', cm));
+  r := r || jsonb_build_object('t', 'app não muda a marca direto (só pela função)', 'ok', (select not panico from contas where id = cm), 'msg', t);
+  perform conta_panico(cm, true);
+
   -- ── listas e categorias ──
   insert into produtos (nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg, categoria)
   values ('ZZTESTE lista', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600, 'ZZcat') returning id into plc;

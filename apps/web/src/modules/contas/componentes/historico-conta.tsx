@@ -50,6 +50,8 @@ function texto(e: EventoConta, tipo: "receber" | "pagar"): string {
       const quais = ps.map((p) => `${p.parcela}ª de ${formatBRL(p.de)} para ${formatBRL(p.para)}`).join(", ");
       return `Você mudou o valor ${ps.length > 1 ? "das parcelas" : "da parcela"}: ${quais} · total de ${r("total_de")} para ${r("total_para")}${d.motivo ? ` · motivo: ${d.motivo}` : ""}`;
     }
+    case "panico":
+      return d.para ? "Você marcou como negócio (some no modo pânico)" : "Você marcou como pessoal (continua aparecendo no modo pânico)";
     case "pessoa_trocada":
       return d.de_nome ? `Você passou a conta de ${d.de_nome} para ${d.para_nome ?? "ninguém"}` : `Você definiu que a conta é de ${d.para_nome ?? "ninguém"}`;
   }

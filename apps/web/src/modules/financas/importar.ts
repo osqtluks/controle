@@ -1,4 +1,5 @@
 import "server-only";
+import { emPanico } from "@/lib/panico-servidor";
 import { createClient } from "@/lib/supabase/server";
 import type { Carteira, Categoria } from "./tipos";
 
@@ -31,6 +32,12 @@ export async function dadosImportacao() {
     sb.from("fin_importados").select("lote, created_at, valor_cents, desfeito_em").order("created_at", { ascending: false }).limit(3000),
   ]);
   for (const r of [car, cat, pes, reg, con, imp]) if (r.error) throw new Error(r.error.message);
+  // Modo pânico: as contas de negócio não aparecem para casar com o extrato.
+  if (await emPanico()) {
+    const { data: neg } = await sb.from("contas").select("id").eq("panico", true);
+    const fora = new Set((neg ?? []).map((x) => x.id as string));
+    con.data = (con.data ?? []).filter((x) => !fora.has(x.id as string));
+  }
 
   const lotes = new Map<string, ImportacaoFeita>();
   for (const i of imp.data ?? []) {

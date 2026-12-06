@@ -22,6 +22,8 @@ export interface NovaConta {
   ajustadas?: { valor: string; vencimento: string }[];
   /** Quando o negócio aconteceu (vazio = hoje). */
   data_negocio?: string;
+  /** Negócio (some no modo pânico) = true; pessoal = false. */
+  panico?: boolean;
 }
 
 export async function criarConta(n: NovaConta): Promise<{ id: string } | { erro: string }> {
@@ -67,6 +69,7 @@ export async function criarConta(n: NovaConta): Promise<{ id: string } | { erro:
     },
   });
   if (error) return { erro: error.message };
+  if (n.panico === false) await supabase.rpc("conta_panico", { p_conta: data as string, p_sim: false });
   refresh();
   return { id: data as string };
 }
@@ -176,7 +179,7 @@ export async function definirPessoaConta(contaId: string, pessoaId: string | nul
 /** Descrição, observações e data do negócio. Fica no histórico da conta (evento "editada"). */
 export async function editarConta(
   contaId: string,
-  e: { descricao: string; observacoes: string; data_negocio: string },
+  e: { descricao: string; observacoes: string; data_negocio: string; panico?: boolean },
 ): Promise<{ ok: true } | { erro: string }> {
   if (!e.descricao.trim()) return { erro: "A descrição não pode ficar vazia." };
   if (e.data_negocio && !/^\d{4}-\d{2}-\d{2}$/.test(e.data_negocio)) return { erro: "Data inválida." };
@@ -188,6 +191,10 @@ export async function editarConta(
     p_data_negocio: e.data_negocio || null,
   });
   if (error) return { erro: error.message };
+  if (e.panico !== undefined) {
+    const { error: e2 } = await supabase.rpc("conta_panico", { p_conta: contaId, p_sim: e.panico });
+    if (e2) return { erro: e2.message };
+  }
   refresh();
   return { ok: true };
 }

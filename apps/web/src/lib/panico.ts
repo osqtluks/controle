@@ -86,9 +86,12 @@ export function salvarPanico(c: ConfigPanico) {
   window.dispatchEvent(new Event(EVENTO_PANICO));
 }
 
+/** Cookie que avisa o servidor (aí as coisas de negócio nem são enviadas para este aparelho). */
+export const COOKIE_PANICO = "ct_panico";
 export function definirPanicoAtivo(v: boolean) {
   if (v) localStorage.setItem(CHAVE_PANICO_ATIVO, "1");
   else localStorage.removeItem(CHAVE_PANICO_ATIVO);
+  document.cookie = v ? `${COOKIE_PANICO}=1; path=/; max-age=31536000; samesite=lax; secure` : `${COOKIE_PANICO}=; path=/; max-age=0; samesite=lax; secure`;
   aplicarPanico();
   window.dispatchEvent(new Event(EVENTO_PANICO));
 }
@@ -111,4 +114,4 @@ export function atalhoDe(e: KeyboardEvent | TeclaReact): string | null {
  * Roda no <head> antes da pintura: com o pânico ligado, os menus já nascem escondidos
  * e, se a tela atual some, o conteúdo nem aparece (o componente redireciona em seguida).
  */
-export const SCRIPT_PANICO = `(function(){try{if(localStorage.getItem(${JSON.stringify(CHAVE_PANICO_ATIVO)})!=="1")return;var c=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_PANICO)})||"{}");var s=Array.isArray(c.somem)?c.somem:[];var h=document.documentElement;h.setAttribute("data-panico","");var css=s.map(function(x){return "[data-mod="+JSON.stringify(x||"painel")+"]"}).join(",");var p=location.pathname;var some=s.some(function(x){return x===""?p==="/":(p==="/"+x||p.indexOf("/"+x+"/")===0)});if(some)css+=(css?"{display:none!important}":"")+"main{visibility:hidden}";else if(css)css+="{display:none!important}";var st=document.createElement("style");st.id=${JSON.stringify(ID_ESTILO)};st.textContent=css;document.head.appendChild(st);}catch(_){}})();`;
+export const SCRIPT_PANICO = `(function(){try{var on=localStorage.getItem(${JSON.stringify(CHAVE_PANICO_ATIVO)})==="1";var ck=/(^|; )ct_panico=1/.test(document.cookie);if(on!==ck&&location.protocol==="https:"){document.cookie=on?"ct_panico=1; path=/; max-age=31536000; samesite=lax; secure":"ct_panico=; path=/; max-age=0; samesite=lax; secure";if(!sessionStorage.getItem("ct_panico_sync")){sessionStorage.setItem("ct_panico_sync","1");location.reload();return}}else sessionStorage.removeItem("ct_panico_sync");if(!on)return;var c=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_PANICO)})||"{}");var s=Array.isArray(c.somem)?c.somem:[];var h=document.documentElement;h.setAttribute("data-panico","");var css=s.map(function(x){return "[data-mod="+JSON.stringify(x||"painel")+"]"}).join(",");var p=location.pathname;var some=s.some(function(x){return x===""?p==="/":(p==="/"+x||p.indexOf("/"+x+"/")===0)});if(some)css+=(css?"{display:none!important}":"")+"main{visibility:hidden}";else if(css)css+="{display:none!important}";var st=document.createElement("style");st.id=${JSON.stringify(ID_ESTILO)};st.textContent=css;document.head.appendChild(st);}catch(_){}})();`;

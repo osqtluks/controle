@@ -14,6 +14,8 @@ export interface Conta {
   observacoes: string | null;
   /** Quando o negócio aconteceu (conta registrada depois). Vazio = desde que foi registrada. */
   data_negocio?: string | null;
+  /** Negócio: some no modo pânico (false = pessoal, fica). */
+  panico?: boolean;
   created_at: string;
   cancelada_em: string | null;
   pago_cents: number;
@@ -50,7 +52,7 @@ export interface Pagamento {
 
 export interface EventoConta {
   id: number;
-  tipo: "criada" | "pagamento" | "estorno" | "pagamento_reativado" | "remarcada" | "data_definida" | "cancelada" | "reativada" | "pessoa_trocada" | "editada" | "valor_alterado";
+  tipo: "criada" | "pagamento" | "estorno" | "pagamento_reativado" | "remarcada" | "data_definida" | "cancelada" | "reativada" | "pessoa_trocada" | "editada" | "valor_alterado" | "panico";
   dados: Record<string, unknown>;
   em: string;
 }

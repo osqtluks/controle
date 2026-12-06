@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Briefcase, House, Search } from "lucide-react";
 import { descreverPrazo, diasEntre, formatBRL, situacaoDe, type InfoSituacao } from "@ct/core";
 import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
@@ -190,6 +190,16 @@ export function ListaContas({
                     <Link href={`/contas/${c.id}`} className="hover:underline">
                       {c.descricao}
                     </Link>
+                    <span
+                      title={c.panico === false ? "Pessoal: continua no modo pânico" : "Negócio: some no modo pânico"}
+                      className={cn(
+                        "ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px align-middle text-[10px] font-medium",
+                        c.panico === false ? "bg-emerald-500/10 text-emerald-300" : "bg-hover text-muted",
+                      )}
+                    >
+                      {c.panico === false ? <House size={10} /> : <Briefcase size={10} />}
+                      {c.panico === false ? "pessoal" : "negócio"}
+                    </span>
                     {c.parcelas > 1 && (
                       <div className="text-[11px] text-muted">
                         {c.parcelas_pagas}/{c.parcelas} parcelas pagas

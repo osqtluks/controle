@@ -1,4 +1,5 @@
 import "server-only";
+import { emPanico } from "@/lib/panico-servidor";
 import { formatBRL, formatGrams } from "@ct/core";
 import { formatData } from "@/lib/datas";
 import { createClient } from "@/lib/supabase/server";
@@ -84,7 +85,7 @@ export async function linhaDoTempo(pessoaId: string): Promise<EventoPessoa[]> {
       .select("id, venda_id, modo, status, feita_em, nota, venda:vendas!inner(numero, cliente_id, cancelada_em)")
       .eq("venda.cliente_id", pessoaId)
       .eq("status", "feita"),
-    sb.from("contas").select("id, numero, tipo, origem, descricao").eq("pessoa_id", pessoaId),
+    sb.from("contas").select("id, numero, tipo, origem, descricao, panico").eq("pessoa_id", pessoaId),
     sb
       .from("lotes")
       .select("id, data_compra, created_at, quantidade_dg, custo_total_cents, pagamento, produto_id, produto:produtos(nome)")
@@ -212,7 +213,8 @@ export async function linhaDoTempo(pessoaId: string): Promise<EventoPessoa[]> {
   }
 
   // Contas: dívidas, pagamentos, remarcações
-  const cs = (contas.data ?? []) as { id: string; numero: number; tipo: "receber" | "pagar"; origem: string; descricao: string }[];
+  const emPanicoAgora = await emPanico();
+  const cs = ((contas.data ?? []) as { id: string; numero: number; tipo: "receber" | "pagar"; origem: string; descricao: string; panico: boolean }[]).filter((c) => !(emPanicoAgora && c.panico));
   if (cs.length) {
     const porId = new Map(cs.map((c) => [c.id, c]));
     const ids = cs.map((c) => c.id);
