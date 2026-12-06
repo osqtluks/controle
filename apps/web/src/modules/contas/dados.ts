@@ -59,3 +59,15 @@ export async function contaDaVenda(vendaId: string): Promise<Conta | null> {
   const { data } = await supabase.from("contas_saldo").select("*, pessoa:pessoas(nome)").eq("venda_id", vendaId).maybeSingle();
   return (data as Conta) ?? null;
 }
+
+/** Parcelas de várias contas de uma vez (Painel). */
+export async function parcelasDasContas(ids: string[]) {
+  if (!ids.length) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("parcelas_saldo")
+    .select("id, conta_id, numero, valor_cents, restante_cents, vencimento_atual, dias_remarcados")
+    .in("conta_id", ids)
+    .order("numero");
+  return (data ?? []) as { id: string; conta_id: string; numero: number; valor_cents: number; restante_cents: number; vencimento_atual: string | null; dias_remarcados: number }[];
+}

@@ -45,6 +45,11 @@ function texto(e: EventoConta, tipo: "receber" | "pagar"): string {
       if (dn) partes.push(`a data do negócio ${dn[0] ? `de ${formatData(String(dn[0]))} ` : ""}para ${dn[1] ? formatData(String(dn[1])) : "o dia em que foi registrada"}`);
       return `Você mudou ${partes.join(", ") || "a conta"}`;
     }
+    case "valor_alterado": {
+      const ps = (d.parcelas as { parcela: number; de: number; para: number }[] | undefined) ?? [];
+      const quais = ps.map((p) => `${p.parcela}ª de ${formatBRL(p.de)} para ${formatBRL(p.para)}`).join(", ");
+      return `Você mudou o valor ${ps.length > 1 ? "das parcelas" : "da parcela"}: ${quais} · total de ${r("total_de")} para ${r("total_para")}${d.motivo ? ` · motivo: ${d.motivo}` : ""}`;
+    }
     case "pessoa_trocada":
       return d.de_nome ? `Você passou a conta de ${d.de_nome} para ${d.para_nome ?? "ninguém"}` : `Você definiu que a conta é de ${d.para_nome ?? "ninguém"}`;
   }
@@ -53,6 +58,7 @@ function texto(e: EventoConta, tipo: "receber" | "pagar"): string {
 const COR: Partial<Record<EventoConta["tipo"], string>> = {
   pagamento: "bg-emerald-500",
   remarcada: "bg-violet-400",
+  valor_alterado: "bg-sky-400",
   estorno: "bg-red-500",
   cancelada: "bg-red-500",
 };

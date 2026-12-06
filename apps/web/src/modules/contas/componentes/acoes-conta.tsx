@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarClock, RotateCcw, Undo2, XCircle } from "lucide-react";
+import { CalendarClock, Pencil, RotateCcw, Undo2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { alocarPagamento, diasEntre, formatBRL, parseBRL, somarDias } from "@ct/core";
 import { Botao, Campo, Erro, Input } from "@/components/ui/form";
@@ -15,6 +15,8 @@ import {
   reativarPagamento,
   registrarPagamento,
   remarcarParcela,
+  mudarValorParcela,
+  mudarTotalConta,
 } from "../acoes";
 import { FORMAS, type Forma, type Pagamento, type Parcela } from "../tipos";
 
@@ -128,11 +130,13 @@ export function FormPagamento({
   );
 }
 
-/** Remarcar (postergar ou antecipar) uma parcela, com atalhos +7/+15/+30. */
+const emReais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+
+/** Remarcar (postergar ou antecipar) uma parcela, com atalhos +7/+15/+30, e/ou mudar o valor dela. */
 export function Remarcar({ parcela }: { parcela: Parcela }) {
   const [aberto, setAberto] = useState(false);
-  const base = parcela.vencimento_atual ?? hojeISO();
-  const [nova, setNova] = useState(parcela.vencimento_atual ? somarDias(base, 7) : hojeISO());
+  const [nova, setNova] = useState(parcela.vencimento_atual ?? hojeISO());
+  const [valor, setValor] = useState(emReais(parcela.valor_cents));
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
@@ -165,7 +169,17 @@ export function Remarcar({ parcela }: { parcela: Parcela }) {
           ))}
         </div>
       )}
-      <Input type="date" value={nova} onChange={(e) => setNova(e.target.value)} className="py-1.5" />
+      <div className="grid grid-cols-2 gap-1">
+        <label className="space-y-0.5">
+          <span className="text-[10px] text-faint">Vencimento</span>
+          <Input type="date" value={nova} onChange={(e) => setNova(e.target.value)} className="py-1.5" />
+        </label>
+        <label className="space-y-0.5">
+          <span className="text-[10px] text-faint">Valor (R$)</span>
+          <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className="py-1.5" />
+        </label>
+      </div>
+      {parcela.pago_cents > 0 && <p className="text-[10px] text-faint">Já tem {formatBRL(parcela.pago_cents)} pago nela: não fica menor que isso.</p>}
       <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (opcional)" className="py-1.5" />
       {dias !== null && dias !== 0 && (
         <p className={cn("text-[11px]", dias > 0 ? "text-violet-300" : "text-emerald-400")}>
@@ -179,9 +193,18 @@ export function Remarcar({ parcela }: { parcela: Parcela }) {
           disabled={pendente}
           onClick={() =>
             iniciar(async () => {
-              const r = await remarcarParcela(parcela.id, nova, motivo);
-              if ("erro" in r) return setErro(r.erro);
-              toast.success("Data remarcada.");
+              const mudouData = nova !== (parcela.vencimento_atual ?? "");
+              const mudouValor = parseBRL(valor) !== parcela.valor_cents;
+              if (!mudouData && !mudouValor) return setAberto(false);
+              if (mudouValor) {
+                const r = await mudarValorParcela(parcela.id, valor, motivo);
+                if ("erro" in r) return setErro(r.erro);
+              }
+              if (mudouData) {
+                const r = await remarcarParcela(parcela.id, nova, motivo);
+                if ("erro" in r) return setErro(r.erro);
+              }
+              toast.success(mudouData && mudouValor ? "Data e valor mudados." : mudouValor ? "Valor mudado (o total acompanhou)." : "Data remarcada.");
               setAberto(false);
             })
           }
@@ -283,5 +306,72 @@ export function BotaoReativarConta({ id }: { id: string }) {
     >
       <RotateCcw size={15} /> Reativar conta
     </button>
+  );
+}
+
+/** Card "Total" com canetinha: edita ali mesmo; o que falta é redividido entre as parcelas em aberto. */
+export function TotalEditavel({ contaId, totalCents, pagoCents, podeEditar }: { contaId: string; totalCents: number; pagoCents: number; podeEditar: boolean }) {
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState(emReais(totalCents));
+  const [erro, setErro] = useState<string | null>(null);
+  const [pendente, iniciar] = useTransition();
+
+  function salvar() {
+    setErro(null);
+    iniciar(async () => {
+      if (parseBRL(valor) === totalCents) return setEditando(false);
+      const r = await mudarTotalConta(contaId, valor);
+      if ("erro" in r) return setErro(r.erro);
+      toast.success("Total mudado: as parcelas em aberto foram recalculadas.");
+      setEditando(false);
+    });
+  }
+
+  return (
+    <div className="rounded-xl border border-line bg-card p-3">
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-[11px] text-faint">Total</span>
+        {podeEditar && !editando && (
+          <button
+            type="button"
+            onClick={() => {
+              setValor(emReais(totalCents));
+              setEditando(true);
+            }}
+            title="Mudar o total"
+            className="rounded p-0.5 text-faint hover:text-fg"
+          >
+            <Pencil size={13} />
+          </button>
+        )}
+      </div>
+      {editando ? (
+        <div className="mt-1 space-y-1.5">
+          <Input
+            autoFocus
+            inputMode="decimal"
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") salvar();
+              if (e.key === "Escape") setEditando(false);
+            }}
+            className="py-1.5 text-base font-semibold tabular-nums"
+          />
+          {pagoCents > 0 && <p className="text-[10px] text-faint">Já pago: {formatBRL(pagoCents)} (fica onde está).</p>}
+          <Erro>{erro}</Erro>
+          <div className="flex gap-1">
+            <button type="button" disabled={pendente} onClick={salvar} className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-black disabled:opacity-60">
+              {pendente ? "Salvando…" : "Salvar"}
+            </button>
+            <button type="button" onClick={() => setEditando(false)} className="px-2 text-xs text-muted">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="text-lg font-semibold tabular-nums">{formatBRL(totalCents)}</div>
+      )}
+    </div>
   );
 }

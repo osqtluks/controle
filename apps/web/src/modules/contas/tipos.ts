@@ -50,7 +50,7 @@ export interface Pagamento {
 
 export interface EventoConta {
   id: number;
-  tipo: "criada" | "pagamento" | "estorno" | "pagamento_reativado" | "remarcada" | "data_definida" | "cancelada" | "reativada" | "pessoa_trocada" | "editada";
+  tipo: "criada" | "pagamento" | "estorno" | "pagamento_reativado" | "remarcada" | "data_definida" | "cancelada" | "reativada" | "pessoa_trocada" | "editada" | "valor_alterado";
   dados: Record<string, unknown>;
   em: string;
 }

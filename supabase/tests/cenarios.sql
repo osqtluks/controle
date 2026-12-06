@@ -28,7 +28,7 @@ declare
   v uuid; v2 uuid; vb uuid; vc uuid; vp uuid; ve uuid;
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
-  rz uuid; rzx uuid; parq uuid; peu uuid; peu2 uuid; pfr uuid; vfr uuid; efr uuid;
+  rz uuid; rzx uuid; parq uuid; cvl uuid; pv1 uuid; pv2 uuid; pv3 uuid; peu uuid; peu2 uuid; pfr uuid; vfr uuid; efr uuid;
   outro uuid := gen_random_uuid();
   pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
@@ -467,6 +467,31 @@ begin
   r := r || jsonb_build_object('t', 'regra em 3 vezes mensal divide os centavos e respeita fim de mês', 'ok',
     (select array_agg(p.valor_cents::text || '@' || p.vencimento_original order by p.numero) from parcelas p join contas c on c.id = p.conta_id where c.venda_id = vpl2)
       = array['3334@2027-01-31','3333@2027-02-28','3333@2027-03-31']);
+
+  -- ── mudar valor de parcela e total ──
+  cvl := criar_conta(jsonb_build_object('tipo', 'receber', 'descricao', 'ZZTESTE valores', 'modo', 'fixas',
+        'parcelas', jsonb_build_array(jsonb_build_object('valor_cents', 1000, 'vencimento', current_date + 10),
+                                      jsonb_build_object('valor_cents', 1000, 'vencimento', current_date + 40),
+                                      jsonb_build_object('valor_cents', 1000, 'vencimento', current_date + 70))));
+  select id into pv1 from parcelas where conta_id = cvl and numero = 1;
+  select id into pv2 from parcelas where conta_id = cvl and numero = 2;
+  select id into pv3 from parcelas where conta_id = cvl and numero = 3;
+  perform registrar_pagamento(cvl, 400, current_date, 'pix', null);
+  t := pg_temp.erro(format('update parcelas set valor_cents = 5 where id = %L', pv2));
+  r := r || jsonb_build_object('t', 'valor de parcela não muda direto', 'ok', t is not null, 'msg', t);
+  perform mudar_valor_parcela(pv2, 1500, 'renegociou');
+  r := r || jsonb_build_object('t', 'mudar valor da parcela acerta o total e deixa evento', 'ok',
+    (select valor_total_cents from contas where id = cvl) = 3500
+    and exists (select 1 from conta_eventos where conta_id = cvl and tipo = 'valor_alterado' and (dados ->> 'total_para')::bigint = 3500));
+  t := pg_temp.erro(format('select mudar_valor_parcela(%L, 300, null)', pv1));
+  r := r || jsonb_build_object('t', 'parcela não fica menor que o já pago', 'ok', t like '%já tem%', 'msg', t);
+  perform mudar_total_conta(cvl, 2400, null);
+  r := r || jsonb_build_object('t', 'mudar total redivide o que falta entre as abertas', 'ok',
+    (select valor_total_cents from contas where id = cvl) = 2400
+    and (select array_agg(valor_cents order by numero) from parcelas where conta_id = cvl) = array[400 + 668, 666, 666]::bigint[]
+    and (select vencimento_original from parcelas where id = pv3) = current_date + 70);
+  t := pg_temp.erro(format('select mudar_total_conta(%L, 100, null)', cvl));
+  r := r || jsonb_build_object('t', 'total não fica menor que o já pago', 'ok', t like '%já pago%', 'msg', t);
 
   -- ── rascunhos e Arquivo ──
   insert into rascunhos (chave, tipo, titulo, resumo, dados) values ('v:' || gen_random_uuid(), 'venda', 'ZZTESTE venda', '{"total_cents": 500}', '{"v":1}') returning id into rz;

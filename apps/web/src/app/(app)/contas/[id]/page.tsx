@@ -20,6 +20,7 @@ import {
   BotaoReativarConta,
   FormPagamento,
   Remarcar,
+  TotalEditavel,
 } from "@/modules/contas/componentes/acoes-conta";
 import { FORMAS, inicioDaDivida } from "@/modules/contas/tipos";
 
@@ -81,8 +82,8 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <TotalEditavel contaId={c.id} totalCents={c.valor_total_cents} pagoCents={c.pago_cents} podeEditar={!c.cancelada_em && parcelas.length > 0} />
         {[
-          ["Total", formatBRL(c.valor_total_cents), ""],
           [receber ? "Recebido" : "Pago", formatBRL(c.pago_cents), "text-emerald-400"],
           ["Falta", formatBRL(c.restante_cents), c.restante_cents > 0 ? (info.situacao === "atrasada" ? "text-red-400" : "") : "text-sky-300"],
           ["Idade da dívida", `${diasEntre(inicioDaDivida(c, hojeISO), hoje)} dias`, "text-muted"],

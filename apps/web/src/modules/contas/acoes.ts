@@ -116,6 +116,28 @@ export async function remarcarParcela(parcelaId: string, nova: string, motivo: s
   return { ok: true };
 }
 
+/** Muda o valor de uma parcela (renegociou). O total acompanha; fica no histórico. */
+export async function mudarValorParcela(parcelaId: string, valor: string, motivo: string): Promise<{ ok: true } | { erro: string }> {
+  const v = parseBRL(valor);
+  if (v === null || v <= 0) return { erro: "Valor inválido. Ex.: 790,00" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mudar_valor_parcela", { p_parcela: parcelaId, p_valor: v, p_motivo: motivo.trim() || null });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
+/** Muda o total: o que falta é redividido entre as parcelas em aberto. Fica no histórico. */
+export async function mudarTotalConta(contaId: string, total: string): Promise<{ ok: true } | { erro: string }> {
+  const v = parseBRL(total);
+  if (v === null || v <= 0) return { erro: "Valor inválido. Ex.: 3.950,00" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mudar_total_conta", { p_conta: contaId, p_total: v, p_motivo: null });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
 /** Cancela a conta (reversível). Retorna o id da exclusão para "Desfazer". */
 export async function cancelarConta(id: string): Promise<string> {
   const supabase = await createClient();
