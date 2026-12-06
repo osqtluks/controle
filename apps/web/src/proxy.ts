@@ -43,7 +43,9 @@ export async function proxy(request: NextRequest) {
 
   // Aparelho liberado? (QR do celular + senha rápida). A trava de verdade é no banco, em toda requisição;
   // aqui é só para levar à tela certa. Guarda a resposta por 30 s num cookie para não perguntar a cada clique.
-  if (logado && !publica) {
+  // Só em navegação (GET): server actions (POST) nunca podem receber redirecionamento daqui,
+  // senão a tela de entrada para de perceber que foi liberada.
+  if (logado && !publica && request.method === "GET") {
     const sid = (data?.claims?.session_id as string | undefined) ?? "";
     const [csid, ate] = (request.cookies.get(COOKIE)?.value ?? "").split("|");
     const emCache = csid === sid && Number(ate) > Date.now();
@@ -55,7 +57,7 @@ export async function proxy(request: NextRequest) {
         if (!sit.autorizado && !naEntrada) {
           const url = request.nextUrl.clone();
           url.pathname = ENTRADA;
-          url.search = request.method === "GET" ? `?volta=${encodeURIComponent(pathname + request.nextUrl.search)}` : "";
+          url.search = `?volta=${encodeURIComponent(pathname + request.nextUrl.search)}`;
           const r = NextResponse.redirect(url);
           r.cookies.delete(COOKIE);
           return r;

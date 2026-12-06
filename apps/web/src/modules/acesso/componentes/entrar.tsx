@@ -14,7 +14,12 @@ export function Entrar({ inicial, volta }: { inicial: Situacao; volta: string })
   const [s, setS] = useState(inicial);
 
   const atualizar = useCallback(async () => {
-    const n = await lerSituacao();
+    let n: Situacao | null;
+    try {
+      n = await lerSituacao();
+    } catch {
+      return window.location.reload(); // na dúvida, recarrega: o servidor leva à tela certa
+    }
     if (!n) return window.location.replace("/login");
     if (n.autorizado) return window.location.replace(volta);
     setS((a) => (a.desbloqueado === n.desbloqueado && a.liberado === n.liberado ? a : n));

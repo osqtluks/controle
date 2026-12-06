@@ -585,6 +585,9 @@ begin
 
   -- Aparelhos autorizados (QR)
   execute 'reset role';
+  -- a conta real já pode estar protegida: dentro do teste começamos do zero (tudo é desfeito no fim)
+  delete from acessos where owner_id = o;
+  delete from acesso_config where owner_id = o;
   insert into auth.sessions (id, user_id, created_at, updated_at) values (sc, o, now(), now()), (sp, o, now(), now());
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sp)::text, true);
