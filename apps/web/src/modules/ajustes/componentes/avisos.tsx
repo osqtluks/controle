@@ -7,7 +7,14 @@ import { salvarPrefAvisos } from "../acoes";
 import { INTERVALOS_ENTREGA, type Avisos } from "../tipos";
 import { Interruptor, LinhaAjuste, Pilulas } from "./controles";
 
-export function AjustesAvisos({ inicial }: { inicial: Avisos }) {
+export function AjustesAvisos({
+  inicial,
+  mostrar = { entregas: true, lembretes: true, resumo: true },
+}: {
+  inicial: Avisos;
+  /** Modo pânico: linhas de módulos escondidos não aparecem. */
+  mostrar?: { entregas: boolean; lembretes: boolean; resumo: boolean };
+}) {
   const [a, setA] = useState(inicial);
   const [, iniciar] = useTransition();
 
@@ -25,6 +32,8 @@ export function AjustesAvisos({ inicial }: { inicial: Avisos }) {
 
   return (
     <div className="divide-y divide-line">
+      {mostrar.entregas && (
+      <>
       <LinhaAjuste titulo="Entregas e retiradas pendentes" descricao="Avisa enquanto a entrega/retirada não for confirmada.">
         <Interruptor rotulo="Avisos de entregas" ligado={a.entregas_ativo} onMudar={(v) => mudar({ entregas_ativo: v })} />
       </LinhaAjuste>
@@ -37,9 +46,14 @@ export function AjustesAvisos({ inicial }: { inicial: Avisos }) {
           opcoes={INTERVALOS_ENTREGA.map((m) => ({ v: m, r: m < 60 ? `${m} min` : "1 h" }))}
         />
       </LinhaAjuste>
+      </>
+      )}
+      {mostrar.lembretes && (
       <LinhaAjuste titulo="Lembretes" descricao="Aviso na hora de cada lembrete do Calendário.">
         <Interruptor rotulo="Avisos de lembretes" ligado={a.lembretes_ativo} onMudar={(v) => mudar({ lembretes_ativo: v })} />
       </LinhaAjuste>
+      )}
+      {mostrar.resumo && (
       <LinhaAjuste titulo="Resumo do fim do dia" descricao="Quem te deve e venceu (“já te pagou?”), entregas sem confirmar e lembretes de amanhã.">
         <div className="flex items-center gap-2">
           <Input
@@ -54,6 +68,7 @@ export function AjustesAvisos({ inicial }: { inicial: Avisos }) {
           <Interruptor rotulo="Resumo do fim do dia" ligado={a.resumo_ativo} onMudar={(v) => mudar({ resumo_ativo: v })} />
         </div>
       </LinhaAjuste>
+      )}
     </div>
   );
 }

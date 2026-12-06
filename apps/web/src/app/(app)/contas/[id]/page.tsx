@@ -25,6 +25,7 @@ import {
 import { FORMAS, inicioDaDivida } from "@/modules/contas/tipos";
 
 import { estaArquivado } from "@/modules/arquivo/dados";
+import { emPanico } from "@/lib/panico-servidor";
 import { BotaoArquivar } from "@/modules/arquivo/componentes/lista-arquivo";
 
 export const metadata: Metadata = { title: "Conta" };
@@ -32,7 +33,7 @@ export const metadata: Metadata = { title: "Conta" };
 async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const [r, pessoas, noArquivo] = await Promise.all([obterConta(id), listarPessoas(), estaArquivado("conta", id)]);
+  const [r, pessoas, noArquivo, panico] = await Promise.all([obterConta(id), listarPessoas(), estaArquivado("conta", id), emPanico()]);
   if (!r) notFound();
   const { conta: c, parcelas, pagamentos, eventos } = r;
   const hoje = hojeISO();
@@ -65,6 +66,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
               dataNegocio={c.data_negocio ?? null}
               registradaEm={hojeISO(new Date(c.created_at))}
               panico={c.panico ?? true}
+              emPanico={panico}
             />
             {!c.cancelada_em && <BotaoCancelarConta id={c.id} numero={c.numero} />}
             {(noArquivo || c.cancelada_em || c.restante_cents <= 0) && (
@@ -198,7 +200,7 @@ async function Detalhe({ params }: { params: Promise<{ id: string }> }) {
           </Secao>
 
           <Secao titulo="Histórico">
-            <HistoricoConta eventos={eventos} tipo={c.tipo} />
+            <HistoricoConta eventos={panico ? eventos.filter((e) => e.tipo !== "panico") : eventos} tipo={c.tipo} />
           </Secao>
         </div>
 

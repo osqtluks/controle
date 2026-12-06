@@ -3,11 +3,13 @@ import { Suspense } from "react";
 import { Cabecalho } from "@/components/ui/pagina";
 import { listarPessoas } from "@/modules/pessoas/dados";
 import { FormConta } from "@/modules/contas/componentes/form-conta";
+import { emPanico } from "@/lib/panico-servidor";
 
 export const metadata: Metadata = { title: "Nova conta" };
 
 async function Form() {
-  return <FormConta pessoas={await listarPessoas()} />;
+  const [pessoas, panico] = await Promise.all([listarPessoas(), emPanico()]);
+  return <FormConta pessoas={pessoas} emPanico={panico} />;
 }
 
 export default function NovaContaPage() {

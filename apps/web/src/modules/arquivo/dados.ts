@@ -1,4 +1,6 @@
 import "server-only";
+import { situacaoPanico } from "@/lib/panico-servidor";
+import { rotaEscondida } from "@/lib/panico-cookie";
 import { createClient } from "@/lib/supabase/server";
 import type { EntidadeTabela, ItemArquivado } from "./tipos";
 
@@ -41,5 +43,10 @@ export async function listarArquivo(): Promise<ItemArquivado[]> {
   for (const p of plantas.data ?? [])
     itens.push({ tipo: "planta", id: p.id, nome: p.nome, detalhe: [p.genetica, p.fase].filter(Boolean).join(" · ") || null, em: p.updated_at, href: `/cultivo/plantas/${p.id}` });
   for (const a of ambientes.data ?? []) itens.push({ tipo: "ambiente", id: a.id, nome: a.nome, detalhe: a.tipo, em: a.updated_at, href: `/cultivo/ambientes/${a.id}` });
-  return itens;
+  // Modo pânico: nada que leve a um módulo escondido (nem contas de negócio).
+  const pan = await situacaoPanico();
+  if (!pan.ativo) return itens;
+  const { data: neg } = await sb.from("contas").select("id").eq("panico", true);
+  const negocio = new Set((neg ?? []).map((x) => x.id as string));
+  return itens.filter((i) => !(i.href && rotaEscondida(i.href.split(/[?#]/)[0]!, pan.somem)) && !(i.tipo === "conta" && negocio.has(i.id)));
 }

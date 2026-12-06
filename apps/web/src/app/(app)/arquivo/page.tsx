@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Cabecalho, Carregando } from "@/components/ui/pagina";
 import { listarArquivo } from "@/modules/arquivo/dados";
+import { moduloEscondido } from "@/lib/panico-servidor";
 import { ListaArquivo } from "@/modules/arquivo/componentes/lista-arquivo";
 import { vendasNaoConcluidas } from "@/modules/rascunhos/dados";
 import { VendasNaoConcluidas } from "@/modules/rascunhos/componentes/vendas-nao-concluidas";
@@ -9,6 +10,7 @@ import { VendasNaoConcluidas } from "@/modules/rascunhos/componentes/vendas-nao-
 export const metadata: Metadata = { title: "Arquivo" };
 
 async function Vendas() {
+  if (await moduloEscondido("vendas")) return null;
   const itens = await vendasNaoConcluidas(true);
   if (!itens.length) return null;
   return (
@@ -33,7 +35,7 @@ export default function ArquivoPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <Cabecalho
         titulo="Arquivo"
-        sub="O que saiu das listas sem ser excluído: vendas pela metade, produtos sem estoque, cupons, contas quitadas, pessoas, carteiras, categorias, plantas e ambientes."
+        sub="O que saiu das listas sem ser excluído, para voltar quando quiser."
       />
       <Suspense fallback={null}>
         <Vendas />

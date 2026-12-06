@@ -58,6 +58,7 @@ export function Calendario({
   diaInicial,
   pessoas,
   criarAoAbrir = false,
+  camadas = CAMADAS.map((c) => c.id),
 }: {
   anoMes: string;
   grade: DiaGrade[];
@@ -67,6 +68,8 @@ export function Calendario({
   pessoas: { id: string; nome: string }[];
   /** Veio do botão "Registrar evento" do Painel: já abre o formulário. */
   criarAoAbrir?: boolean;
+  /** Camadas que existem agora (no modo pânico, as de módulos escondidos nem aparecem). */
+  camadas?: Camada[];
 }) {
   const [dia, setDia] = useState(diaInicial);
   const [ocultas, setOcultas] = useState<Set<Camada>>(new Set());
@@ -115,7 +118,7 @@ export function Calendario({
         </div>
 
         <div className="flex flex-wrap gap-1">
-          {CAMADAS.map((c) => {
+          {CAMADAS.filter((c) => camadas.includes(c.id)).map((c) => {
             const off = ocultas.has(c.id);
             return (
               <button

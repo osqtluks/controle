@@ -11,6 +11,7 @@ import { contaAtual, lerAvisosCompletos, lerRegras, ultimoBackup, usoArmazenamen
 import { AjustesRegras } from "@/modules/ajustes/componentes/regras";
 import { AjustesAparencia } from "@/modules/ajustes/componentes/aparencia";
 import { AjustesPanico } from "@/modules/ajustes/componentes/panico";
+import { situacaoPanico } from "@/lib/panico-servidor";
 import { AjustesArmazenamento } from "@/modules/ajustes/componentes/armazenamento";
 import { AjustesAvisos } from "@/modules/ajustes/componentes/avisos";
 import { LinhaAjuste } from "@/modules/ajustes/componentes/controles";
@@ -20,9 +21,9 @@ export const metadata: Metadata = { title: "Ajustes" };
 
 const dia = (iso: string | null) => (iso ? formatData(new Date(iso).toLocaleDateString("en-CA", { timeZone: FUSO })) : "—");
 
-async function Avisos() {
+async function Avisos({ mostrar }: { mostrar: { entregas: boolean; lembretes: boolean; resumo: boolean } }) {
   await connection();
-  return <AjustesAvisos inicial={await lerAvisosCompletos()} />;
+  return <AjustesAvisos inicial={await lerAvisosCompletos()} mostrar={mostrar} />;
 }
 
 async function Regras() {
@@ -66,46 +67,58 @@ async function Conta() {
   );
 }
 
-export default function AjustesPage() {
+async function CorpoAjustes() {
+  // Modo pânico: some tudo que denuncia um módulo escondido (e o próprio pânico).
+  const pan = await situacaoPanico();
+  const fica = (m: string) => !(pan.ativo && pan.somem.has(m));
+  const assuntos = ["aparência", "avisos", fica("vendas") && "regras de venda", !pan.ativo && "armazenamento", !pan.ativo && "backup", "conta"].filter(Boolean).join(", ");
   const versao = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local";
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Cabecalho titulo="Ajustes" sub="Aparência, avisos, regras de venda, armazenamento, backup e conta." />
+      <Cabecalho titulo="Ajustes" sub={assuntos.charAt(0).toUpperCase() + assuntos.slice(1) + "."} />
 
       <Secao titulo="Aparência">
         <AjustesAparencia />
       </Secao>
 
       {/* Some junto quando o pânico está ligado (ninguém vê que ele existe). */}
-      <div data-sem-panico>
-        <Secao titulo="Modo pânico">
-          <AjustesPanico />
-        </Secao>
-      </div>
+      {!pan.ativo && (
+        <div data-sem-panico>
+          <Secao titulo="Modo pânico">
+            <AjustesPanico />
+          </Secao>
+        </div>
+      )}
 
       <Secao titulo="Avisos">
         <div className="mb-1 border-b border-line pb-3">
           <AtivarAvisos />
         </div>
         <Suspense fallback={<Carregando linhas={3} />}>
-          <Avisos />
+          <Avisos mostrar={{ entregas: fica("entregas"), lembretes: fica("calendario"), resumo: !pan.ativo }} />
         </Suspense>
       </Secao>
 
-      <Secao titulo="Regras de venda">
-        <Suspense fallback={<Carregando linhas={3} />}>
-          <Regras />
-        </Suspense>
-      </Secao>
+      {fica("vendas") && (
+        <Secao titulo="Regras de venda">
+          <Suspense fallback={<Carregando linhas={3} />}>
+            <Regras />
+          </Suspense>
+        </Secao>
+      )}
 
-      <Secao titulo="Armazenamento">
-        <Suspense fallback={<Carregando linhas={3} />}>
-          <Armazenamento />
-        </Suspense>
-      </Secao>
+      {!pan.ativo && (
+        <Secao titulo="Armazenamento">
+          <Suspense fallback={<Carregando linhas={3} />}>
+            <Armazenamento />
+          </Suspense>
+        </Secao>
+      )}
 
-      <Secao titulo="Dados e backup">
+      {(!pan.ativo || fica("exclusoes")) && (
+      <Secao titulo={pan.ativo ? "Dados" : "Dados e backup"}>
         <div className="divide-y divide-line">
+          {!pan.ativo && (
           <LinhaAjuste titulo="Baixar backup" descricao={
               <>
                 Um arquivo com tudo que é seu: vendas, estoque, pessoas, contas, finanças, cultivo e histórico. Guarde num lugar seguro: tem dados dos seus clientes.{" "}
@@ -120,13 +133,17 @@ export default function AjustesPage() {
               <Download size={15} /> Baixar backup
             </a>
           </LinhaAjuste>
+          )}
+          {fica("exclusoes") && (
           <LinhaAjuste titulo="Histórico de exclusões" descricao="Tudo que foi excluído ou cancelado, com o botão para voltar como estava.">
             <Link href="/exclusoes" className={linkBotaoSec}>
               <History size={15} /> Abrir
             </Link>
           </LinhaAjuste>
+          )}
         </div>
       </Secao>
+      )}
 
       <Secao titulo="Conta">
         <Suspense fallback={<Carregando linhas={2} />}>
@@ -136,5 +153,13 @@ export default function AjustesPage() {
 
       <p className="pb-4 text-center text-[11px] text-faint">Controle · versão {versao}</p>
     </div>
+  );
+}
+
+export default function AjustesPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-3xl"><Carregando linhas={4} /></div>}>
+      <CorpoAjustes />
+    </Suspense>
   );
 }

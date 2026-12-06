@@ -176,6 +176,7 @@ export async function eventosDoPeriodo(de: string, ate: string, hoje: string): P
     ? out.filter((e) => {
         const dono = DONO[e.camada];
         if (dono && pan.somem.has(dono)) return false;
+        if (e.camada === "previsao" && pan.somem.has("vendas")) return false;
         return !(e.link && rotaEscondida(e.link.split(/[?#]/)[0]!, pan.somem));
       })
     : out;

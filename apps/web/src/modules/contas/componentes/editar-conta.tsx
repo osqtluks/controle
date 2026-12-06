@@ -16,6 +16,7 @@ export function EditarConta({
   dataNegocio,
   registradaEm,
   panico = true,
+  emPanico = false,
 }: {
   contaId: string;
   descricao: string;
@@ -23,6 +24,8 @@ export function EditarConta({
   dataNegocio: string | null;
   registradaEm: string;
   panico?: boolean;
+  /** Modo pânico: o seletor nem aparece (e a marca não muda). */
+  emPanico?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [d, setD] = useState(descricao);
@@ -33,7 +36,7 @@ export function EditarConta({
 
   function salvar() {
     iniciar(async () => {
-      const r = await editarConta(contaId, { descricao: d, observacoes: o, data_negocio: n === registradaEm && !dataNegocio ? "" : n, panico: pn });
+      const r = await editarConta(contaId, { descricao: d, observacoes: o, data_negocio: n === registradaEm && !dataNegocio ? "" : n, panico: emPanico ? undefined : pn });
       if ("erro" in r) return void toast.error(r.erro);
       setAberto(false);
       toast.success("Conta atualizada (fica no histórico).", {
@@ -41,7 +44,7 @@ export function EditarConta({
         action: {
           label: "Desfazer",
           onClick: () =>
-            void editarConta(contaId, { descricao, observacoes: observacoes ?? "", data_negocio: dataNegocio ?? "", panico }).then(
+            void editarConta(contaId, { descricao, observacoes: observacoes ?? "", data_negocio: dataNegocio ?? "", panico: emPanico ? undefined : panico }).then(
               (x) => "erro" in x && toast.error(x.erro),
             ),
         },
@@ -73,9 +76,11 @@ export function EditarConta({
         <Campo rotulo="Observações">
           <Textarea rows={3} value={o} onChange={(e) => setO(e.target.value)} />
         </Campo>
-        <Campo rotulo="Modo pânico">
-          <SeletorPanico valor={pn} mudar={setPn} />
-        </Campo>
+        {!emPanico && (
+          <Campo rotulo="Modo pânico">
+            <SeletorPanico valor={pn} mudar={setPn} />
+          </Campo>
+        )}
         <p className="text-[11px] text-faint">Valores e vencimentos: use Remarcar nas parcelas e Registrar pagamento.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => setAberto(false)} className="rounded-lg px-3 py-2 text-sm text-muted">

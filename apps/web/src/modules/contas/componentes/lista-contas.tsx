@@ -42,10 +42,13 @@ export function ListaContas({
   contas,
   pessoas,
   tipoInicial = "todas",
+  mostrarMarca = true,
 }: {
   contas: Conta[];
   pessoas: { id: string; nome: string }[];
   tipoInicial?: "todas" | "receber" | "pagar";
+  /** Marquinha negócio/pessoal (no modo pânico não aparece). */
+  mostrarMarca?: boolean;
 }) {
   const hoje = hojeISO();
   const [tipo, setTipo] = useState<"todas" | "receber" | "pagar">(tipoInicial);
@@ -190,6 +193,7 @@ export function ListaContas({
                     <Link href={`/contas/${c.id}`} className="hover:underline">
                       {c.descricao}
                     </Link>
+                    {mostrarMarca && (
                     <span
                       title={c.panico === false ? "Pessoal: continua no modo pânico" : "Negócio: some no modo pânico"}
                       className={cn(
@@ -200,6 +204,7 @@ export function ListaContas({
                       {c.panico === false ? <House size={10} /> : <Briefcase size={10} />}
                       {c.panico === false ? "pessoal" : "negócio"}
                     </span>
+                    )}
                     {c.parcelas > 1 && (
                       <div className="text-[11px] text-muted">
                         {c.parcelas_pagas}/{c.parcelas} parcelas pagas
