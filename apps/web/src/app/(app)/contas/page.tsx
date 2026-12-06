@@ -9,12 +9,13 @@ import { listarPessoas } from "@/modules/pessoas/dados";
 
 export const metadata: Metadata = { title: "Contas" };
 
-async function Lista() {
-  const [contas, pessoas] = await Promise.all([listarContas(), listarPessoas()]);
-  return <ListaContas contas={contas} pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} />;
+async function Lista({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
+  const [contas, pessoas, sp] = await Promise.all([listarContas(), listarPessoas(), searchParams]);
+  const tipo = sp.tipo === "pagar" || sp.tipo === "receber" ? sp.tipo : "todas";
+  return <ListaContas key={tipo} tipoInicial={tipo} contas={contas} pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} />;
 }
 
-export default function ContasPage() {
+export default function ContasPage({ searchParams }: PageProps<"/contas">) {
   return (
     <div className="mx-auto max-w-6xl">
       <Cabecalho
@@ -27,7 +28,7 @@ export default function ContasPage() {
         }
       />
       <Suspense fallback={<Carregando linhas={2} />}>
-        <Lista />
+        <Lista searchParams={searchParams as Promise<{ tipo?: string }>} />
       </Suspense>
     </div>
   );

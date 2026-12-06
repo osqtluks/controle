@@ -312,7 +312,7 @@ export function PainelFinancas({
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-6 lg:self-start">
-        <section className="rounded-xl border border-line bg-card p-4">
+        <section id="lancar" className="scroll-mt-6 rounded-xl border border-line bg-card p-4">
           <h2 className="mb-3 font-medium">Lançar</h2>
           <FormLancamento carteiras={carteiras} categorias={categorias} hoje={hoje} />
         </section>

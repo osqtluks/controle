@@ -12,7 +12,7 @@ import { listarPessoas } from "@/modules/pessoas/dados";
 
 export const metadata: Metadata = { title: "Calendário" };
 
-async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string; dia?: string }> }) {
+async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string; dia?: string; novo?: string }> }) {
   await connection();
   const hoje = hojeISO();
   const sp = await searchParams;
@@ -34,6 +34,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
         hoje={hoje}
         diaInicial={dia ?? (hoje.startsWith(anoMes) ? hoje : `${anoMes}-01`)}
         pessoas={pessoas.map((p) => ({ id: p.id, nome: p.nome }))}
+        criarAoAbrir={sp.novo === "1"}
       />
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card p-3">
         <ConfigResumo inicial={avisos} />
@@ -48,7 +49,7 @@ export default function CalendarioPage({ searchParams }: PageProps<"/calendario"
     <div className="mx-auto max-w-6xl">
       <Cabecalho titulo="Calendário" sub="Vencimentos, entregas, aniversários, quem deve voltar e seus lembretes." />
       <Suspense fallback={<Carregando linhas={2} />}>
-        <Conteudo searchParams={searchParams as Promise<{ mes?: string; dia?: string }>} />
+        <Conteudo searchParams={searchParams as Promise<{ mes?: string; dia?: string; novo?: string }>} />
       </Suspense>
     </div>
   );

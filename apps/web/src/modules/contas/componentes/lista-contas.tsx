@@ -38,9 +38,17 @@ export function SeloSituacao({ info }: { info: InfoSituacao }) {
   );
 }
 
-export function ListaContas({ contas, pessoas }: { contas: Conta[]; pessoas: { id: string; nome: string }[] }) {
+export function ListaContas({
+  contas,
+  pessoas,
+  tipoInicial = "todas",
+}: {
+  contas: Conta[];
+  pessoas: { id: string; nome: string }[];
+  tipoInicial?: "todas" | "receber" | "pagar";
+}) {
   const hoje = hojeISO();
-  const [tipo, setTipo] = useState<"todas" | "receber" | "pagar">("todas");
+  const [tipo, setTipo] = useState<"todas" | "receber" | "pagar">(tipoInicial);
   const [estado, setEstado] = useState<"abertas" | "quitadas" | "canceladas">("abertas");
   const [busca, setBusca] = useState("");
 

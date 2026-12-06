@@ -57,6 +57,7 @@ export function Calendario({
   hoje,
   diaInicial,
   pessoas,
+  criarAoAbrir = false,
 }: {
   anoMes: string;
   grade: DiaGrade[];
@@ -64,10 +65,12 @@ export function Calendario({
   hoje: string;
   diaInicial: string;
   pessoas: { id: string; nome: string }[];
+  /** Veio do botão "Registrar evento" do Painel: já abre o formulário. */
+  criarAoAbrir?: boolean;
 }) {
   const [dia, setDia] = useState(diaInicial);
   const [ocultas, setOcultas] = useState<Set<Camada>>(new Set());
-  const [criando, setCriando] = useState(false);
+  const [criando, setCriando] = useState(criarAoAbrir);
 
   const porDia = useMemo(() => {
     const m = new Map<string, EventoAgenda[]>();

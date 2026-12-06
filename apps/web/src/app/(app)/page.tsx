@@ -11,7 +11,7 @@ import { contasAbertas, parcelasDasContas } from "@/modules/contas/dados";
 import { ListaAtencao, type ParcelaAtencao } from "@/modules/contas/componentes/atencao";
 import { totaisDesde } from "@/modules/vendas/dados";
 import { listarConsumos } from "@/modules/consumo/dados";
-import { Plus } from "lucide-react";
+import { CalendarPlus, HandCoins, Plus, ReceiptText, Wallet } from "lucide-react";
 import { listarEntregadores, listarEntregas } from "@/modules/entregas/dados";
 import { AtivarAvisos } from "@/modules/entregas/componentes/ativar-avisos";
 import { ConfirmarEntrega } from "@/modules/entregas/componentes/confirmar-entrega";
@@ -264,10 +264,27 @@ export default function Painel() {
         <p className="text-sm text-muted">O que precisa da sua atenção agora.</p>
       </header>
 
-      <div className="flex justify-end">
-        <Link href="/vendas/nova" className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-black hover:opacity-90">
+      {/* Atalhos do dia a dia. */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+        <Link href="/vendas/nova" className="col-span-2 inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-black hover:opacity-90 sm:col-span-1">
           <Plus size={16} /> Nova venda
         </Link>
+        {(
+          [
+            ["/contas/nova", ReceiptText, "Nova conta"],
+            ["/contas?tipo=pagar", HandCoins, "Quitar dívida"],
+            ["/calendario?novo=1", CalendarPlus, "Registrar evento"],
+            ["/financas#lancar", Wallet, "Registrar finanças"],
+          ] as const
+        ).map(([h, Icone, rotulo]) => (
+          <Link
+            key={h}
+            href={h}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2.5 text-sm font-medium hover:border-accent/50 hover:text-accent"
+          >
+            <Icone size={16} /> {rotulo}
+          </Link>
+        ))}
       </div>
 
       <Suspense fallback={null}>
