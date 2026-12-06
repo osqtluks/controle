@@ -27,6 +27,24 @@ export const centsParaTexto = (c: number | null | undefined) =>
 
 const dgParaTexto = (dg: number) => String(dgToGrams(dg)).replace(".", ",");
 
+/** Quais vendas já feitas recebem o custo novo ao corrigir o valor pago (valor vai para `lerVendasDias`). */
+export function OpcoesVendas({ name, className, value, onChange }: { name?: string; className?: string; value?: string; onChange?: (v: string) => void }) {
+  return (
+    <select
+      name={name}
+      className={className}
+      {...(value !== undefined ? { value, onChange: (e) => onChange?.(e.target.value) } : { defaultValue: "todas" })}
+    >
+      <option value="todas">Atualizar todas as vendas com o valor novo (lucro certo em tudo)</option>
+      <option value="5">Atualizar só as vendas dos últimos 5 dias</option>
+      <option value="10">Atualizar só as vendas dos últimos 10 dias</option>
+      <option value="15">Atualizar só as vendas dos últimos 15 dias</option>
+      <option value="30">Atualizar só as vendas dos últimos 30 dias</option>
+      <option value="nenhuma">Não mexer nas vendas feitas: vale só daqui pra frente</option>
+    </select>
+  );
+}
+
 export interface PrecosIniciais {
   custo: number | null;
   faixas: TabelaPreco;
@@ -42,7 +60,8 @@ interface LinhaFaixa {
  * Pago por grama + faixas de venda personalizadas (1 a 6): "a partir de X g → R$ Y/g".
  * Envia `custo_ref` e `faixas` (JSON [{g, preco}] em texto, validado no servidor).
  */
-export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
+/** `existente`: produto já cadastrado (pode ter vendas) → ao mudar o valor pago, pergunta quais vendas atualizar. */
+export function CamposPreco({ iniciais, existente = false }: { iniciais: PrecosIniciais; existente?: boolean }) {
   const [custo, setCusto] = useState(centsParaTexto(iniciais.custo));
   const [seq, setSeq] = useState(100);
   /** Como digita o preço: por grama ("R$ 85/g") ou pelo pacote ("3 g por R$ 255"). */
@@ -154,6 +173,16 @@ export function CamposPreco({ iniciais }: { iniciais: PrecosIniciais }) {
         <span className="text-sm font-medium text-muted">Pago por grama (R$)</span>
         <Input name="custo_ref" inputMode="decimal" placeholder="0,00" value={custo} onChange={(e) => setCusto(e.target.value)} />
       </label>
+      {existente && custo.trim() !== "" && custo.trim() !== centsParaTexto(iniciais.custo) && (
+        <label className="block space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+          <span className="text-sm font-medium text-fg">Mudou o valor pago. E as vendas que já saíram desse estoque?</span>
+          <OpcoesVendas name="recalcular_vendas" className="w-full rounded-md border border-line bg-bg px-2 py-2 text-sm" />
+          <span className="block text-xs text-faint">
+            O estoque que ainda tem passa a custar o valor novo de qualquer jeito. Isso vale para as entradas que estavam no valor antigo
+            ou a R$ 0; compras feitas a outro preço ficam como estão.
+          </span>
+        </label>
+      )}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

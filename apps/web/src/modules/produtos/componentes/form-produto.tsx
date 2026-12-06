@@ -120,6 +120,7 @@ export function FormProduto({
       <section className="space-y-3 rounded-xl border border-line bg-card p-4">
         <h2 className="font-medium">Preços por grama</h2>
         <CamposPreco
+          existente={!!produto}
           iniciais={{
             custo: produto?.custo_ref_cents_por_grama ?? null,
             faixas: produto ? tabelaDe(produto) : FAIXAS_PADRAO_G.map((g) => ({ minDg: gramsToDg(g), precoCents: 0 })),

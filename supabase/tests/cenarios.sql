@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -399,6 +399,24 @@ begin
     and (select custo_total_cents from lotes where id = lc3) = 30000
     and (select custo_cents from vendas where id = vcr) = 19500
     and (select custo_ref_cents_por_grama from produtos where id = pcr) = 6500, 'msg', jcr::text);
+
+  -- ── corrigir valor pago escolhendo quais vendas mudam ──
+  insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values (o, 'ZZTESTE Janela', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pjn;
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
+  values (o, pjn, 5000, 0, 'avista', current_date - 30) returning id into ljn;          -- 50 g a R$ 0
+  vjv := registrar_venda(jsonb_build_object('pagamento', 'pago', 'data', now() - interval '20 days', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pjn, 100, 10000))));                   -- 1 g há 20 dias
+  vjn := registrar_venda(jsonb_build_object('pagamento', 'pago', 'data', now() - interval '2 days', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pjn, 100, 10000))));                   -- 1 g há 2 dias
+  perform corrigir_entrada(ljn, 250000, null, 10);                                      -- R$ 50/g, só vendas dos últimos 10 dias
+  r := r || jsonb_build_object('t', 'corrigir valor pago só nas vendas dos últimos 10 dias', 'ok',
+    (select custo_cents from vendas where id = vjv) = 0 and (select custo_cents from vendas where id = vjn) = 5000
+    and (select custo_estoque_cents from produtos_estoque where id = pjn) = 240000);
+  perform corrigir_entrada(ljn, 300000, null, 0);                                       -- R$ 60/g, nenhuma venda
+  r := r || jsonb_build_object('t', 'corrigir valor pago sem mexer nas vendas feitas', 'ok',
+    (select custo_cents from vendas where id = vjv) = 0 and (select custo_cents from vendas where id = vjn) = 5000
+    and (select custo_estoque_cents from produtos_estoque where id = pjn) = 288000);
 
   t := pg_temp.erro(format('select registrar_venda(%L::jsonb)', jsonb_build_object('cliente_id', cli, 'pagamento', 'fiado', 'vencimento', current_date + 7,
         'desconto_geral', jsonb_build_object('tipo', 'none'), 'itens', jsonb_build_array(pg_temp.item(pbal, 100, 10000)),

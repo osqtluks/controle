@@ -32,7 +32,7 @@ export function EditarPrecos({
     return (
       <form action={acao} className="space-y-3 rounded-lg border border-accent/40 bg-bg/60 p-3">
         <input type="hidden" name="id" value={id} />
-        <CamposPreco iniciais={{ custo, faixas: tabela }} />
+        <CamposPreco iniciais={{ custo, faixas: tabela }} existente />
         <Erro>{estado.erro}</Erro>
         {estado.ok && inicialAberto && <p className="text-xs text-emerald-400">Salvo.</p>}
         {estado.aviso && <p className="text-xs text-emerald-400">{estado.aviso}</p>}

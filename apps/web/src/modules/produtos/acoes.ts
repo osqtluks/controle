@@ -86,9 +86,17 @@ export async function atualizarPrecos(_: EstadoForm, f: FormData): Promise<Estad
   const { custo_ref_cents_por_grama, ...resto } = precos;
   const { error } = await supabase.from("produtos").update(resto).eq("id", id);
   if (error) return { erro: `Não foi possível salvar: ${error.message}` };
-  const r = await definirCustoRef(supabase, id, custo_ref_cents_por_grama);
+  const r = await definirCustoRef(supabase, id, custo_ref_cents_por_grama, lerVendasDias(f));
   refresh();
   return "erro" in r ? r : { ok: true, aviso: r.aviso };
+}
+
+/** Quais vendas já feitas recebem o custo novo: null = todas, 0 = nenhuma, N = últimos N dias. */
+function lerVendasDias(f: FormData | string): number | null {
+  const v = typeof f === "string" ? f : String(f.get("recalcular_vendas") ?? "todas");
+  if (v === "nenhuma") return 0;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
 /**
@@ -99,12 +107,14 @@ async function definirCustoRef(
   supabase: Awaited<ReturnType<typeof createClient>>,
   produtoId: string,
   custo: number | null,
+  vendasDias: number | null,
 ): Promise<{ aviso?: string } | { erro: string }> {
-  const { data, error } = await supabase.rpc("definir_custo_ref", { p_produto: produtoId, p_custo: custo });
+  const { data, error } = await supabase.rpc("definir_custo_ref", { p_produto: produtoId, p_custo: custo, p_vendas_dias: vendasDias });
   if (error) return { erro: `Não foi possível salvar o valor pago: ${error.message}` };
   const r = data as { corrigidas: number; a_prazo: number };
   const partes: string[] = [];
-  if (r.corrigidas > 0) partes.push(`Custo corrigido em ${r.corrigidas} entrada${r.corrigidas > 1 ? "s" : ""} com estoque (o lucro das vendas que já saíram delas foi recalculado).`);
+  const quais = vendasDias === null ? "todas as vendas que já saíram delas" : vendasDias === 0 ? "vendas já feitas ficaram como estavam" : `vendas dos últimos ${vendasDias} dias recalculadas`;
+  if (r.corrigidas > 0) partes.push(`Custo corrigido em ${r.corrigidas} entrada${r.corrigidas > 1 ? "s" : ""} com estoque (${quais}${vendasDias === null ? " recalculadas" : ""}).`);
   if (r.a_prazo > 0) partes.push(`${r.a_prazo} entrada${r.a_prazo > 1 ? "s" : ""} a prazo não ${r.a_prazo > 1 ? "foram mudadas" : "foi mudada"} (tem conta a pagar ligada).`);
   return { aviso: partes.join(" ") || undefined };
 }
@@ -167,7 +177,7 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
     const { custo_ref_cents_por_grama, ...semCusto } = linha;
     const { error } = await supabase.from("produtos").update(semCusto).eq("id", id);
     if (error) return { erro: `Não foi possível salvar: ${error.message}` };
-    const r = await definirCustoRef(supabase, id, custo_ref_cents_por_grama);
+    const r = await definirCustoRef(supabase, id, custo_ref_cents_por_grama, lerVendasDias(f));
     if ("erro" in r) return r;
   } else {
     const { data, error } = await supabase.from("produtos").insert(linha).select("id").single();
@@ -434,12 +444,12 @@ export async function voltarFoto(produtoId: string, path: string | null) {
 }
 
 /** Corrigir quanto pagou e a data de uma entrada; o custo do que já saiu (vendas, consumo) é recalculado. */
-export async function corrigirEntrada(loteId: string, totalTxt: string, data: string): Promise<{ ok: true } | { erro: string }> {
+export async function corrigirEntrada(loteId: string, totalTxt: string, data: string, vendas = "todas"): Promise<{ ok: true } | { erro: string }> {
   const total = parseBRL(totalTxt.trim());
   if (total === null || total < 0) return { erro: "Valor pago inválido. Ex.: 2.500,00 (de graça: 0)" };
   if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: "Data inválida." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("corrigir_entrada", { p_lote: loteId, p_custo_total: total, p_data: data || null });
+  const { error } = await supabase.rpc("corrigir_entrada", { p_lote: loteId, p_custo_total: total, p_data: data || null, p_vendas_dias: lerVendasDias(vendas) });
   if (error) return { erro: error.message };
   refresh();
   return { ok: true };
