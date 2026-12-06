@@ -8,6 +8,7 @@ import { listarProdutos } from "@/modules/produtos/dados";
 import { limitesDe } from "@/modules/produtos/tipos";
 import { FUSO, hojeISO } from "@/lib/datas";
 import { contasAbertas, parcelasDasContas } from "@/modules/contas/dados";
+import { emPanico } from "@/lib/panico-servidor";
 import { ListaAtencao, type ParcelaAtencao } from "@/modules/contas/componentes/atencao";
 import { totaisDesde } from "@/modules/vendas/dados";
 import { listarConsumos } from "@/modules/consumo/dados";
@@ -188,6 +189,33 @@ function Variacao({ atual, anterior }: { atual: number; anterior: number }) {
   );
 }
 
+/** "Me devem" e "Eu devo" (no pânico, só as contas pessoais chegam aqui). */
+function CardsContas({ rua, somaRua }: { rua: (t: "receber" | "pagar") => unknown[]; somaRua: (t: "receber" | "pagar") => number }) {
+  return (
+    <>
+      <Link href="/contas" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 hover:bg-hover">
+        <div className="text-xs text-muted">Me devem · {rua("receber").length} conta(s)</div>
+        <div className="text-xl font-semibold tabular-nums text-emerald-300">{formatBRL(somaRua("receber"))}</div>
+      </Link>
+      <Link href="/contas" className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 hover:bg-hover">
+        <div className="text-xs text-muted">Eu devo · {rua("pagar").length} conta(s)</div>
+        <div className="text-xl font-semibold tabular-nums text-sky-300">{formatBRL(somaRua("pagar"))}</div>
+      </Link>
+    </>
+  );
+}
+
+async function SoContas() {
+  const contas = await contasAbertas();
+  const rua = (t: "receber" | "pagar") => contas.filter((c) => c.tipo === t);
+  const somaRua = (t: "receber" | "pagar") => rua(t).reduce((s, c) => s + c.restante_cents, 0);
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <CardsContas rua={rua} somaRua={somaRua} />
+    </div>
+  );
+}
+
 /** Hoje, 7 dias e mês (comparando com o período anterior), projeção do mês, o que está na rua e o consumo. */
 async function ResumoVendas() {
   await connection(); // "hoje" depende da hora da requisição, não do build
@@ -238,14 +266,7 @@ async function ResumoVendas() {
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Link href="/contas" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 hover:bg-hover">
-          <div className="text-xs text-muted">Me devem · {rua("receber").length} conta(s)</div>
-          <div className="text-xl font-semibold tabular-nums text-emerald-300">{formatBRL(somaRua("receber"))}</div>
-        </Link>
-        <Link href="/contas" className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 hover:bg-hover">
-          <div className="text-xs text-muted">Eu devo · {rua("pagar").length} conta(s)</div>
-          <div className="text-xl font-semibold tabular-nums text-sky-300">{formatBRL(somaRua("pagar"))}</div>
-        </Link>
+        <CardsContas rua={rua} somaRua={somaRua} />
         <Link href="/consumo" className="col-span-2 rounded-xl border border-line bg-card p-4 hover:bg-hover sm:col-span-1">
           <div className="text-xs text-muted">Consumo no mês · {consMes.length} vez(es)</div>
           <div className="text-xl font-semibold tabular-nums">{formatGrams(consMes.reduce((s, c) => s + c.quantidade_dg, 0))}</div>
@@ -256,27 +277,52 @@ async function ResumoVendas() {
   );
 }
 
-export default function Painel() {
-  return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Painel</h1>
-        <p className="text-sm text-muted">O que precisa da sua atenção agora.</p>
-      </header>
+const ATALHOS = [
+  ["/contas/nova", ReceiptText, "Nova conta"],
+  ["/contas?tipo=pagar", HandCoins, "Quitar dívida"],
+  ["/calendario?novo=1", CalendarPlus, "Registrar evento"],
+  ["/financas#lancar", Wallet, "Registrar finanças"],
+] as const;
 
+/** Modo pânico: nada de vendas/estoque; só os atalhos pessoais, lembretes e as contas pessoais. */
+function PainelPanico() {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        {ATALHOS.filter(([h]) => h === "/contas/nova" || h === "/financas#lancar").map(([h, Icone, rotulo]) => (
+          <Link
+            key={h}
+            href={h}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2.5 text-sm font-medium hover:border-accent/50 hover:text-accent"
+          >
+            <Icone size={16} /> {rotulo}
+          </Link>
+        ))}
+      </div>
+      <Suspense fallback={null}>
+        <LembretesHoje />
+      </Suspense>
+      <Suspense fallback={<div className="h-32 animate-pulse rounded-xl border border-line bg-card" />}>
+        <Atencao />
+      </Suspense>
+      <Suspense fallback={<div className="h-24 animate-pulse rounded-xl border border-line bg-card" />}>
+        <SoContas />
+      </Suspense>
+      <Modulos />
+    </>
+  );
+}
+
+async function CorpoPainel() {
+  if (await emPanico()) return <PainelPanico />;
+  return (
+    <>
       {/* Atalhos do dia a dia. */}
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
         <Link href="/vendas/nova" className="col-span-2 inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-black hover:opacity-90 sm:col-span-1">
           <Plus size={16} /> Nova venda
         </Link>
-        {(
-          [
-            ["/contas/nova", ReceiptText, "Nova conta"],
-            ["/contas?tipo=pagar", HandCoins, "Quitar dívida"],
-            ["/calendario?novo=1", CalendarPlus, "Registrar evento"],
-            ["/financas#lancar", Wallet, "Registrar finanças"],
-          ] as const
-        ).map(([h, Icone, rotulo]) => (
+        {ATALHOS.map(([h, Icone, rotulo]) => (
           <Link
             key={h}
             href={h}
@@ -311,6 +357,14 @@ export default function Painel() {
         <Alertas />
       </Suspense>
 
+      <Modulos />
+    </>
+  );
+}
+
+/** Cartões dos módulos (os que somem no pânico ficam escondidos pelo data-mod). */
+function Modulos() {
+  return (
       <section>
         <h2 className="mb-3 text-sm font-medium text-muted">Módulos</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -320,6 +374,7 @@ export default function Painel() {
               <Link
                 key={m.slug}
                 href={href(m)}
+                data-mod={m.slug}
                 className="rounded-xl border border-line bg-card p-4 transition-colors hover:bg-hover"
               >
                 <Icon size={20} strokeWidth={1.75} className="mb-3 text-accent" />
@@ -331,6 +386,19 @@ export default function Painel() {
           })}
         </div>
       </section>
+  );
+}
+
+export default function Painel() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-8">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Painel</h1>
+        <p className="text-sm text-muted">O que precisa da sua atenção agora.</p>
+      </header>
+      <Suspense fallback={<div className="h-48 animate-pulse rounded-xl border border-line bg-card" />}>
+        <CorpoPainel />
+      </Suspense>
     </div>
   );
 }
