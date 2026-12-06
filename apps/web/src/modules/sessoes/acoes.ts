@@ -19,8 +19,23 @@ async function entrarComo(alvo: string): Promise<Resultado> {
   const { data: link, error: e2 } = await admin.auth.admin.generateLink({ type: "magiclink", email: u.user.email });
   if (e2 || !link.properties?.hashed_token) return { erro: `Não foi possível trocar: ${e2?.message ?? "sem token"}` };
   const sb = await createClient();
+  // Aparelho liberado (QR/senha rápida)? A sessão nova herda a mesma liberação; sem liberação, não troca.
+  const [{ data: sit }, { data: antes }] = await Promise.all([sb.rpc("acesso_situacao"), sb.auth.getClaims()]);
+  if (!(sit as { autorizado?: boolean } | null)?.autorizado) return { erro: "Libere este aparelho (QR ou senha rápida) antes de trocar de sessão." };
+  const sidAntes = antes?.claims?.session_id as string | undefined;
+  const { data: herda } = sidAntes
+    ? await admin.from("acessos").select("tipo, aparelho, ip, aprovado_em, expira_em, desbloqueado_ate").eq("session_id", sidAntes).maybeSingle()
+    : { data: null };
   const { error: e3 } = await sb.auth.verifyOtp({ type: "magiclink", token_hash: link.properties.hashed_token });
   if (e3) return { erro: `Não foi possível trocar: ${e3.message}` };
+  if (herda) {
+    const { data: depois } = await sb.auth.getClaims();
+    const sid = depois?.claims?.session_id as string | undefined;
+    if (sid) {
+      const { error: e4 } = await admin.from("acessos").upsert({ session_id: sid, owner_id: alvo, ...herda, aprovado_por: sidAntes });
+      if (e4) console.error("[sessoes] não herdou a liberação do aparelho:", e4.message);
+    }
+  }
 }
 
 export async function trocarSessao(alvo: string): Promise<Resultado> {

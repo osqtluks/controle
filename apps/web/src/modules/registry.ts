@@ -12,6 +12,7 @@ import {
   Package,
   Plug,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Truck,
   Ticket,
@@ -51,6 +52,7 @@ export const MODULOS: Modulo[] = [
   { slug: "cultivo", label: "Cultivo", icon: Leaf, fase: 10, pronto: true, resumo: "Plantas, diário, medições e desenho do espaço" },
   { slug: "tomadas", label: "Tomadas", icon: Plug, fase: 11, pronto: true, resumo: "Liga e desliga das tomadas inteligentes (Smart Life/Tuya)" },
   { slug: "exclusoes", label: "Exclusões", icon: History, fase: 1, pronto: true, resumo: "Histórico de exclusões e restauração" },
+  { slug: "seguranca", label: "Segurança", icon: ShieldCheck, fase: 7, pronto: true, resumo: "Celular principal, QR para outros aparelhos e senha rápida" },
   { slug: "configuracoes", label: "Ajustes", icon: Settings, fase: 7, pronto: true, resumo: "Aparência, avisos, armazenamento, backup e conta" },
 ];
 

@@ -4,6 +4,7 @@ import { BottomNav, BottomNavView, Sidebar, SidebarView } from "@/components/she
 import { SoltarImagem } from "@/components/soltar-imagem";
 import { AtalhoDiscreto } from "@/modules/ajustes/componentes/aparencia";
 import { BarraSessao } from "@/modules/sessoes/componentes/barra-sessao";
+import { GuardaAcesso } from "@/modules/acesso/componentes/guarda-servidor";
 
 // Área logada. Quem não tem sessão é barrado antes, no `src/proxy.ts`,
 // e os dados em si são protegidos por RLS no banco.
@@ -28,6 +29,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <AtalhoDiscreto />
       {/* Arrastar/colar imagem em qualquer página com campo de foto. */}
       <SoltarImagem />
+      {/* Senha rápida: tranca ao abrir e depois de um tempo parado. */}
+      <Suspense fallback={null}>
+        <GuardaAcesso />
+      </Suspense>
       <Toaster theme="dark" position="bottom-center" richColors closeButton mobileOffset={{ bottom: 80 }} />
     </>
   );

@@ -29,7 +29,7 @@ declare
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
   outro uuid := gen_random_uuid();
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -582,6 +582,83 @@ begin
     and (select restante_cents from contas_saldo where id = ctimp) = 30000
     and (importar_extrato(jsonb_build_object('carteira_id', cimp, 'linhas', jsonb_build_array(
       jsonb_build_object('identificador', 'zz-2', 'data', current_date, 'valor_cents', -2390, 'descricao', 'Padaria', 'lancar', true)))) ->> 'importadas')::int = 1);
+
+  -- Aparelhos autorizados (QR)
+  execute 'reset role';
+  insert into auth.sessions (id, user_id, created_at, updated_at) values (sc, o, now(), now()), (sp, o, now(), now());
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sp)::text, true);
+  r := r || jsonb_build_object('t', 'aparelhos: sem celular cadastrado, tudo liberado (ninguém fica trancado)', 'ok', guarda.sessao_ok());
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sc)::text, true);
+  cods := acesso_tornar_celular();
+  r := r || jsonb_build_object('t', 'aparelhos: 1º aparelho vira celular e recebe 8 códigos de recuperação', 'ok',
+    cardinality(cods) = 8 and guarda.sessao_ok() and acesso_codigos_restantes() = 8);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sp)::text, true);
+  perform set_config('request.path', '/rpc/qualquer', true);
+  t := pg_temp.erro('select guarda.checa_requisicao()');
+  r := r || jsonb_build_object('t', 'aparelhos: PC não liberado não acessa nada', 'ok', not guarda.sessao_ok() and t like '%não autorizado%', 'msg', t);
+  perform set_config('request.path', '/rpc/acesso_pedir', true);
+  r := r || jsonb_build_object('t', 'aparelhos: PC não liberado ainda pode pedir acesso', 'ok', pg_temp.erro('select guarda.checa_requisicao()') is null);
+  jac := acesso_pedir('Chrome no Windows', '1.2.3.4');
+  t := pg_temp.erro(format('select acesso_aprovar(%L, %L)', jac ->> 'codigo', 'pc'));
+  r := r || jsonb_build_object('t', 'aparelhos: o próprio PC não se libera', 'ok', t like '%só o celular%', 'msg', t);
+  t := pg_temp.erro('select acesso_tornar_celular()');
+  r := r || jsonb_build_object('t', 'aparelhos: com celular cadastrado, outro aparelho não vira celular sozinho', 'ok', t like '%já existe um celular%', 'msg', t);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sc)::text, true);
+  r := r || jsonb_build_object('t', 'aparelhos: celular vê de onde veio o pedido', 'ok', acesso_ver_pedido(jac ->> 'codigo') ->> 'ip' = '1.2.3.4');
+  perform acesso_aprovar(jac ->> 'codigo', 'pc');
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sp)::text, true);
+  r := r || jsonb_build_object('t', 'aparelhos: celular lê o QR e libera o PC por 60 min', 'ok',
+    guarda.sessao_ok() and (select expira_em between now() + interval '59 minutes' and now() + interval '61 minutes' from acessos where session_id = sp));
+  t := pg_temp.erro(format('select acesso_aprovar(%L, %L)', jac ->> 'codigo', 'pc'));
+  r := r || jsonb_build_object('t', 'aparelhos: QR usado não serve de novo', 'ok', t is not null, 'msg', t);
+  execute 'reset role';
+  update acessos set expira_em = now() - interval '1 second' where session_id = sp;
+  execute 'set local role authenticated';
+  r := r || jsonb_build_object('t', 'aparelhos: venceu o prazo, PC volta a pedir QR', 'ok', not guarda.sessao_ok());
+  perform acesso_recuperar('ERRADO1234');
+  execute 'reset role';
+  r := r || jsonb_build_object('t', 'aparelhos: código de recuperação errado conta tentativa', 'ok', (select falhas from acesso_config where owner_id = o) = 1);
+  execute 'set local role authenticated';
+  perform acesso_recuperar(lower(cods[1]));
+  r := r || jsonb_build_object('t', 'aparelhos: código de recuperação faz deste o celular e derruba os outros', 'ok',
+    guarda.sessao_ok() and acesso_codigos_restantes() = 7 and not exists (select 1 from acessos where session_id = sc));
+  -- senha rápida
+  perform pin_definir(null, '2580', 5, true, false);
+  execute 'reset role';
+  t := (select (pin_hash like '$2%' and pin_hash not like '%2580%')::text from acesso_config where owner_id = o);
+  execute 'set local role authenticated';
+  r := r || jsonb_build_object('t', 'senha rápida: guardada só como hash bcrypt', 'ok', t = 'true' and guarda.sessao_ok());
+  perform pin_trancar();
+  perform set_config('request.path', '/rpc/qualquer', true);
+  t := pg_temp.erro('select guarda.checa_requisicao()');
+  perform set_config('request.path', '/rpc/pin_conferir', true);
+  r := r || jsonb_build_object('t', 'senha rápida: trancado não acessa nada, mas pode digitar a senha', 'ok',
+    not guarda.sessao_ok() and t like '%não autorizado%' and pg_temp.erro('select guarda.checa_requisicao()') is null, 'msg', t);
+  r := r || jsonb_build_object('t', 'senha rápida: errada não abre e conta tentativa', 'ok',
+    (pin_conferir('1111') ->> 'restam')::int = 4 and not guarda.sessao_ok());
+  jac := pin_conferir('2580');
+  r := r || jsonb_build_object('t', 'senha rápida: certa abre', 'ok', (jac ->> 'ok')::boolean and guarda.sessao_ok());
+  t := pg_temp.erro('select pin_definir(''0000'', ''1357'', 5, true, false)');
+  r := r || jsonb_build_object('t', 'senha rápida: trocar exige a atual', 'ok', t like '%atual errada%', 'msg', t);
+  t := pg_temp.erro('select pin_definir(''2580'', ''1111'', 5, true, false)');
+  r := r || jsonb_build_object('t', 'senha rápida: recusa número repetido', 'ok', t like '%repetido%', 'msg', t);
+  for kk in 1..5 loop
+    jac := pin_conferir('9999');
+  end loop;
+  r := r || jsonb_build_object('t', 'senha rápida: 5 erros seguidos bloqueiam por 5 minutos (nem a certa abre)', 'ok',
+    (jac ->> 'bloqueado_ate') is not null and (pin_conferir('2580') ->> 'ok')::boolean is false);
+  execute 'reset role';
+  update acesso_config set pin_bloqueado_ate = null, pin_falhas = 9 where owner_id = o;
+  execute 'set local role authenticated';
+  jac := pin_conferir('9999');
+  r := r || jsonb_build_object('t', 'senha rápida: 10 erros desconectam o aparelho', 'ok',
+    (jac ->> 'desconectado')::boolean and not exists (select 1 from acessos where session_id = sp));
+  perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated', 'session_id', gen_random_uuid())::text, true);
+  t := pg_temp.erro(format('select acesso_ver_pedido(%L)', jac ->> 'codigo'));
+  r := r || jsonb_build_object('t', 'aparelhos: outro usuário não vê nem libera seus pedidos', 'ok', t like '%QR vencido%' and (select count(*) from acessos) = 0, 'msg', t);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
+  perform set_config('request.path', '', true);
 
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);

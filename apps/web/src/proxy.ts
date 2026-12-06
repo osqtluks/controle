@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 const PUBLICAS = ["/login"];
+/** Telas de liberar o aparelho (QR / senha rápida): logado, mas ainda sem acesso aos dados. */
+const ENTRADA = "/entrar";
+const COOKIE = "ct_ac";
 
 /**
  * Renova a sessão do Supabase a cada requisição e manda quem não está logado para /login.
@@ -36,6 +39,41 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
+  }
+
+  // Aparelho liberado? (QR do celular + senha rápida). A trava de verdade é no banco, em toda requisição;
+  // aqui é só para levar à tela certa. Guarda a resposta por 30 s num cookie para não perguntar a cada clique.
+  if (logado && !publica) {
+    const sid = (data?.claims?.session_id as string | undefined) ?? "";
+    const [csid, ate] = (request.cookies.get(COOKIE)?.value ?? "").split("|");
+    const emCache = csid === sid && Number(ate) > Date.now();
+    const naEntrada = pathname.startsWith(ENTRADA);
+    if (!emCache || naEntrada) {
+      const { data: s, error } = await supabase.rpc("acesso_situacao");
+      if (!error && s) {
+        const sit = s as { autorizado: boolean; expira_em: string | null };
+        if (!sit.autorizado && !naEntrada) {
+          const url = request.nextUrl.clone();
+          url.pathname = ENTRADA;
+          url.search = request.method === "GET" ? `?volta=${encodeURIComponent(pathname + request.nextUrl.search)}` : "";
+          const r = NextResponse.redirect(url);
+          r.cookies.delete(COOKIE);
+          return r;
+        }
+        if (sit.autorizado && naEntrada) {
+          const url = request.nextUrl.clone();
+          const volta = request.nextUrl.searchParams.get("volta");
+          url.pathname = volta && volta.startsWith("/") && !volta.startsWith("//") ? volta.split("?")[0]! : "/";
+          url.search = volta?.includes("?") ? volta.slice(volta.indexOf("?")) : "";
+          return NextResponse.redirect(url);
+        }
+        if (sit.autorizado) {
+          let ok = Date.now() + 30_000;
+          if (sit.expira_em) ok = Math.min(ok, new Date(sit.expira_em).getTime());
+          response.cookies.set(COOKIE, `${sid}|${ok}`, { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", path: "/" });
+        }
+      }
+    }
   }
   return response;
 }
