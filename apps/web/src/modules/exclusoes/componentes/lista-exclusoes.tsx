@@ -87,7 +87,11 @@ export function ListaExclusoes({ exclusoes }: { exclusoes: Exclusao[] }) {
             {ord.ordenados.map((e) => {
               const [selo, cor] = SELO[e.sit];
               const detalhe =
-                e.entidade === "rascunho"
+                e.entidade === "lista"
+                  ? `Lista de produtos · ${typeof e.resumo.produtos === "number" ? e.resumo.produtos : 0} produto(s) (voltam para a lista)`
+                  : e.entidade === "categoria"
+                  ? `Categoria · ${e.resumo.qtd ?? 0} produto(s) ficaram sem categoria (voltam para ela)`
+                  : e.entidade === "rascunho"
                   ? `Venda não concluída · ${formatBRL(e.resumo.total_cents ?? 0)}${e.resumo.itens ? ` · ${e.resumo.itens} item(ns)` : ""}`
                   : e.entidade === "consumo"
                   ? `Consumo · ${formatGrams(e.resumo.estoque_dg ?? 0)} (custo ${formatBRL(e.resumo.total_cents ?? 0)}) · gramas devolvidas ao estoque`
@@ -100,7 +104,7 @@ export function ListaExclusoes({ exclusoes }: { exclusoes: Exclusao[] }) {
                   : e.tipo === "definitiva"
                     ? `Produto · com ${e.resumo.entradas ?? 0} entrada(s), ${formatGrams(e.resumo.estoque_dg ?? 0)} em estoque`
                     : "Produto · mandado para a Lixeira";
-              const href = e.entidade === "rascunho" ? `/vendas/nova?rascunho=${e.registro_id}` : e.entidade === "consumo" ? "/consumo" : e.entidade === "pessoa" ? `/pessoas/${e.registro_id}` : e.entidade === "venda" ? `/vendas/${e.registro_id}` : e.entidade === "conta" ? `/contas/${e.registro_id}` : `/produtos/${e.registro_id}`;
+              const href = e.entidade === "lista" || e.entidade === "categoria" ? "/produtos/organizar" : e.entidade === "rascunho" ? `/vendas/nova?rascunho=${e.registro_id}` : e.entidade === "consumo" ? "/consumo" : e.entidade === "pessoa" ? `/pessoas/${e.registro_id}` : e.entidade === "venda" ? `/vendas/${e.registro_id}` : e.entidade === "conta" ? `/contas/${e.registro_id}` : `/produtos/${e.registro_id}`;
               return (
                 <tr key={e.id} className="border-b border-line/60 last:border-0">
                   <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-muted">{formatDataHora(e.em)}</td>
@@ -114,7 +118,7 @@ export function ListaExclusoes({ exclusoes }: { exclusoes: Exclusao[] }) {
                     )}
                     <div className="text-[11px] text-muted">{detalhe}</div>
                   </td>
-                  <td className="px-3 py-2.5 text-xs">{e.entidade === "rascunho" ? "Venda não concluída excluída" : e.entidade === "consumo" ? "Consumo desfeito" : e.entidade === "pessoa" ? "Pessoa excluída" : e.tipo === "definitiva" ? "Excluído de vez" : e.entidade === "conta" ? "Conta cancelada" : e.tipo === "cancelada" ? "Venda cancelada" : "Lixeira"}</td>
+                  <td className="px-3 py-2.5 text-xs">{e.entidade === "lista" ? "Lista excluída" : e.entidade === "categoria" ? "Categoria excluída" : e.entidade === "rascunho" ? "Venda não concluída excluída" : e.entidade === "consumo" ? "Consumo desfeito" : e.entidade === "pessoa" ? "Pessoa excluída" : e.tipo === "definitiva" ? "Excluído de vez" : e.entidade === "conta" ? "Conta cancelada" : e.tipo === "cancelada" ? "Venda cancelada" : "Lixeira"}</td>
                   <td className="px-3 py-2.5">
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px]", cor)}>{selo}</span>
                     {e.sit === "restaurado" && e.restaurado_em && (

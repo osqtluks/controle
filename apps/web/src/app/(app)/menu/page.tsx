@@ -4,12 +4,13 @@ import { Cabecalho, Carregando } from "@/components/ui/pagina";
 import { listarProdutos } from "@/modules/produtos/dados";
 import { lerPrefsMenu, listarDescricoes } from "@/modules/menu/dados";
 import { Catalogo } from "@/modules/menu/componentes/catalogo";
+import { lerGrupos } from "@/modules/grupos/dados";
 
 export const metadata: Metadata = { title: "Menu" };
 
 async function Conteudo() {
-  const [produtos, prefs, descricoes] = await Promise.all([listarProdutos(), lerPrefsMenu(), listarDescricoes()]);
-  return <Catalogo produtos={produtos} prefs={prefs} descricoes={descricoes} />;
+  const [produtos, prefs, descricoes, grupos] = await Promise.all([listarProdutos(), lerPrefsMenu(), listarDescricoes(), lerGrupos()]);
+  return <Catalogo produtos={produtos} prefs={prefs} descricoes={descricoes} grupos={grupos} />;
 }
 
 export default function MenuPage() {

@@ -19,6 +19,8 @@ import { CardCardapio } from "./card-cardapio";
 import { CabecalhoCartaz, EditarCabecalho } from "./cabecalho-menu";
 import { EscolherCor } from "./escolher-cor";
 import { SalvarPdf } from "./salvar-pdf";
+import { FiltroGruposBotao } from "@/modules/grupos/componentes/filtro-grupos";
+import { filtroValido, passaNoFiltro, type Grupos } from "@/modules/grupos/tipos";
 
 const ORDEM_FIXA: OpcaoOrdem<ProdutoCardDados>[] = [
   { id: "estilo", rotulo: "Premium primeiro", valor: (p) => ({ premium: 0, top: 1, simples: 2 })[p.menu_estilo] },
@@ -132,10 +134,12 @@ export function Catalogo({
   produtos,
   prefs,
   descricoes,
+  grupos,
 }: {
   produtos: ProdutoCardDados[];
   prefs: PrefsMenu;
   descricoes: DescricaoVitrine[];
+  grupos: Grupos;
 }) {
   const [personalizando, setPersonalizando] = useState(false);
   const [soComEstoque, setSoComEstoque] = useState(true);
@@ -147,9 +151,14 @@ export function Catalogo({
   const [pdfAberto, setPdfAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
+  // Quais categorias/listas entram no Menu (fica salvo).
+  const filtro = useMemo(() => filtroValido(menu.filtro, grupos), [menu.filtro, grupos]);
   const visiveis = useMemo(
-    () => (soComEstoque ? produtos.filter((p) => stockLevel(p.estoque_dg, limitesDe(p)) !== "acabou") : produtos),
-    [produtos, soComEstoque],
+    () =>
+      produtos
+        .filter((p) => !soComEstoque || stockLevel(p.estoque_dg, limitesDe(p)) !== "acabou")
+        .filter((p) => passaNoFiltro(p, filtro, grupos)),
+    [produtos, soComEstoque, filtro, grupos],
   );
   // Minha ordem (arrastando pelos 3 tracinhos): fica salva e vale para a imagem e o PDF.
   const [ordem, setOrdem] = useState<string[]>(prefs.ordem ?? []);
@@ -300,6 +309,7 @@ export function Catalogo({
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <FiltroGruposBotao grupos={grupos} valor={filtro} mudar={(f) => salvarPrefs({ filtro: f })} />
           <button
             type="button"
             onClick={() => setSoComEstoque((v) => !v)}

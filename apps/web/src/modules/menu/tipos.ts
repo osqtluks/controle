@@ -35,6 +35,8 @@ export interface PrefsMenu {
   cabecalho: CabecalhoMenu;
   /** Ordem escolhida à mão (arrastando): ids dos produtos. Os que não estão aqui vão no fim. */
   ordem?: string[];
+  /** Categorias/listas que entram no Menu ("c:nome", "l:id", "c:" sem categoria, "l:" sem lista). Vazio = todas. */
+  filtro?: string[];
 }
 
 /** Degradê do tema (o mesmo do título antigo): esmeralda → lima → âmbar. */

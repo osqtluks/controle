@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Tags } from "lucide-react";
 import { Cabecalho, Carregando, linkBotao } from "@/components/ui/pagina";
 import { listarProdutos } from "@/modules/produtos/dados";
 import { desempenhoDosProdutos } from "@/modules/vendas/dados";
@@ -35,9 +35,14 @@ export default function ProdutosPage() {
         titulo="Produtos"
         sub="Estoque em gramas, níveis de alerta e custo real por lote."
         acoes={
-          <Link href="/produtos/novo" className={linkBotao}>
-            <Plus size={16} /> Novo
-          </Link>
+          <>
+            <Link href="/produtos/organizar" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-2 text-sm text-muted hover:text-fg">
+              <Tags size={16} /> Listas e categorias
+            </Link>
+            <Link href="/produtos/novo" className={linkBotao}>
+              <Plus size={16} /> Novo
+            </Link>
+          </>
         }
       />
       <Suspense fallback={<Carregando />}>

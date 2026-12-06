@@ -30,6 +30,7 @@ declare
   n bigint; t text; d date;
   rz uuid; rzx uuid; parq uuid; cvl uuid; pv1 uuid; pv2 uuid; pv3 uuid; peu uuid; peu2 uuid; pfr uuid; vfr uuid; efr uuid;
   outro uuid := gen_random_uuid();
+  plc uuid; llc uuid; llc2 uuid; exlc uuid; exct uuid;
   pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
@@ -493,6 +494,30 @@ begin
   t := pg_temp.erro(format('select mudar_total_conta(%L, 100, null)', cvl));
   r := r || jsonb_build_object('t', 'total não fica menor que o já pago', 'ok', t like '%já pago%', 'msg', t);
 
+  -- ── listas e categorias ──
+  insert into produtos (nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg, categoria)
+  values ('ZZTESTE lista', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600, 'ZZcat') returning id into plc;
+  insert into listas (nome) values ('ZZlista') returning id into llc;
+  insert into listas (nome) values ('ZZlista2') returning id into llc2;
+  insert into lista_produtos (lista_id, produto_id) values (llc, plc), (llc2, plc);
+  r := r || jsonb_build_object('t', 'produto pode estar em várias listas', 'ok', (select count(*) from lista_produtos where produto_id = plc) = 2);
+  exlc := excluir_lista(llc);
+  r := r || jsonb_build_object('t', 'excluir lista vai para Exclusões', 'ok',
+    (select excluida_em is not null from listas where id = llc) and exists (select 1 from exclusoes where id = exlc and entidade = 'lista'));
+  perform restaurar_exclusao(exlc);
+  r := r || jsonb_build_object('t', 'desfazer traz a lista com os produtos', 'ok',
+    (select excluida_em is null from listas where id = llc) and exists (select 1 from lista_produtos where lista_id = llc and produto_id = plc));
+  perform renomear_categoria('ZZcat', 'ZZcat2');
+  r := r || jsonb_build_object('t', 'renomear categoria leva os produtos junto', 'ok',
+    (select categoria from produtos where id = plc) = 'ZZcat2' and exists (select 1 from produto_categorias where nome = 'ZZcat2')
+    and not exists (select 1 from produto_categorias where nome = 'ZZcat'));
+  exct := excluir_categoria('ZZcat2');
+  r := r || jsonb_build_object('t', 'excluir categoria deixa os produtos sem categoria', 'ok',
+    (select categoria from produtos where id = plc) is null and not exists (select 1 from produto_categorias where nome = 'ZZcat2'));
+  perform restaurar_exclusao(exct);
+  r := r || jsonb_build_object('t', 'desfazer devolve a categoria aos produtos', 'ok',
+    (select categoria from produtos where id = plc) = 'ZZcat2' and exists (select 1 from produto_categorias where nome = 'ZZcat2'));
+
   -- ── rascunhos e Arquivo ──
   insert into rascunhos (chave, tipo, titulo, resumo, dados) values ('v:' || gen_random_uuid(), 'venda', 'ZZTESTE venda', '{"total_cents": 500}', '{"v":1}') returning id into rz;
   t := pg_temp.erro(format('delete from rascunhos where id = %L', rz));
@@ -740,6 +765,10 @@ begin
 
   perform set_config('request.jwt.claims', json_build_object('sub', outro, 'role', 'authenticated')::text, true);
   r := r || jsonb_build_object('t', 'outro usuário não vê seus produtos', 'ok', (select count(*) from produtos) = 0);
+  r := r || jsonb_build_object('t', 'outro usuário não vê suas listas e categorias', 'ok',
+    (select count(*) from listas) = 0 and (select count(*) from lista_produtos) = 0 and (select count(*) from produto_categorias) = 0);
+  t := pg_temp.erro(format('insert into lista_produtos (lista_id, produto_id) values (%L, %L)', llc, plc));
+  r := r || jsonb_build_object('t', 'outro usuário não põe nada na sua lista', 'ok', t is not null, 'msg', t);
   r := r || jsonb_build_object('t', 'outro usuário não vê suas vendas', 'ok', (select count(*) from vendas) = 0);
   r := r || jsonb_build_object('t', 'outro usuário não vê suas pessoas', 'ok', (select count(*) from pessoas) = 0);
   r := r || jsonb_build_object('t', 'outro usuário não vê suas finanças', 'ok', (select count(*) from fin_lancamentos) = 0);

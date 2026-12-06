@@ -65,8 +65,13 @@ export async function historicoDe(registroIds: string[], limite = 50): Promise<E
 
 export async function listarCategorias(): Promise<string[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("produtos").select("categoria").not("categoria", "is", null);
-  return [...new Set((data ?? []).map((r) => r.categoria as string))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const [{ data }, { data: salvas }] = await Promise.all([
+    supabase.from("produtos").select("categoria").not("categoria", "is", null),
+    supabase.from("produto_categorias").select("nome"),
+  ]);
+  return [...new Set([...(data ?? []).map((r) => r.categoria as string), ...(salvas ?? []).map((r) => r.nome as string)])].sort((a, b) =>
+    a.localeCompare(b, "pt-BR"),
+  );
 }
 
 /** Saldo de cada lote com estoque, mais antigos primeiro (para prever o custo exato de uma venda). */

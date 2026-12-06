@@ -32,6 +32,8 @@ import { criarPessoaRapida } from "@/modules/pessoas/acoes";
 import { SeletorFornecedor, type OpcaoFornecedor } from "@/modules/pessoas/componentes/seletor-fornecedor";
 import { tabelaDe } from "@/modules/produtos/tipos";
 import type { ProdutoCardDados } from "@/modules/produtos/componentes/card";
+import { FiltroGruposBotao, useFiltroGuardado } from "@/modules/grupos/componentes/filtro-grupos";
+import { filtroValido, passaNoFiltro, type Grupos } from "@/modules/grupos/tipos";
 import { buscarCupom, registrarVenda, type CupomValido } from "../acoes";
 import { contextoPromo, type UsosPromo } from "@/modules/promocoes/tipos";
 import {
@@ -367,6 +369,8 @@ function InfoDoCliente({ info, aplicado, aplicar }: { info: InfoCliente; aplicad
   return linhas.length ? <div className="space-y-1.5">{linhas}</div> : null;
 }
 
+const GRUPOS_VAZIO: Grupos = { categorias: [], listas: [] };
+
 export function NovaVenda({
   produtos,
   clientes,
@@ -378,6 +382,7 @@ export function NovaVenda({
   usosPromo = {},
   inicial = null,
   rascunho = null,
+  grupos = GRUPOS_VAZIO,
 }: {
   produtos: ProdutoCardDados[];
   clientes: OpcaoFornecedor[];
@@ -392,6 +397,8 @@ export function NovaVenda({
   inicial?: InicialVenda | null;
   /** Continuar uma venda que ficou pela metade. */
   rascunho?: { id: string; dados: Partial<EstadoNovaVenda> | null } | null;
+  /** Categorias e listas, para escolher quais produtos ver. */
+  grupos?: Grupos;
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
@@ -439,12 +446,15 @@ export function NovaVenda({
   const erroCupom = modoGeral === "cupom" && resposta && "erro" in resposta ? resposta.erro : null;
 
   const porId = useMemo(() => new Map(produtos.map((p) => [p.id, p])), [produtos]);
+  const [filtroBruto, setFiltro] = useFiltroGuardado("ct_filtro_venda");
+  const filtro = useMemo(() => filtroValido(filtroBruto, grupos), [filtroBruto, grupos]);
   const disponiveis = useMemo(
     () =>
       produtos
         .filter((p) => p.estoque_dg > 0 && !linhas.some((l) => l.produto_id === p.id))
+        .filter((p) => passaNoFiltro(p, filtro, grupos))
         .filter((p) => !busca || p.nome.toLocaleLowerCase("pt-BR").includes(busca.toLocaleLowerCase("pt-BR"))),
-    [produtos, linhas, busca],
+    [produtos, linhas, busca, filtro, grupos],
   );
 
   const info = cliente ? infoClientes[cliente] : undefined;
@@ -672,12 +682,15 @@ export function NovaVenda({
           </div>
           {produtos.some((p) => p.estoque_dg > 0) ? (
             <>
-              <input
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar…"
-                className="mb-2 w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
-              />
+              <div className="mb-2 flex gap-2">
+                <input
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Buscar…"
+                  className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
+                />
+                {(grupos.listas.length > 0 || grupos.categorias.length > 0) && <FiltroGruposBotao grupos={grupos} valor={filtro} mudar={setFiltro} />}
+              </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {disponiveis.map((p) => (
                   <button
@@ -695,7 +708,9 @@ export function NovaVenda({
                     </div>
                   </button>
                 ))}
-                {disponiveis.length === 0 && <p className="text-xs text-muted">Nenhum outro produto com estoque.</p>}
+                {disponiveis.length === 0 && (
+                  <p className="text-xs text-muted">{filtro.length || busca ? "Nada com esse filtro." : "Nenhum outro produto com estoque."}</p>
+                )}
               </div>
             </>
           ) : (

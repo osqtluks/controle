@@ -18,6 +18,7 @@ import { entregaDaVenda, listarEntregadores } from "@/modules/entregas/dados";
 import { dadosDaVendaNaoConcluida, vendasNaoConcluidas } from "@/modules/rascunhos/dados";
 import { VendasNaoConcluidas } from "@/modules/rascunhos/componentes/vendas-nao-concluidas";
 import type { EstadoNovaVenda } from "@/modules/vendas/componentes/nova-venda";
+import { lerGrupos } from "@/modules/grupos/dados";
 
 const virgula = (n: number) => String(n).replace(".", ",");
 const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
@@ -61,7 +62,7 @@ type Busca = { cliente?: string; corrigir?: string; rascunho?: string };
 async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
   await connection();
   const hoje = hojeISO();
-  const [produtosBase, ind, lotes, sp, regras, promos, usosPromo, abertas] = await Promise.all([
+  const [produtosBase, ind, lotes, sp, regras, promos, usosPromo, abertas, grupos] = await Promise.all([
     listarProdutos(),
     dadosIndicacoes(),
     lotesDisponiveis(),
@@ -70,6 +71,7 @@ async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
     listarPromocoes(),
     usosPromocoes(),
     vendasNaoConcluidas(false),
+    lerGrupos(),
   ]);
   const entregadores = await listarEntregadores();
   const uuid = (x?: string) => (x && /^[0-9a-f-]{36}$/i.test(x) ? x : null);
@@ -147,6 +149,7 @@ async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
       promocoes={promos.filter((x) => x.ativa).map(paraCore)}
       usosPromo={usosPromo}
       inicial={correcao?.inicial ?? null}
+      grupos={grupos}
       />
     </>
   );

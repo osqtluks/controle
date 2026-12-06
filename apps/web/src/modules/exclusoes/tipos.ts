@@ -1,10 +1,10 @@
 export interface Exclusao {
   id: string;
   tipo: "lixeira" | "definitiva" | "cancelada";
-  entidade: "produto" | "venda" | "conta" | "pessoa" | "consumo" | "rascunho";
+  entidade: "produto" | "venda" | "conta" | "pessoa" | "consumo" | "rascunho" | "lista" | "categoria";
   registro_id: string;
   nome: string;
-  resumo: { itens?: number; entradas?: number; estoque_dg?: number; total_cents?: number; restante_cents?: number; compras?: number };
+  resumo: { itens?: number; entradas?: number; estoque_dg?: number; total_cents?: number; restante_cents?: number; compras?: number; produtos?: number | string[]; qtd?: number };
   em: string;
   restaurado_em: string | null;
 }
