@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { descreverAparelho } from "@/modules/acesso/tipos";
 
 const PUBLICAS = ["/login"];
 /** Telas de liberar o aparelho (QR / senha rápida): logado, mas ainda sem acesso aos dados. */
@@ -54,7 +55,13 @@ export async function proxy(request: NextRequest) {
     const emCache = csid === sid && Number(ate) > Date.now();
     const naEntrada = pathname.startsWith(ENTRADA);
     if (!emCache || naEntrada) {
-      const { data: s, error } = await supabase.rpc("acesso_situacao");
+      let { data: s, error } = await supabase.rpc("acesso_situacao");
+      // Celular entra sem QR (regra do dono): a sessão vira "celular de confiança" sozinha. A trava fica só no PC.
+      const ua = request.headers.get("user-agent") ?? "";
+      if (!error && s && !(s as { liberado: boolean }).liberado && /android|iphone|ipod|ipad|mobile/i.test(ua)) {
+        const { data: virou } = await supabase.rpc("acesso_celular_auto", { p_ua: ua, p_aparelho: descreverAparelho(ua) });
+        if (virou) ({ data: s, error } = await supabase.rpc("acesso_situacao"));
+      }
       if (!error && s) {
         const sit = s as { autorizado: boolean; expira_em: string | null };
         if (!sit.autorizado && !naEntrada) {

@@ -728,6 +728,12 @@ begin
   update acessos set expira_em = now() - interval '1 second' where session_id = sp;
   execute 'set local role authenticated';
   r := r || jsonb_build_object('t', 'aparelhos: venceu o prazo, PC volta a pedir QR', 'ok', not guarda.sessao_ok());
+  r := r || jsonb_build_object('t', 'aparelhos: computador não entra sem QR', 'ok',
+    not acesso_celular_auto('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140', 'Chrome no Windows') and not guarda.sessao_ok());
+  perform acesso_celular_auto('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Mobile Safari', 'Safari no iPhone');
+  r := r || jsonb_build_object('t', 'aparelhos: celular entra sem QR (vira celular de confiança)', 'ok',
+    guarda.sessao_ok()
+    and (select tipo = 'celular' and expira_em is null from acessos where session_id = sp));
   perform acesso_recuperar('ERRADO1234');
   execute 'reset role';
   r := r || jsonb_build_object('t', 'aparelhos: código de recuperação errado conta tentativa', 'ok', (select falhas from acesso_config where owner_id = o) = 1);
