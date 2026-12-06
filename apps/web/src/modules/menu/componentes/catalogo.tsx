@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Download, FileLock2, Paintbrush, Share2 } from "lucide-react";
+import { Download, FileLock2, Menu as Tracinhos, Paintbrush, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatGrams, ordenarFaixas, stockLevel } from "@ct/core";
 import { ControleOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
@@ -20,7 +20,7 @@ import { CabecalhoCartaz, EditarCabecalho } from "./cabecalho-menu";
 import { EscolherCor } from "./escolher-cor";
 import { SalvarPdf } from "./salvar-pdf";
 
-const ORDEM: OpcaoOrdem<ProdutoCardDados>[] = [
+const ORDEM_FIXA: OpcaoOrdem<ProdutoCardDados>[] = [
   { id: "estilo", rotulo: "Premium primeiro", valor: (p) => ({ premium: 0, top: 1, simples: 2 })[p.menu_estilo] },
   { id: "nome", rotulo: "Nome", valor: (p) => p.nome },
   { id: "preco", rotulo: "Preço", valor: (p) => p.preco_cents_por_grama, padrao: "desc" },
@@ -151,7 +151,55 @@ export function Catalogo({
     () => (soComEstoque ? produtos.filter((p) => stockLevel(p.estoque_dg, limitesDe(p)) !== "acabou") : produtos),
     [produtos, soComEstoque],
   );
-  const ord = useOrdenacao(visiveis, ORDEM, "estilo");
+  // Minha ordem (arrastando pelos 3 tracinhos): fica salva e vale para a imagem e o PDF.
+  const [ordem, setOrdem] = useState<string[]>(prefs.ordem ?? []);
+  const ORDEM = useMemo<OpcaoOrdem<ProdutoCardDados>[]>(() => {
+    const pos = new Map(ordem.map((id, i) => [id, i]));
+    return [{ id: "minha", rotulo: "Minha ordem", valor: (p) => pos.get(p.id) ?? 100_000 }, ...ORDEM_FIXA];
+  }, [ordem]);
+  const ord = useOrdenacao(visiveis, ORDEM, prefs.ordem?.length ? "minha" : "estilo");
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const ordemAtual = useRef(ordem);
+
+  /** Começa a arrastar: a lista passa para "Minha ordem" partindo do que está na tela. */
+  function pegar(id: string, e: React.PointerEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const todos = produtos.map((p) => p.id);
+    let base: string[];
+    if (ord.id !== "minha" || ord.dir !== "asc") {
+      const naTela = ord.ordenados.map((p) => p.id);
+      base = [...naTela, ...todos.filter((x) => !naTela.includes(x))];
+      ord.escolher("minha");
+    } else {
+      const atual = ordemAtual.current.filter((x) => todos.includes(x));
+      base = [...atual, ...todos.filter((x) => !atual.includes(x))];
+    }
+    ordemAtual.current = base;
+    setOrdem(base);
+    setArrastando(id);
+  }
+  function mover(e: React.PointerEvent) {
+    if (!arrastando || !ref.current) return;
+    const alvo = [...ref.current.querySelectorAll<HTMLElement>("[data-pid]")].find((c) => {
+      const r = c.getBoundingClientRect();
+      return e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    const alvoId = alvo?.dataset.pid;
+    if (!alvoId || alvoId === arrastando) return;
+    const de = ordemAtual.current.indexOf(arrastando);
+    const para = ordemAtual.current.indexOf(alvoId);
+    const lista = ordemAtual.current.filter((x) => x !== arrastando);
+    const i = lista.indexOf(alvoId);
+    lista.splice(para > de ? i + 1 : i, 0, arrastando);
+    ordemAtual.current = lista;
+    setOrdem(lista);
+  }
+  function soltar() {
+    if (!arrastando) return;
+    setArrastando(null);
+    salvarPrefs({ ordem: ordemAtual.current });
+  }
 
   function mudarPrefs(n: Partial<PrefsMenu>) {
     menuAtual.current = { ...menuAtual.current, ...n };
@@ -287,8 +335,21 @@ export function Catalogo({
           <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">Nada para mostrar.</p>
         ) : (
           ord.ordenados.map((p) => (
+            <div key={p.id} data-pid={p.id} className={cn("relative transition-opacity", arrastando === p.id && "opacity-60")}>
+            <button
+              type="button"
+              data-nao-exportar
+              aria-label={`Arrastar ${p.nome} para cima ou para baixo`}
+              title="Arraste para mudar a ordem"
+              onPointerDown={(e) => pegar(p.id, e)}
+              onPointerMove={mover}
+              onPointerUp={soltar}
+              onPointerCancel={soltar}
+              className="absolute -left-2 top-3 z-30 cursor-grab touch-none rounded-lg border border-line bg-panel/90 p-1.5 text-muted shadow active:cursor-grabbing sm:-left-3"
+            >
+              <Tracinhos size={16} />
+            </button>
             <CardCardapio
-              key={p.id}
               mostrarEstoque={mostrarEstoque}
               d={{
                 nome: p.nome,
@@ -307,6 +368,7 @@ export function Catalogo({
             >
               {personalizando && <AjustesCard p={p} descricoes={descricoes.filter((d) => d.produto_id === p.id)} />}
             </CardCardapio>
+            </div>
           ))
         )}
       </div>

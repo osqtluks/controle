@@ -71,6 +71,15 @@ export async function desfazerEntrega(id: string): Promise<Resultado> {
   return { ok: true };
 }
 
+/** Descartar o aviso: fica como entregue por mim (ou retirado), agora. Dá para desfazer. */
+export async function descartarAviso(id: string): Promise<Resultado> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("descartar_aviso_entrega", { p_id: id });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
 export async function adiarAviso(id: string, minutos: number): Promise<Resultado> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("adiar_aviso_entrega", { p_id: id, p_minutos: minutos });

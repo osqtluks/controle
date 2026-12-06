@@ -31,6 +31,7 @@ export async function salvarPrefsMenu(menu: PrefsMenu) {
     subtitulo: texto(menu.subtitulo, 120).replace(/\n{3,}/g, "\n\n"),
     mostrar_estoque: !!menu.mostrar_estoque,
     cabecalho: cabecalhoLimpo(menu.cabecalho),
+    ordem: Array.isArray(menu.ordem) ? [...new Set(menu.ordem.filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 1000) : [],
   };
   const { error } = await supabase
     .from("preferencias")

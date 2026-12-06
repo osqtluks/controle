@@ -33,6 +33,8 @@ export interface PrefsMenu {
   subtitulo: string;
   mostrar_estoque: boolean;
   cabecalho: CabecalhoMenu;
+  /** Ordem escolhida à mão (arrastando): ids dos produtos. Os que não estão aqui vão no fim. */
+  ordem?: string[];
 }
 
 /** Degradê do tema (o mesmo do título antigo): esmeralda → lima → âmbar. */

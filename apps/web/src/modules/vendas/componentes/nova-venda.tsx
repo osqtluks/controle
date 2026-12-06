@@ -384,7 +384,7 @@ export function NovaVenda({
   lotes: Record<string, SaldoDeLote[]>;
   infoClientes?: Record<string, InfoCliente>;
   clienteInicial?: string | null;
-  entregadores?: OpcaoFornecedor[];
+  entregadores?: (OpcaoFornecedor & { eu?: boolean })[];
   /** Promoções ativas (o servidor recalcula ao registrar). */
   promocoes?: Promocao[];
   usosPromo?: UsosPromo;
@@ -706,7 +706,7 @@ export function NovaVenda({
 
       <aside className="space-y-3 lg:sticky lg:top-6 lg:self-start">
         <section className="space-y-3 rounded-xl border border-line bg-card p-4">
-          <Campo rotulo="Cliente">
+          <Campo rotulo="Pessoa">
             <SeletorFornecedor tipoNovo="cliente" fornecedores={clientes} valor={cliente} aoMudar={setCliente} aoDigitar={setNovoCliente} />
           </Campo>
           {cliente && infoClientes[cliente] && (
@@ -760,7 +760,7 @@ export function NovaVenda({
               ))}
             </div>
             {modoEntrega === "retirada" && (
-              <p className="text-[11px] text-muted">Vou te avisar de 10 em 10 minutos até você marcar que o cliente retirou.</p>
+              <p className="text-[11px] text-muted">Em mãos, no seu local: sem frete. Vou te avisar de 10 em 10 minutos até você marcar que retirou (ou descartar o aviso).</p>
             )}
             {modoEntrega === "entrega" && (
               <div className="grid grid-cols-[1fr_110px] gap-2">
@@ -781,8 +781,8 @@ export function NovaVenda({
                 <Campo rotulo="Frete (R$)">
                   <Input inputMode="decimal" value={frete} onChange={(e) => setFrete(e.target.value)} placeholder="0,00" className={cn(freteInvalido && "border-red-500")} />
                 </Campo>
-                {entregadores.length === 0 && (
-                  <p className="col-span-2 text-[11px] text-faint">Marque alguém como Entregador em Pessoas para escolher aqui.</p>
+                {entregadores.some((x) => x.eu && x.id === entregador) && (
+                  <p className="col-span-2 text-[11px] text-emerald-300">Você mesmo entrega: o frete fica todo com você.</p>
                 )}
               </div>
             )}

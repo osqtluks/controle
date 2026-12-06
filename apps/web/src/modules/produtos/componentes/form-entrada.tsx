@@ -66,7 +66,7 @@ export function FormEntrada({
       <input type="hidden" name="pagamento" value={pagamento} />
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Campo rotulo="Veio de (fornecedor)">
+        <Campo rotulo="Pessoa">
           <SeletorFornecedor key={estado.ok ? "ok" : "x"} name="fornecedor_id" fornecedores={fornecedores} valor={fornecedorPadrao} />
         </Campo>
         <Campo rotulo="Data da compra">

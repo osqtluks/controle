@@ -66,7 +66,7 @@ export function DefinirCliente({
         aria-label="Para quem foi a venda"
         className="min-w-48 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm"
       >
-        <option value="">— sem cliente —</option>
+        <option value="">— sem pessoa —</option>
         {pessoas.map((p) => (
           <option key={p.id} value={p.id}>
             {p.nome}

@@ -42,8 +42,13 @@ export async function saldosEntregadores(): Promise<SaldoEntregador[]> {
   return (data ?? []) as SaldoEntregador[];
 }
 
-export async function listarEntregadores(): Promise<{ id: string; nome: string }[]> {
+/** Quem pode entregar: "EU" sempre primeiro (criado na hora, se ainda não existir), depois os entregadores. */
+export async function listarEntregadores(): Promise<{ id: string; nome: string; eu?: boolean }[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("pessoas").select("id, nome").contains("flags", ["entregador"]).eq("arquivada", false).order("nome");
-  return (data ?? []) as { id: string; nome: string }[];
+  const [{ data: eu }, { data }] = await Promise.all([
+    supabase.rpc("pessoa_eu"),
+    supabase.from("pessoas").select("id, nome, sou_eu").contains("flags", ["entregador"]).eq("arquivada", false).order("nome"),
+  ]);
+  const outros = (data ?? []).filter((p) => !p.sou_eu && p.id !== eu).map((p) => ({ id: p.id as string, nome: p.nome as string }));
+  return eu ? [{ id: eu as string, nome: "EU (eu mesmo)", eu: true }, ...outros] : outros;
 }

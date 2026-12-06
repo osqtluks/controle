@@ -28,7 +28,7 @@ declare
   v uuid; v2 uuid; vb uuid; vc uuid; vp uuid; ve uuid;
   c uuid; ex uuid; e uuid; pg uuid; l uuid; car uuid; car2 uuid; lan uuid; cup uuid;
   n bigint; t text; d date;
-  rz uuid; rzx uuid; parq uuid;
+  rz uuid; rzx uuid; parq uuid; peu uuid; peu2 uuid; pfr uuid; vfr uuid; efr uuid;
   outro uuid := gen_random_uuid();
   pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
@@ -495,6 +495,27 @@ begin
     t like '%quitada ou cancelada%' or (select restante_cents = 0 or cancelada_em is not null from contas_saldo where id = c), 'msg', t);
   t := pg_temp.erro(format($q$insert into arquivo (entidade, registro_id, nome) values ('produto', %L, 'x')$q$, parq));
   r := r || jsonb_build_object('t', 'app não escreve no Arquivo direto', 'ok', t is not null, 'msg', t);
+
+  -- ── "Eu" entregador e descartar aviso ──
+  peu := pessoa_eu();
+  peu2 := pessoa_eu();
+  r := r || jsonb_build_object('t', 'pessoa Eu é uma só e já vem como entregador', 'ok',
+    peu = peu2 and (select sou_eu and 'entregador' = any (flags) from pessoas where id = peu) and (select count(*) from pessoas where owner_id = o and sou_eu) = 1);
+  r := r || jsonb_build_object('t', 'Eu não aparece no saldo dos entregadores', 'ok', not exists (select 1 from entregadores_saldo where pessoa_id = peu));
+  insert into produtos (nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
+  values ('ZZTESTE frete', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pfr;
+  insert into lotes (produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra) values (pfr, 1000, 1000, 'avista', current_date);
+  vfr := registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
+        'itens', jsonb_build_array(pg_temp.item(pfr, 100, 10000)), 'entrega', jsonb_build_object('modo', 'entrega', 'frete_cents', 1500)));
+  select id into efr from entregas where venda_id = vfr;
+  perform descartar_aviso_entrega(efr);
+  r := r || jsonb_build_object('t', 'descartar aviso: fica entregue por mim, sem custo e sem conta a pagar', 'ok',
+    (select status = 'feita' and entregador_id = peu and custo_entregador_cents = 0 and conta_id is null from entregas where id = efr)
+    and (select frete_cents from vendas where id = vfr) = 1500);
+  perform desfazer_entrega(efr);
+  t := pg_temp.erro(format('select confirmar_entrega(%L, %L::jsonb)', efr, '{"custo_cents": 800}'));
+  r := r || jsonb_build_object('t', 'entrega feita por mim não gera custo de entregador', 'ok',
+    (select custo_entregador_cents = 0 and conta_id is null from entregas where id = efr), 'msg', t);
 
   -- ── sessão de teste: conta à parte, apagar leva tudo dela e nada da real ──
   select count(*) into n_real from vendas where owner_id = o;

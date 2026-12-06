@@ -8,7 +8,7 @@ import { formatBRL, formatLucro, lucroEntrega, parseBRL } from "@ct/core";
 import { Campo, Erro, Input, Select, Textarea } from "@/components/ui/form";
 import { cn } from "@/lib/cn";
 import { formatDataHora } from "@/lib/datas";
-import { adiarAviso, confirmarEntrega, definirEntrega } from "../acoes";
+import { adiarAviso, confirmarEntrega, definirEntrega, descartarAviso, desfazerEntrega } from "../acoes";
 import type { Entrega } from "../tipos";
 
 /** "agora" em horário local, no formato do <input type=datetime-local>. */
@@ -43,7 +43,7 @@ export function Estrelas({ valor, mudar, tam = 22 }: { valor: number | null; mud
  * Card de entrega/retirada pendente: confirma com horário, nota, detalhes, frete,
  * quanto o entregador cobrou e se já foi pago (ou fica em haver).
  */
-export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores: { id: string; nome: string }[] }) {
+export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores: { id: string; nome: string; eu?: boolean }[] }) {
   const entrega = e.modo === "entrega";
   const [aberto, setAberto] = useState(false);
   const [quando, setQuando] = useState(agoraLocal);
@@ -63,7 +63,8 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
     return () => clearInterval(t);
   }, []);
   const minutos = Math.max(0, Math.floor((agora - new Date(e.created_at).getTime()) / 60000));
-  const lucro = lucroEntrega(parseBRL(frete) ?? 0, parseBRL(custo) ?? 0);
+  const souEu = entregadores.some((x) => x.eu && x.id === entregador);
+  const lucro = lucroEntrega(parseBRL(frete) ?? 0, souEu ? 0 : (parseBRL(custo) ?? 0));
 
   function confirmar() {
     setErro(null);
@@ -76,13 +77,25 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
         feita_em: new Date(quando).toISOString(),
         nota,
         detalhes,
-        custo: entrega ? custo : "",
-        pago,
+        custo: entrega && !souEu ? custo : "",
+        pago: souEu ? false : pago,
         forma,
         frete: entrega && !fiado ? frete : null,
       });
       if ("erro" in r) return setErro(r.erro);
       toast.success(entrega ? "Entrega confirmada." : "Retirada confirmada.");
+    });
+  }
+
+  /** Não quero dizer: fica entendido que fui eu (entrega) ou que já retirou. */
+  function descartar() {
+    iniciar(async () => {
+      const r = await descartarAviso(e.id);
+      if ("erro" in r) return void toast.error(r.erro);
+      toast.success(entrega ? "Aviso descartado: ficou como entregue por você (o frete é todo seu)." : "Aviso descartado: ficou como retirado.", {
+        duration: 10_000,
+        action: { label: "Desfazer", onClick: () => void desfazerEntrega(e.id) },
+      });
     });
   }
 
@@ -125,6 +138,15 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
             <button type="button" onClick={() => adiar(30)} title="Adiar aviso 30 min" className="rounded-lg border border-line p-2 text-muted hover:text-fg">
               <BellOff size={15} />
             </button>
+            <button
+              type="button"
+              disabled={pendente}
+              onClick={descartar}
+              title={entrega ? "Descartar: fica como entregue por mim" : "Descartar: fica como retirado"}
+              className="rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:text-fg disabled:opacity-50"
+            >
+              Descartar
+            </button>
             <button type="button" onClick={() => setAberto(true)} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-black">
               {entrega ? "Sim, foi entregue" : "Sim, retirou"}
             </button>
@@ -162,10 +184,17 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
                 <Campo rotulo="Cobrei do cliente (frete)" dica={fiado ? "Venda fiado: frete já está na conta." : undefined}>
                   <Input inputMode="decimal" value={frete} disabled={fiado} onChange={(x) => setFrete(x.target.value)} placeholder="0,00" />
                 </Campo>
-                <Campo rotulo="Entregador cobrou">
-                  <Input inputMode="decimal" value={custo} onChange={(x) => setCusto(x.target.value)} placeholder="0,00" />
-                </Campo>
+                {!souEu && (
+                  <Campo rotulo="Entregador cobrou">
+                    <Input inputMode="decimal" value={custo} onChange={(x) => setCusto(x.target.value)} placeholder="0,00" />
+                  </Campo>
+                )}
               </div>
+              {souEu ? (
+                <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                  Fui eu: não tem entregador para pagar, o frete ({formatBRL(parseBRL(frete) ?? 0)}) fica todo com você.
+                </p>
+              ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -193,6 +222,7 @@ export function ConfirmarEntrega({ e, entregadores }: { e: Entrega; entregadores
                   Lucro da entrega: {formatLucro(lucro)}
                 </span>
               </div>
+              )}
             </>
           )}
 

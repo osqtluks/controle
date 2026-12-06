@@ -14,7 +14,7 @@ import { paraCore } from "@/modules/promocoes/tipos";
 import type { InfoCliente, InicialVenda } from "@/modules/vendas/tipos";
 import { DG_POR_GRAMA } from "@ct/core";
 import { obterVenda, saidasDaVenda } from "@/modules/vendas/dados";
-import { entregaDaVenda } from "@/modules/entregas/dados";
+import { entregaDaVenda, listarEntregadores } from "@/modules/entregas/dados";
 import { dadosDaVendaNaoConcluida, vendasNaoConcluidas } from "@/modules/rascunhos/dados";
 import { VendasNaoConcluidas } from "@/modules/rascunhos/componentes/vendas-nao-concluidas";
 import type { EstadoNovaVenda } from "@/modules/vendas/componentes/nova-venda";
@@ -71,6 +71,7 @@ async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
     usosPromocoes(),
     vendasNaoConcluidas(false),
   ]);
+  const entregadores = await listarEntregadores();
   const uuid = (x?: string) => (x && /^[0-9a-f-]{36}$/i.test(x) ? x : null);
   const rasc = !sp.corrigir && uuid(sp.rascunho) ? await dadosDaVendaNaoConcluida(uuid(sp.rascunho)!) : null;
   if (sp.rascunho && !sp.corrigir && !rasc) {
@@ -142,7 +143,7 @@ async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
       lotes={lotes}
       infoClientes={info}
       clienteInicial={inicial}
-      entregadores={ind.pessoas.filter((p) => p.flags.includes("entregador")).map((p) => ({ id: p.id, nome: p.nome }))}
+      entregadores={entregadores}
       promocoes={promos.filter((x) => x.ativa).map(paraCore)}
       usosPromo={usosPromo}
       inicial={correcao?.inicial ?? null}

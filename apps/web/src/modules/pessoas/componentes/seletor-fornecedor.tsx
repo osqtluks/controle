@@ -132,19 +132,19 @@ export function SeletorFornecedor({
         </div>
       ) : (
         <select
-          aria-label={tipoNovo === "cliente" ? "Cliente" : "Fornecedor"}
+          aria-label="Pessoa"
           value={atual}
           disabled={desabilitado || pendente}
           onChange={(e) => escolher(e.target.value)}
           className={campo}
         >
-          <option value="">{tipoNovo === "cliente" ? "— sem cliente —" : "— sem fornecedor —"}</option>
+          <option value="">— sem pessoa —</option>
           {lista.map((f) => (
             <option key={f.id} value={f.id}>
               {f.nome}
             </option>
           ))}
-          <option value={NOVO}>{tipoNovo === "cliente" ? "+ Novo cliente…" : "+ Novo fornecedor…"}</option>
+          <option value={NOVO}>+ Nova pessoa…</option>
         </select>
       )}
       {criando && nome.trim() && !pendente && (

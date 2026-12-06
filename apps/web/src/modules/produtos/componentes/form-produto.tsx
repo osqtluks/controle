@@ -103,7 +103,7 @@ export function FormProduto({
           <Campo rotulo="Nome *" className="sm:col-span-2">
             <Input name="nome" required defaultValue={produto?.nome} maxLength={120} />
           </Campo>
-          <Campo rotulo="Fornecedor" className="sm:col-span-2">
+          <Campo rotulo="Pessoa" className="sm:col-span-2">
             <SeletorFornecedor name="fornecedor_id" fornecedores={fornecedores} valor={produto?.fornecedor_id ?? null} />
           </Campo>
           <Campo rotulo="Categoria">
