@@ -55,7 +55,7 @@ export function SeletorSessao({ s }: { s: SituacaoSessoes }) {
       </button>
 
       {aberto && (
-        <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-line bg-panel p-2 text-sm shadow-xl">
+        <div className="fixed inset-x-3 top-16 z-50 max-h-[75vh] overflow-y-auto rounded-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1 sm:w-72 border border-line bg-panel p-2 text-sm shadow-xl">
           {!s.configurado && (
             <p className="mb-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-2 text-xs text-amber-200">
               {s.falha ? (

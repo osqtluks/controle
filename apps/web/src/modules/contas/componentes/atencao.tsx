@@ -42,7 +42,7 @@ export function ListaAtencao({ xs, parcelas }: { xs: (Conta & { info: InfoSituac
         const atrasadas = ps.filter((p) => p.info.situacao === "atrasada").length;
         return (
           <li key={c.id} className="py-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-start gap-2">
               {expande ? (
                 <button
                   type="button"
@@ -56,9 +56,9 @@ export function ListaAtencao({ xs, parcelas }: { xs: (Conta & { info: InfoSituac
               ) : (
                 <span className="size-6 shrink-0" />
               )}
-              <Link href={`/contas/${c.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:opacity-80">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">
+              <Link href={`/contas/${c.id}`} className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1 hover:opacity-80">
+                <div className="min-w-0 flex-1 basis-44">
+                  <div className="break-words text-sm font-medium">
                     {c.pessoa?.nome ?? "—"} <span className="font-normal text-muted">· {c.descricao}</span>
                   </div>
                   <div className={c.tipo === "receber" ? "text-xs text-emerald-400/80" : "text-xs text-sky-300/80"}>
@@ -72,7 +72,7 @@ export function ListaAtencao({ xs, parcelas }: { xs: (Conta & { info: InfoSituac
                     {c.dias_remarcados > 0 && <span className="text-violet-300"> · remarcada +{c.dias_remarcados} dias</span>}
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right">
                   <div className="text-sm font-semibold tabular-nums">{formatBRL(c.restante_cents)}</div>
                   <SeloSituacao info={c.info} />
                 </div>
