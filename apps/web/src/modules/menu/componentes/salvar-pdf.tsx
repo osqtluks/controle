@@ -5,6 +5,7 @@ import { Check, Copy, Download, Eye, EyeOff, FileLock2, RefreshCw, Share2, X } f
 import { toast } from "sonner";
 import { forcaSenha, gerarSenha, SENHA_MINIMA, senhaAceitavel } from "@ct/core";
 import { cn } from "@/lib/cn";
+import { carregar } from "@/lib/carregar";
 
 const CORES = ["bg-red-500", "bg-orange-500", "bg-yellow-400", "bg-lime-400", "bg-emerald-500"];
 const aleatorio = (n: number) => crypto.getRandomValues(new Uint8Array(n));
@@ -55,7 +56,7 @@ const PAGINA_MAX = 14400;
  * A senha do dono é aleatória e descartada: quem abre com a senha não consegue tirar a proteção.
  */
 async function montarPdf(jpg: ArrayBuffer, senha: string, titulo: string): Promise<Uint8Array> {
-  const { PDFDocument } = await import("@cantoo/pdf-lib");
+  const { PDFDocument } = await carregar(() => import("@cantoo/pdf-lib"));
   const doc = await PDFDocument.create();
   doc.setTitle(titulo);
   doc.setCreator("Controle");

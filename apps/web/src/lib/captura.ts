@@ -5,6 +5,8 @@
  * - Safari: a primeira captura às vezes sai sem as fotos (ainda não carregadas no clone); faz uma de aquecimento.
  * - Confere o resultado: imagem vazia vira erro claro, nunca arquivo quebrado.
  */
+import { carregar } from "./carregar";
+
 const AREA_MAX = 16_000_000; // abaixo do limite do iOS (4096 × 4096 = 16.777.216)
 const LADO_MAX = 16_000; // Chrome/Android aceitam até ~32k, mas a memória do celular não
 
@@ -14,7 +16,7 @@ export async function capturarElemento(
   el: HTMLElement,
   opcoes: { backgroundColor?: string; filter?: (n: HTMLElement) => boolean; style?: Partial<CSSStyleDeclaration> },
 ): Promise<HTMLCanvasElement> {
-  const { toCanvas } = await import("html-to-image");
+  const { toCanvas } = await carregar(() => import("html-to-image"));
   const w = Math.max(1, el.scrollWidth);
   const h = Math.max(1, el.scrollHeight);
   const pixelRatio = Math.max(0.5, Math.min(2, Math.sqrt(AREA_MAX / (w * h)), LADO_MAX / w, LADO_MAX / h));

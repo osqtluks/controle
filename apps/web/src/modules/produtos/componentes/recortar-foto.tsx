@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Scissors, X } from "lucide-react";
+import { carregar } from "@/lib/carregar";
 
 /** Fundo xadrez (mostra onde ficou transparente). */
 const XADREZ = "repeating-conic-gradient(#3a3f45 0% 25%, #2a2e33 0% 50%) 50% / 16px 16px";
@@ -30,7 +31,7 @@ export function RecortarFoto({ arquivo, onUsar, onCancelar }: { arquivo: File; o
   async function remover() {
     setEstado({ tipo: "trabalhando", texto: "Preparando a IA…" });
     try {
-      const { removerFundo } = await import("@/lib/recorte");
+      const { removerFundo } = await carregar(() => import("@/lib/recorte"));
       const r = await removerFundo(arquivo, (p) =>
         setEstado({ tipo: "trabalhando", texto: p.etapa === "baixando" ? "Baixando a IA (só na primeira vez)…" : "Recortando o objeto…", pct: p.pct }),
       );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, FileLock2, Menu as Tracinhos, Paintbrush, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatGrams, ordenarFaixas, stockLevel } from "@ct/core";
@@ -151,6 +151,11 @@ export function Catalogo({
   const [gerando, setGerando] = useState(false);
   const [pdfAberto, setPdfAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Já carrega o que gera imagem/PDF ao abrir a tela: se o site atualizar no meio, o botão continua funcionando.
+  useEffect(() => {
+    import("html-to-image").catch(() => {});
+    import("@cantoo/pdf-lib").catch(() => {});
+  }, []);
 
   // Quais categorias/listas entram no Menu (fica salvo).
   const filtro = useMemo(() => filtroValido(menu.filtro, grupos), [menu.filtro, grupos]);
