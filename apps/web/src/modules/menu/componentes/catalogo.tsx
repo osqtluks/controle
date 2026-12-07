@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { formatGrams, ordenarFaixas, stockLevel } from "@ct/core";
 import { ControleOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
+import { canvasParaBlob, capturarElemento } from "@/lib/captura";
 import { hojeISO } from "@/lib/datas";
 import { atualizarMenuProduto } from "@/modules/produtos/acoes";
 import type { ProdutoCardDados } from "@/modules/produtos/componentes/card";
@@ -221,8 +222,6 @@ export function Catalogo({
 
   /** Opções de captura: o clone herda a margem do mx-auto e sai deslocado/cortado; na imagem não tem margem. */
   const opcoesCaptura = {
-    pixelRatio: 2,
-    cacheBust: true,
     backgroundColor: "#0b0d10",
     style: { margin: "0" },
     filter: (n: HTMLElement) => !(n instanceof HTMLElement && n.dataset.naoExportar !== undefined),
@@ -231,9 +230,19 @@ export function Catalogo({
   /** Cardápio inteiro em JPG (para o PDF protegido). */
   async function capturarJpg(): Promise<ArrayBuffer> {
     if (!ref.current) throw new Error("Cardápio não encontrado.");
-    const { toJpeg } = await import("html-to-image");
-    const url = await toJpeg(ref.current, { ...opcoesCaptura, quality: 0.92 });
-    return (await fetch(url)).arrayBuffer();
+    const canvas = await capturarElemento(ref.current, opcoesCaptura);
+    return (await canvasParaBlob(canvas, "image/jpeg", 0.92)).arrayBuffer();
+  }
+
+  function baixarArquivo(blob: Blob, nome: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   /** Gera uma imagem do catálogo inteiro (mesmo maior que a tela) e compartilha/baixa. */
@@ -241,22 +250,21 @@ export function Catalogo({
     if (!ref.current) return;
     setGerando(true);
     try {
-      const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(ref.current, opcoesCaptura);
-      if (!blob) throw new Error("Não consegui gerar a imagem.");
+      const canvas = await capturarElemento(ref.current, opcoesCaptura);
+      const blob = await canvasParaBlob(canvas, "image/png");
       const nome = `cardapio-${hojeISO()}.png`;
       const arquivo = new File([blob], nome, { type: "image/png" });
       if (modo === "compartilhar" && navigator.canShare?.({ files: [arquivo] })) {
-        await navigator.share({ files: [arquivo], title: titulo });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = nome;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        toast.success("Imagem do cardápio salva.");
+        try {
+          await navigator.share({ files: [arquivo], title: titulo });
+          return;
+        } catch (e) {
+          if ((e as Error).name === "AbortError") return;
+          // Celular recusa compartilhar quando a imagem demorou a ficar pronta ("toque expirou"): baixa no lugar.
+        }
       }
+      baixarArquivo(blob, nome);
+      toast.success("Imagem do cardápio salva.");
     } catch (e) {
       if ((e as Error).name !== "AbortError") toast.error((e as Error).message || "Falha ao gerar a imagem.");
     } finally {

@@ -40,8 +40,10 @@ function baixar(blob: Blob, nome: string) {
   const a = document.createElement("a");
   a.href = url;
   a.download = nome;
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Altura máxima de página no PDF (200 polegadas = 14400 pt). */
@@ -88,7 +90,9 @@ export function SalvarPdf({
 }) {
   const [senha, setSenha] = useState("");
   const [nome, setNome] = useState(NOME_INVISIVEL);
-  const [semExtensao, setSemExtensao] = useState(true);
+  /** "Salvar como" do PC (Chrome/Edge). Sem ela (celular, Safari, Firefox), sem extensão vira .bin e não abre. */
+  const [temJanela] = useState(() => typeof window !== "undefined" && "showSaveFilePicker" in window);
+  const [semExtensao, setSemExtensao] = useState(temJanela);
   const [ver, setVer] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -139,7 +143,6 @@ export function SalvarPdf({
     const base = nome.replace(/[\\/:*?"<>|]/g, "").replace(/\.pdf$/i, "") || NOME_INVISIVEL;
     // Com a janela "Salvar como" (Chrome/Edge no PC) dá para salvar sem extensão. Sem ela (celular),
     // o arquivo PRECISA ir como .pdf: sem extensão o Android chama de ".bin" e não abre.
-    const temJanela = "showSaveFilePicker" in window;
     const nomeFinal = temJanela && semExtensao ? base : `${base}.pdf`;
     // O navegador troca caracteres invisíveis (categoria Cf, como U+206C) por "_" no nome que o SITE sugere,
     // mas respeita o que a pessoa cola. Então o nome certo vai para a área de transferência.
@@ -159,6 +162,7 @@ export function SalvarPdf({
     try {
       const jpg = await capturarJpg();
       const bytes = await montarPdf(jpg, senha, titulo);
+      if (!bytes.length) throw new Error("O PDF saiu vazio. Tente de novo.");
       // Sem extensão: tipo genérico, para o navegador não "corrigir" o nome com .pdf.
       const semExt = !nomeFinal.toLowerCase().endsWith(".pdf");
       const blob = new Blob([bytes as BlobPart], { type: semExt ? "application/octet-stream" : "application/pdf" });
@@ -223,11 +227,13 @@ export function SalvarPdf({
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>{nome === NOME_INVISIVEL ? "Nome invisível. No Chrome: ao salvar, cole o nome (Ctrl+V) na janela." : nome ? `Arquivo: ${nome}${semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
-          <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={semExtensao} onChange={(e) => setSemExtensao(e.target.checked)} />
-            Salvar sem extensão (só no PC)
-          </label>
+          <span>{nome === NOME_INVISIVEL ? (temJanela ? "Nome invisível. No Chrome: ao salvar, cole o nome (Ctrl+V) na janela." : "Nome invisível. Salva como .pdf (no celular precisa da extensão).") : nome ? `Arquivo: ${nome}${temJanela && semExtensao ? "" : ".pdf"}` : "Sem nome: usa o invisível."}</span>
+          {temJanela && (
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={semExtensao} onChange={(e) => setSemExtensao(e.target.checked)} />
+              Salvar sem extensão
+            </label>
+          )}
         </div>
       </div>
 
