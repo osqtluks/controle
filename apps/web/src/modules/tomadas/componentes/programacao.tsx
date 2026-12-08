@@ -22,12 +22,12 @@ function rotuloDias(dias: string, data: string | null): string {
 const fmtMin = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 
 /** Timer e agendamentos de uma saída, como no app da Tuya (ficam na nuvem: funcionam com o sistema fechado). */
-/** Ciclos fixos, todo dia. Noturnos apagam às 12:30; diurnos apagam às 00:30. */
+/** Ciclos fixos, todo dia. Todos começam às 12:30: noturnos à meia-noite e meia, diurnos ao meio-dia e meia. */
 const CICLOS = [
   { nome: "Noturno 12×12", inicio: "00:30", ligada: 12 },
   { nome: "Diurno 12×12", inicio: "12:30", ligada: 12 },
-  { nome: "Noturno 18×6", inicio: "18:30", ligada: 18 },
-  { nome: "Diurno 18×6", inicio: "06:30", ligada: 18 },
+  { nome: "Noturno 18×6", inicio: "00:30", ligada: 18 },
+  { nome: "Diurno 18×6", inicio: "12:30", ligada: 18 },
 ];
 
 const somarHoras = (hora: string, h: number) => {

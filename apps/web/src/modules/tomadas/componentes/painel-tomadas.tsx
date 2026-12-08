@@ -27,8 +27,8 @@ function ciclo(h: Horarios): string | null {
   const min = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
   const ligada = (min(h.desliga[0]!) - min(h.liga[0]!) + 1440) % 1440;
   if (ligada % 60) return null;
-  const fixo: Record<string, string> = { "00:30": "noturno", "18:30": "noturno", "12:30": "diurno", "06:30": "diurno" };
-  const tipo = (ligada === 720 && ["00:30", "12:30"].includes(h.liga[0]!)) || (ligada === 1080 && ["18:30", "06:30"].includes(h.liga[0]!)) ? ` ${fixo[h.liga[0]!]}` : "";
+  const fixo: Record<string, string> = { "00:30": "noturno", "12:30": "diurno" };
+  const tipo = fixo[h.liga[0]!] && (ligada === 720 || ligada === 1080) ? ` ${fixo[h.liga[0]!]}` : "";
   return `${ligada / 60}×${24 - ligada / 60}${tipo}`;
 }
 
