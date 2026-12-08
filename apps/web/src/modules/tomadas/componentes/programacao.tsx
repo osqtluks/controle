@@ -5,7 +5,7 @@ import { AlarmClock, Loader2, Plus, Timer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/cn";
 import type { Agendamento } from "@/lib/tuya";
-import { definirTimer, excluirAgendamento, mudarAgendamento, novoAgendamento, programacaoDa } from "../acoes";
+import { aplicarCiclo, definirTimer, desfazerCiclo, excluirAgendamento, mudarAgendamento, novoAgendamento, programacaoDa } from "../acoes";
 
 const DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const NOMES_DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -22,7 +22,17 @@ function rotuloDias(dias: string, data: string | null): string {
 const fmtMin = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 
 /** Timer e agendamentos de uma saída, como no app da Tuya (ficam na nuvem: funcionam com o sistema fechado). */
-export function Programacao({ id, nome, onFechar }: { id: string; nome: string; onFechar: () => void }) {
+const CICLOS = [
+  { ligada: 18, rotulo: "18 h ligada · 6 h desligada" },
+  { ligada: 12, rotulo: "12 h ligada · 12 h desligada" },
+];
+
+const somarHoras = (hora: string, h: number) => {
+  const [hh, mm] = hora.split(":").map(Number) as [number, number];
+  return `${String((hh + h) % 24).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+};
+
+export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome: string; onFechar: () => void; onMudou?: () => void }) {
   const [dados, setDados] = useState<{ ligada: boolean | null; contagemS: number | null; agendamentos: Agendamento[] } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
@@ -31,6 +41,7 @@ export function Programacao({ id, nome, onFechar }: { id: string; nome: string; 
   const [dias, setDias] = useState("1111111");
   const [ligar, setLigar] = useState(true);
   const [restante, setRestante] = useState<number | null>(null);
+  const [inicioCiclo, setInicioCiclo] = useState("06:00");
 
   const carregar = () =>
     iniciar(async () => {
@@ -71,6 +82,30 @@ export function Programacao({ id, nome, onFechar }: { id: string; nome: string; 
       toast.success(`Agendado: ${ligar ? "liga" : "desliga"} às ${hora}, ${rotuloDias(dias, null)}.`);
       const p = await programacaoDa(id);
       if (!("erro" in p)) setDados(p);
+      onMudou?.();
+    });
+
+  const ciclo = (horas: number) =>
+    iniciar(async () => {
+      const r = await aplicarCiclo(id, { inicio: inicioCiclo, horasLigada: horas });
+      if ("erro" in r) return void toast.error(r.erro);
+      const p = await programacaoDa(id);
+      if (!("erro" in p)) setDados(p);
+      onMudou?.();
+      toast.success(`Pronto: liga ${r.liga} e desliga ${r.desliga}, todo dia.`, {
+        duration: 12_000,
+        action: {
+          label: "Desfazer",
+          onClick: () =>
+            void desfazerCiclo(id, r.novos, r.removidos).then((x) => {
+              if ("erro" in x) toast.error(x.erro);
+              else {
+                carregar();
+                onMudou?.();
+              }
+            }),
+        },
+      });
     });
 
   const apagar = (a: Agendamento) =>
@@ -78,6 +113,7 @@ export function Programacao({ id, nome, onFechar }: { id: string; nome: string; 
       const r = await excluirAgendamento(id, a.id);
       if ("erro" in r) return void toast.error(r.erro);
       setDados((d) => d && { ...d, agendamentos: d.agendamentos.filter((x) => x.id !== a.id) });
+      onMudou?.();
       const valor = a.acoes[0]?.valor === true;
       toast(`Agendamento das ${a.hora} apagado.`, {
         duration: 10_000,
@@ -97,6 +133,7 @@ export function Programacao({ id, nome, onFechar }: { id: string; nome: string; 
       const r = await mudarAgendamento(id, a.id, !a.ativo);
       if ("erro" in r) return void toast.error(r.erro);
       setDados((d) => d && { ...d, agendamentos: d.agendamentos.map((x) => (x.id === a.id ? { ...x, ativo: !a.ativo } : x)) });
+      onMudou?.();
     });
 
   const mm = restante ? Math.floor(restante / 60) : 0;
@@ -168,6 +205,31 @@ export function Programacao({ id, nome, onFechar }: { id: string; nome: string; 
           <h3 className="flex items-center gap-2 font-medium">
             <AlarmClock size={17} className="text-accent" /> Agendamentos
           </h3>
+
+          <div className="space-y-3 rounded-lg border border-accent/30 bg-accent/5 p-3">
+            <div className="text-sm font-medium">Ciclo pronto (todo dia, domingo a domingo)</div>
+            <label className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              Liga às
+              <input type="time" value={inicioCiclo} onChange={(e) => setInicioCiclo(e.target.value)} aria-label="Hora de ligar" className="rounded-lg border border-line bg-bg px-3 py-1.5 text-base tabular-nums text-fg" />
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {CICLOS.map((c) => (
+                <button
+                  key={c.ligada}
+                  type="button"
+                  onClick={() => ciclo(c.ligada)}
+                  disabled={pendente || !dados || !inicioCiclo}
+                  className="rounded-lg border border-accent/50 bg-bg px-3 py-2.5 text-left hover:bg-accent/10 disabled:opacity-40"
+                >
+                  <div className="text-base font-bold">{c.ligada}/{24 - c.ligada}</div>
+                  <div className="text-xs text-muted">
+                    liga {inicioCiclo || "--:--"} · desliga {inicioCiclo ? somarHoras(inicioCiclo, c.ligada) : "--:--"}
+                  </div>
+                </button>
+              ))}
+            </div>
+            {!!dados?.agendamentos.length && <p className="text-xs text-amber-300">Substitui os {dados.agendamentos.length} agendamento(s) desta saída (dá para desfazer).</p>}
+          </div>
           {!dados && !erro ? (
             <div className="flex items-center gap-2 text-sm text-muted">
               <Loader2 size={15} className="animate-spin" /> Lendo da Tuya…

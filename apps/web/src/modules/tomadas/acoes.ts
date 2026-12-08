@@ -204,6 +204,74 @@ export async function novoAgendamento(id: string, d: { hora: string; dias: strin
   }
 }
 
+/**
+ * Ciclo pronto de luz (18/6, 12/12…): liga em `inicio` e desliga `horasLigada` depois, TODO dia.
+ * Substitui os agendamentos desta saída; devolve os antigos para o "Desfazer".
+ */
+export async function aplicarCiclo(
+  id: string,
+  d: { inicio: string; horasLigada: number },
+): Promise<Resultado<{ removidos: Agendamento[]; novos: string[]; liga: string; desliga: string }>> {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.inicio)) return { erro: "Hora inválida." };
+  if (!Number.isInteger(d.horasLigada) || d.horasLigada < 1 || d.horasLigada > 23) return { erro: "Horas ligada de 1 a 23." };
+  const alvo = await alvoDa(id);
+  if ("erro" in alvo) return alvo;
+  const [h, m] = d.inicio.split(":").map(Number) as [number, number];
+  const desliga = `${String((h + d.horasLigada) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  try {
+    const todos = await listarAgendamentos(alvo.c, alvo.device_id);
+    const removidos = todos.filter((a) => a.acoes.some((x) => x.codigo === alvo.codigo));
+    for (const a of removidos) await apagarAgendamento(alvo.c, alvo.device_id, a.id);
+    const novos = [
+      await criarAgendamento(alvo.c, alvo.device_id, { nome: `Ligar ${d.inicio}`, hora: d.inicio, dias: "1111111", data: null, codigo: alvo.codigo, valor: true }),
+      await criarAgendamento(alvo.c, alvo.device_id, { nome: `Desligar ${desliga}`, hora: desliga, dias: "1111111", data: null, codigo: alvo.codigo, valor: false }),
+    ];
+    return { ok: true, removidos, novos, liga: d.inicio, desliga };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+}
+
+/** Desfaz um ciclo: apaga os novos e recria os antigos. */
+export async function desfazerCiclo(id: string, novos: string[], removidos: Agendamento[]): Promise<Resultado> {
+  const alvo = await alvoDa(id);
+  if ("erro" in alvo) return alvo;
+  try {
+    for (const n of novos) await apagarAgendamento(alvo.c, alvo.device_id, n);
+    for (const a of removidos) {
+      const acao = a.acoes.find((x) => x.codigo === alvo.codigo);
+      if (!acao || typeof acao.valor !== "boolean" || !/^\d{2}:\d{2}$/.test(a.hora) || !/^[01]{7}$/.test(a.dias)) continue;
+      const novo = await criarAgendamento(alvo.c, alvo.device_id, { nome: a.nome || a.hora, hora: a.hora, dias: a.dias, data: a.data, codigo: alvo.codigo, valor: acao.valor });
+      if (!a.ativo && novo) await ativarAgendamento(alvo.c, alvo.device_id, novo, false);
+    }
+    return { ok: true };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+}
+
+/** Para os cartões: horários ativos de liga e desliga de cada tomada (uma leitura por aparelho). */
+export async function resumoAgendamentos(): Promise<Resultado<{ porTomada: Record<string, { liga: string[]; desliga: string[] }> }>> {
+  const c = await credenciais();
+  if (!c) return { erro: "Conecte a conta Tuya primeiro." };
+  const sb = await createClient();
+  const { data } = await sb.from("tomadas").select("id, device_id, codigo");
+  const aparelhos = [...new Set((data ?? []).map((t) => t.device_id as string))];
+  const lidos = new Map<string, Agendamento[]>();
+  await Promise.all(aparelhos.map(async (d) => lidos.set(d, await listarAgendamentos(c, d).catch(() => []))));
+  const porTomada: Record<string, { liga: string[]; desliga: string[] }> = {};
+  for (const t of data ?? []) {
+    const ags = (lidos.get(t.device_id as string) ?? []).filter((a) => a.ativo);
+    const horas = (v: boolean) =>
+      ags
+        .filter((a) => a.acoes.some((x) => x.codigo === t.codigo && x.valor === v))
+        .map((a) => a.hora)
+        .sort();
+    porTomada[t.id as string] = { liga: horas(true), desliga: horas(false) };
+  }
+  return { ok: true, porTomada };
+}
+
 export async function excluirAgendamento(id: string, timerId: string): Promise<Resultado> {
   const alvo = await alvoDa(id);
   if ("erro" in alvo) return alvo;

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { AlarmClock, Link2, Loader2, Plug, Power, RefreshCw, Search, Trash2, Zap } from "lucide-react";
+import { AlarmClock, Link2, Loader2, Moon, Plug, Sun, Power, RefreshCw, Search, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/cn";
-import { aparelhosDaConta, alternar, interruptoresDoAparelho, atualizarEstados, desconectar, excluirTomada, salvarConexao, salvarTomada } from "../acoes";
+import { aparelhosDaConta, alternar, interruptoresDoAparelho, resumoAgendamentos, atualizarEstados, desconectar, excluirTomada, salvarConexao, salvarTomada } from "../acoes";
 import type { ConexaoTuya, Tomada } from "../tipos";
 import { Programacao } from "./programacao";
 
@@ -19,7 +19,18 @@ const REGIOES = [
 
 const campo = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm";
 
-function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolean; ambiente: string | null }) {
+type Horarios = { liga: string[]; desliga: string[] };
+
+/** "18/6", "12/12"… quando há exatamente um liga e um desliga por dia. */
+function ciclo(h: Horarios): string | null {
+  if (h.liga.length !== 1 || h.desliga.length !== 1) return null;
+  const min = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const ligada = (min(h.desliga[0]!) - min(h.liga[0]!) + 1440) % 1440;
+  if (ligada % 60) return null;
+  return `${ligada / 60}/${24 - ligada / 60}`;
+}
+
+function CartaoTomada({ t, conectado, ambiente, horarios, onMudou }: { t: Tomada; conectado: boolean; ambiente: string | null; horarios?: Horarios; onMudou: () => void }) {
   const [ligada, setLigada] = useState(t.ligada);
   const [pendente, iniciar] = useTransition();
   const [programando, setProgramando] = useState(false);
@@ -62,7 +73,7 @@ function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolea
           <AlarmClock size={16} />
         </button>
       )}
-      {programando && <Programacao id={t.id} nome={t.nome} onFechar={() => setProgramando(false)} />}
+      {programando && <Programacao id={t.id} nome={t.nome} onFechar={() => setProgramando(false)} onMudou={onMudou} />}
       <button type="button" onClick={remover} disabled={pendente} className="absolute right-2 top-2 rounded p-1 text-faint hover:text-red-300" aria-label={`Remover ${t.nome} do app`} title="Remover do app">
         <Trash2 size={14} />
       </button>
@@ -87,6 +98,21 @@ function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolea
           {ligada === null ? "estado desconhecido" : ligada ? "ligada" : "desligada"}
           {ambiente ? ` · ${ambiente}` : ""}
         </div>
+        {horarios && (horarios.liga.length > 0 || horarios.desliga.length > 0) && (
+          <button type="button" onClick={() => setProgramando(true)} className="mt-2 w-full space-y-1 rounded-xl border border-line bg-bg/60 px-2 py-2 text-left hover:border-accent/50">
+            {ciclo(horarios) && <div className="text-center text-xs font-semibold uppercase tracking-wide text-accent">ciclo {ciclo(horarios)}</div>}
+            {horarios.liga.length > 0 && (
+              <div className="flex items-center justify-center gap-1.5 text-lg font-bold tabular-nums text-emerald-300">
+                <Sun size={17} /> {horarios.liga.join(" · ")}
+              </div>
+            )}
+            {horarios.desliga.length > 0 && (
+              <div className="flex items-center justify-center gap-1.5 text-lg font-bold tabular-nums text-orange-300">
+                <Moon size={17} /> {horarios.desliga.join(" · ")}
+              </div>
+            )}
+          </button>
+        )}
         {t.potencia_w !== null && (
           <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-xs tabular-nums text-amber-300">
             <Zap size={11} /> {Number(t.potencia_w).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} W
@@ -305,10 +331,17 @@ export function PainelTomadas({ tomadas, conexao, ambientes }: { tomadas: Tomada
   const nomeAmb = new Map(ambientes.map((a) => [a.id, a.nome]));
   const conectado = !!conexao;
   const temTomadas = tomadas.length > 0;
+  const [horarios, setHorarios] = useState<Record<string, Horarios>>({});
+  const lerHorarios = () =>
+    void resumoAgendamentos().then((r) => {
+      if (!("erro" in r)) setHorarios(r.porTomada);
+    });
 
   // Ao abrir a tela, confere na nuvem o estado de verdade (alguém pode ter mexido pelo app da Tuya ou por agendamento).
   useEffect(() => {
-    if (conectado && temTomadas) void atualizarEstados();
+    if (!conectado || !temTomadas) return;
+    void atualizarEstados();
+    lerHorarios();
   }, [conectado, temTomadas]);
 
   return (
@@ -335,7 +368,7 @@ export function PainelTomadas({ tomadas, conexao, ambientes }: { tomadas: Tomada
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {tomadas.map((t) => (
-              <CartaoTomada key={`${t.id}-${t.ligada}-${t.lida_em}`} t={t} conectado={conectado} ambiente={t.ambiente_id ? (nomeAmb.get(t.ambiente_id) ?? null) : null} />
+              <CartaoTomada key={`${t.id}-${t.ligada}-${t.lida_em}`} t={t} conectado={conectado} ambiente={t.ambiente_id ? (nomeAmb.get(t.ambiente_id) ?? null) : null} horarios={horarios[t.id]} onMudou={lerHorarios} />
             ))}
           </ul>
         )}
