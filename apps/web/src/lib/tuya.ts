@@ -108,6 +108,14 @@ export async function estado(c: Credenciais, deviceId: string, codigo: string): 
   };
 }
 
+/** Interruptores do aparelho (régua tem switch_1, switch_2…; algumas tomadas usam "switch"), com o estado atual. */
+export async function interruptores(c: Credenciais, deviceId: string): Promise<{ codigo: string; ligado: boolean }[]> {
+  const st = await chamar<{ code: string; value: unknown }[]>(c, "GET", `/v1.0/iot-03/devices/${encodeURIComponent(deviceId)}/status`);
+  return st
+    .filter((x) => /^switch(_\d+|_usb\d*)?$/.test(x.code) && typeof x.value === "boolean")
+    .map((x) => ({ codigo: x.code, ligado: x.value as boolean }));
+}
+
 /** Liga ou desliga. */
 export async function comandar(c: Credenciais, deviceId: string, codigo: string, ligar: boolean): Promise<void> {
   await chamar<boolean>(c, "POST", `/v1.0/iot-03/devices/${encodeURIComponent(deviceId)}/commands`, { commands: [{ code: codigo, value: ligar }] });

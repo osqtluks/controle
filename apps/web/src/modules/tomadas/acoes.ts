@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { comandar, estado, listarAparelhos, REGIOES, testar, type EstadoTomada } from "@/lib/tuya";
+import { comandar, estado, interruptores, listarAparelhos, REGIOES, testar, type EstadoTomada } from "@/lib/tuya";
 import { credenciais } from "./dados";
 
 type Resultado<T = object> = ({ ok: true } & T) | { erro: string };
@@ -50,6 +50,18 @@ export async function aparelhosDaConta(): Promise<Resultado<{ aparelhos: { id: s
   if (!c) return { erro: "Conecte a conta Tuya primeiro." };
   try {
     return { ok: true, aparelhos: await listarAparelhos(c) };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+}
+
+/** Quais interruptores o aparelho tem (régua: uma tomada por interruptor). */
+export async function interruptoresDoAparelho(deviceId: string): Promise<Resultado<{ interruptores: { codigo: string; ligado: boolean }[] }>> {
+  const c = await credenciais();
+  if (!c) return { erro: "Conecte a conta Tuya primeiro." };
+  if (!/^[A-Za-z0-9]{6,40}$/.test(deviceId.trim())) return { erro: "ID do aparelho inválido." };
+  try {
+    return { ok: true, interruptores: await interruptores(c, deviceId.trim()) };
   } catch (e) {
     return { erro: (e as Error).message };
   }

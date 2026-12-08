@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Link2, Loader2, Plug, Power, RefreshCw, Search, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/cn";
-import { aparelhosDaConta, alternar, atualizarEstados, desconectar, excluirTomada, salvarConexao, salvarTomada } from "../acoes";
+import { aparelhosDaConta, alternar, interruptoresDoAparelho, atualizarEstados, desconectar, excluirTomada, salvarConexao, salvarTomada } from "../acoes";
 import type { ConexaoTuya, Tomada } from "../tipos";
 
 const REGIOES = [
@@ -89,6 +89,8 @@ function NovaTomada({ ambientes, conectado }: { ambientes: { id: string; nome: s
   const [codigo, setCodigo] = useState("switch_1");
   const [ambiente, setAmbiente] = useState("");
   const [achados, setAchados] = useState<{ id: string; nome: string; online: boolean }[] | null>(null);
+  /** Interruptores do aparelho escolhido: régua tem vários (switch_1, switch_2…), cada um é uma tomada. */
+  const [saidas, setSaidas] = useState<{ codigo: string; ligado: boolean }[] | null>(null);
   const [pendente, iniciar] = useTransition();
 
   const buscar = () =>
@@ -99,6 +101,32 @@ function NovaTomada({ ambientes, conectado }: { ambientes: { id: string; nome: s
       if (!r.aparelhos.length) toast.info("Nenhum aparelho no projeto. Vincule o app Smart Life ao projeto (Link App Account).");
     });
 
+  const verSaidas = (id: string) =>
+    iniciar(async () => {
+      setSaidas(null);
+      const r = await interruptoresDoAparelho(id);
+      if ("erro" in r) return void toast.error(r.erro);
+      setSaidas(r.interruptores);
+      if (r.interruptores[0]) setCodigo(r.interruptores[0].codigo);
+    });
+
+  /** Régua: cadastra uma tomada por interruptor ("Régua 1", "Régua 2"…). */
+  const salvarTodas = () =>
+    iniciar(async () => {
+      if (!saidas) return;
+      const base = nome.trim() || "Tomada";
+      let ok = 0;
+      for (const [i, x] of saidas.entries()) {
+        const r = await salvarTomada({ nome: `${base} ${i + 1}`, device_id: device, codigo: x.codigo, ambiente_id: ambiente || null });
+        if ("erro" in r) toast.error(`${x.codigo}: ${r.erro}`);
+        else ok++;
+      }
+      if (ok) toast.success(`${ok} tomada(s) cadastrada(s). Teste cada uma para ver qual liga as luzes e renomeie.`);
+      setNome("");
+      setDevice("");
+      setSaidas(null);
+    });
+
   const salvar = () =>
     iniciar(async () => {
       const r = await salvarTomada({ nome, device_id: device, codigo, ambiente_id: ambiente || null });
@@ -106,6 +134,7 @@ function NovaTomada({ ambientes, conectado }: { ambientes: { id: string; nome: s
       toast.success("Tomada cadastrada.");
       setNome("");
       setDevice("");
+      setSaidas(null);
     });
 
   return (
@@ -124,6 +153,7 @@ function NovaTomada({ ambientes, conectado }: { ambientes: { id: string; nome: s
                     onClick={() => {
                       setDevice(a.id);
                       if (!nome) setNome(a.nome);
+                      verSaidas(a.id);
                     }}
                     className={cn("rounded-lg border px-3 py-1.5 text-xs", device === a.id ? "border-accent text-accent" : "border-line text-muted hover:text-fg")}
                   >
@@ -137,7 +167,16 @@ function NovaTomada({ ambientes, conectado }: { ambientes: { id: string; nome: s
       )}
       <div className="grid gap-2 sm:grid-cols-2">
         <input className={campo} placeholder="Nome (ex.: Luz da estufa)" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} />
-        <input className={cn(campo, "font-mono")} placeholder="ID do aparelho (Device ID)" value={device} onChange={(e) => setDevice(e.target.value)} />
+        <input
+          className={cn(campo, "font-mono")}
+          placeholder="ID do aparelho (Device ID)"
+          value={device}
+          onChange={(e) => {
+            setDevice(e.target.value);
+            setSaidas(null);
+          }}
+          onBlur={() => conectado && /^[A-Za-z0-9]{6,40}$/.test(device.trim()) && !saidas && verSaidas(device.trim())}
+        />
         <input className={cn(campo, "font-mono")} placeholder="switch_1" value={codigo} onChange={(e) => setCodigo(e.target.value)} title="Tomada simples: switch_1. Régua: switch_1, switch_2…" />
         <select className={campo} value={ambiente} onChange={(e) => setAmbiente(e.target.value)} aria-label="Ambiente do cultivo (opcional)">
           <option value="">Sem ambiente</option>
@@ -148,9 +187,35 @@ function NovaTomada({ ambientes, conectado }: { ambientes: { id: string; nome: s
           ))}
         </select>
       </div>
-      <button type="button" onClick={salvar} disabled={pendente || !nome.trim() || !device.trim()} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">
-        Adicionar tomada
-      </button>
+      {saidas && saidas.length > 1 && (
+        <div className="space-y-2 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
+          <p>
+            Esse aparelho é uma <b>régua com {saidas.length} saídas</b>. Cada saída liga e desliga separado: escolha qual é esta, ou cadastre todas.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {saidas.map((x, i) => (
+              <button
+                key={x.codigo}
+                type="button"
+                onClick={() => setCodigo(x.codigo)}
+                className={cn("rounded-lg border px-3 py-1.5 text-xs", codigo === x.codigo ? "border-accent text-accent" : "border-line text-muted hover:text-fg")}
+              >
+                Saída {i + 1} · {x.ligado ? "ligada" : "desligada"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={salvar} disabled={pendente || !nome.trim() || !device.trim()} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">
+          Adicionar tomada
+        </button>
+        {saidas && saidas.length > 1 && (
+          <button type="button" onClick={salvarTodas} disabled={pendente || !device.trim()} className="rounded-lg border border-accent/50 px-4 py-2 text-sm font-semibold text-accent disabled:opacity-40">
+            Adicionar as {saidas.length} saídas
+          </button>
+        )}
+      </div>
     </div>
   );
 }
