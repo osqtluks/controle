@@ -9,11 +9,11 @@ import { Interruptor, LinhaAjuste, Pilulas } from "./controles";
 
 export function AjustesAvisos({
   inicial,
-  mostrar = { entregas: true, lembretes: true, resumo: true },
+  mostrar = { entregas: true, lembretes: true, resumo: true, tomadas: true },
 }: {
   inicial: Avisos;
   /** Modo pânico: linhas de módulos escondidos não aparecem. */
-  mostrar?: { entregas: boolean; lembretes: boolean; resumo: boolean };
+  mostrar?: { entregas: boolean; lembretes: boolean; resumo: boolean; tomadas: boolean };
 }) {
   const [a, setA] = useState(inicial);
   const [, iniciar] = useTransition();
@@ -51,6 +51,11 @@ export function AjustesAvisos({
       {mostrar.lembretes && (
       <LinhaAjuste titulo="Lembretes" descricao="Aviso na hora de cada lembrete do Calendário.">
         <Interruptor rotulo="Avisos de lembretes" ligado={a.lembretes_ativo} onMudar={(v) => mudar({ lembretes_ativo: v })} />
+      </LinhaAjuste>
+      )}
+      {mostrar.tomadas && (
+      <LinhaAjuste titulo="Tomadas ligando e desligando" descricao="Na hora de cada liga/desliga, confere se a tomada obedeceu e avisa para dar uma olhada no espaço. Também avisa se o sistema perder contato com as tomadas.">
+        <Interruptor rotulo="Avisos das tomadas" ligado={a.tomadas_ativo} onMudar={(v) => mudar({ tomadas_ativo: v })} />
       </LinhaAjuste>
       )}
       {mostrar.resumo && (

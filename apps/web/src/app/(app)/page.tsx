@@ -23,6 +23,8 @@ import { ultimoBackup } from "@/modules/ajustes/dados";
 import { diasEntre } from "@ct/core";
 import { DinheiroDoMes } from "@/components/dinheiro-do-mes";
 import { HardDriveDownload } from "lucide-react";
+import { situacaoTomadas } from "@/modules/tomadas/dados";
+import { AvisoTomadas } from "@/modules/tomadas/componentes/aviso-painel";
 
 /** Lembra de baixar o backup a cada 7 dias (o plano grátis do Supabase não guarda cópias para baixar). */
 async function LembreteBackup() {
@@ -42,6 +44,14 @@ async function LembreteBackup() {
       </a>
     </section>
   );
+}
+
+/** Tomadas: próximo liga/desliga e alerta se alguma não obedeceu ou a Tuya parou de responder.
+ * Só no Painel normal: no modo pânico nem é montado (e o data-mod esconde no aparelho). */
+async function TomadasPainel() {
+  await connection();
+  const s = await situacaoTomadas();
+  return s ? <AvisoTomadas s={s} /> : null;
 }
 
 /** Lembretes de hoje e os que ficaram para trás. */
@@ -359,6 +369,10 @@ async function CorpoPainel() {
 
       <Suspense fallback={null}>
         <LembretesHoje />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <TomadasPainel />
       </Suspense>
 
       <Suspense fallback={null}>

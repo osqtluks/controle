@@ -5,6 +5,8 @@ export interface Avisos {
   /** De quanto em quanto tempo repete o aviso de entrega/retirada pendente (5 a 120). */
   entregas_min: number;
   lembretes_ativo: boolean;
+  /** Push quando as tomadas ligam/desligam (conferindo se obedeceram). */
+  tomadas_ativo: boolean;
 }
 
 export const AVISOS_PADRAO: Avisos = {
@@ -13,6 +15,7 @@ export const AVISOS_PADRAO: Avisos = {
   entregas_ativo: true,
   entregas_min: 10,
   lembretes_ativo: true,
+  tomadas_ativo: true,
 };
 
 export const INTERVALOS_ENTREGA = [5, 10, 15, 30, 60];

@@ -18,3 +18,4 @@ export * from "./promocoes";
 export * from "./extrato";
 export * from "./dinheiro";
 export * from "./fechamento";
+export * from "./tomadas";

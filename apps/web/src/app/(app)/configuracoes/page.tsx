@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Ajustes" };
 
 const dia = (iso: string | null) => (iso ? formatData(new Date(iso).toLocaleDateString("en-CA", { timeZone: FUSO })) : "—");
 
-async function Avisos({ mostrar }: { mostrar: { entregas: boolean; lembretes: boolean; resumo: boolean } }) {
+async function Avisos({ mostrar }: { mostrar: { entregas: boolean; lembretes: boolean; resumo: boolean; tomadas: boolean } }) {
   await connection();
   return <AjustesAvisos inicial={await lerAvisosCompletos()} mostrar={mostrar} />;
 }
@@ -95,7 +95,7 @@ async function CorpoAjustes() {
           <AtivarAvisos />
         </div>
         <Suspense fallback={<Carregando linhas={3} />}>
-          <Avisos mostrar={{ entregas: fica("entregas"), lembretes: fica("calendario"), resumo: !pan.ativo }} />
+          <Avisos mostrar={{ entregas: fica("entregas"), lembretes: fica("calendario"), resumo: !pan.ativo, tomadas: fica("tomadas") }} />
         </Suspense>
       </Secao>
 

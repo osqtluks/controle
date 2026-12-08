@@ -18,6 +18,7 @@ import {
   type Credenciais,
 } from "@/lib/tuya";
 import { FUSO } from "@/lib/datas";
+import { horariosDoEspelho } from "@/lib/tomadas-cron";
 import { credenciais } from "./dados";
 
 type Resultado<T = object> = ({ ok: true } & T) | { erro: string };
@@ -273,7 +274,20 @@ export async function resumoAgendamentos(): Promise<Resultado<{ porTomada: Recor
   const { data } = await sb.from("tomadas").select("id, device_id, codigo");
   const aparelhos = [...new Set((data ?? []).map((t) => t.device_id as string))];
   const lidos = new Map<string, Agendamento[]>();
-  await Promise.all(aparelhos.map(async (d) => lidos.set(d, await listarAgendamentos(c, d).catch(() => []))));
+  let falhou = false;
+  await Promise.all(
+    aparelhos.map(async (d) =>
+      lidos.set(
+        d,
+        await listarAgendamentos(c, d).catch(() => {
+          falhou = true;
+          return [];
+        }),
+      ),
+    ),
+  );
+  // Espelho no banco: é por ele que o agendador sabe a hora de conferir e mandar o aviso "dá uma olhada no espaço".
+  if (!falhou && data) await sb.rpc("tomadas_espelhar", { p_horarios: horariosDoEspelho(data as { id: string; device_id: string; codigo: string }[], lidos) });
   const porTomada: Record<string, { liga: string[]; desliga: string[] }> = {};
   for (const t of data ?? []) {
     const ags = (lidos.get(t.device_id as string) ?? []).filter((a) => a.ativo);

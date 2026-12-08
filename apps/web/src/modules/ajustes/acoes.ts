@@ -12,6 +12,7 @@ export async function salvarPrefAvisos(parcial: Partial<Avisos>): Promise<{ ok: 
   if (parcial.resumo_ativo !== undefined) limpo.resumo_ativo = !!parcial.resumo_ativo;
   if (parcial.entregas_ativo !== undefined) limpo.entregas_ativo = !!parcial.entregas_ativo;
   if (parcial.lembretes_ativo !== undefined) limpo.lembretes_ativo = !!parcial.lembretes_ativo;
+  if (parcial.tomadas_ativo !== undefined) limpo.tomadas_ativo = !!parcial.tomadas_ativo;
   if (parcial.resumo_hora !== undefined) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(parcial.resumo_hora)) return { erro: "Hora inválida." };
     limpo.resumo_hora = parcial.resumo_hora;
