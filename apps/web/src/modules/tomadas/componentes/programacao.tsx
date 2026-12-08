@@ -22,9 +22,12 @@ function rotuloDias(dias: string, data: string | null): string {
 const fmtMin = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 
 /** Timer e agendamentos de uma saída, como no app da Tuya (ficam na nuvem: funcionam com o sistema fechado). */
+/** Ciclos fixos, todo dia. Noturnos apagam às 12:30; diurnos apagam às 00:30. */
 const CICLOS = [
-  { ligada: 18, rotulo: "18 h ligada · 6 h desligada" },
-  { ligada: 12, rotulo: "12 h ligada · 12 h desligada" },
+  { nome: "Noturno 12×12", inicio: "00:30", ligada: 12 },
+  { nome: "Diurno 12×12", inicio: "12:30", ligada: 12 },
+  { nome: "Noturno 18×6", inicio: "18:30", ligada: 18 },
+  { nome: "Diurno 18×6", inicio: "06:30", ligada: 18 },
 ];
 
 const somarHoras = (hora: string, h: number) => {
@@ -85,9 +88,9 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
       onMudou?.();
     });
 
-  const ciclo = (horas: number) =>
+  const ciclo = (inicio: string, horas: number) =>
     iniciar(async () => {
-      const r = await aplicarCiclo(id, { inicio: inicioCiclo, horasLigada: horas });
+      const r = await aplicarCiclo(id, { inicio, horasLigada: horas });
       if ("erro" in r) return void toast.error(r.erro);
       const p = await programacaoDa(id);
       if (!("erro" in p)) setDados(p);
@@ -208,26 +211,36 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
 
           <div className="space-y-3 rounded-lg border border-accent/30 bg-accent/5 p-3">
             <div className="text-sm font-medium">Ciclo pronto (todo dia, domingo a domingo)</div>
-            <label className="flex flex-wrap items-center gap-2 text-sm text-muted">
-              Liga às
-              <input type="time" value={inicioCiclo} onChange={(e) => setInicioCiclo(e.target.value)} aria-label="Hora de ligar" className="rounded-lg border border-line bg-bg px-3 py-1.5 text-base tabular-nums text-fg" />
-            </label>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               {CICLOS.map((c) => (
                 <button
-                  key={c.ligada}
+                  key={c.nome}
                   type="button"
-                  onClick={() => ciclo(c.ligada)}
-                  disabled={pendente || !dados || !inicioCiclo}
+                  onClick={() => ciclo(c.inicio, c.ligada)}
+                  disabled={pendente || !dados}
                   className="rounded-lg border border-accent/50 bg-bg px-3 py-2.5 text-left hover:bg-accent/10 disabled:opacity-40"
                 >
-                  <div className="text-base font-bold">{c.ligada}/{24 - c.ligada}</div>
-                  <div className="text-xs text-muted">
-                    liga {inicioCiclo || "--:--"} · desliga {inicioCiclo ? somarHoras(inicioCiclo, c.ligada) : "--:--"}
+                  <div className="text-sm font-bold">{c.nome}</div>
+                  <div className="text-xs tabular-nums text-muted">
+                    liga {c.inicio} · desliga {somarHoras(c.inicio, c.ligada)}
                   </div>
                 </button>
               ))}
             </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted hover:text-fg">Outro horário</summary>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-muted">
+                  Liga às
+                  <input type="time" value={inicioCiclo} onChange={(e) => setInicioCiclo(e.target.value)} aria-label="Hora de ligar" className="rounded-lg border border-line bg-bg px-3 py-1.5 text-base tabular-nums text-fg" />
+                </label>
+                {[12, 18].map((h) => (
+                  <button key={h} type="button" onClick={() => ciclo(inicioCiclo, h)} disabled={pendente || !dados || !inicioCiclo} className="rounded-lg border border-line px-3 py-1.5 hover:border-accent/50 disabled:opacity-40">
+                    {h}×{24 - h} (desliga {inicioCiclo ? somarHoras(inicioCiclo, h) : "--:--"})
+                  </button>
+                ))}
+              </div>
+            </details>
             {!!dados?.agendamentos.length && <p className="text-xs text-amber-300">Substitui os {dados.agendamentos.length} agendamento(s) desta saída (dá para desfazer).</p>}
           </div>
           {!dados && !erro ? (
