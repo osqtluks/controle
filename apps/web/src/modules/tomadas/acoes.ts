@@ -135,17 +135,32 @@ async function alvoDa(id: string): Promise<{ c: Credenciais; device_id: string; 
 }
 
 /** Timer e agendamentos de uma saída (lidos na hora, da nuvem da Tuya). */
-export async function programacaoDa(id: string): Promise<Resultado<{ ligada: boolean | null; contagemS: number | null; agendamentos: Agendamento[] }>> {
+export async function programacaoDa(
+  id: string,
+): Promise<Resultado<{ ligada: boolean | null; contagemS: number | null; agendamentos: Agendamento[]; avisoAgendamentos: string | null }>> {
   const alvo = await alvoDa(id);
   if ("erro" in alvo) return alvo;
   try {
+    // Agendamentos dependem de um serviço à parte na Tuya ("Device Timer"): se faltar, o timer continua funcionando.
     const [e, ags] = await Promise.all([
       estado(alvo.c, alvo.device_id, alvo.codigo),
-      listarAgendamentos(alvo.c, alvo.device_id).catch((err: Error) => {
-        throw new Error(`Agendamentos: ${err.message}`);
-      }),
+      listarAgendamentos(alvo.c, alvo.device_id).then(
+        (x) => ({ lista: x, aviso: null as string | null }),
+        (err: Error) => ({
+          lista: [] as Agendamento[],
+          aviso: /not subscribed|28841101|28241101/i.test(err.message)
+            ? "Falta ativar o serviço “Device Timer” no projeto da Tuya (Service API › Go to Authorize). O timer acima funciona sem ele."
+            : `Agendamentos: ${err.message}`,
+        }),
+      ),
     ]);
-    return { ok: true, ligada: e.ligada, contagemS: e.contagemS, agendamentos: ags.filter((a) => a.acoes.some((x) => x.codigo === alvo.codigo)) };
+    return {
+      ok: true,
+      ligada: e.ligada,
+      contagemS: e.contagemS,
+      agendamentos: ags.lista.filter((a) => a.acoes.some((x) => x.codigo === alvo.codigo)),
+      avisoAgendamentos: ags.aviso,
+    };
   } catch (e) {
     return { erro: (e as Error).message };
   }

@@ -36,7 +36,7 @@ const somarHoras = (hora: string, h: number) => {
 };
 
 export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome: string; onFechar: () => void; onMudou?: () => void }) {
-  const [dados, setDados] = useState<{ ligada: boolean | null; contagemS: number | null; agendamentos: Agendamento[] } | null>(null);
+  const [dados, setDados] = useState<{ ligada: boolean | null; contagemS: number | null; agendamentos: Agendamento[]; avisoAgendamentos: string | null } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
   const [minutos, setMinutos] = useState("");
@@ -208,6 +208,7 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
           <h3 className="flex items-center gap-2 font-medium">
             <AlarmClock size={17} className="text-accent" /> Agendamentos
           </h3>
+          {dados?.avisoAgendamentos && <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">{dados.avisoAgendamentos}</p>}
 
           <div className="space-y-3 rounded-lg border border-accent/30 bg-accent/5 p-3">
             <div className="text-sm font-medium">Ciclo pronto (todo dia, domingo a domingo)</div>
