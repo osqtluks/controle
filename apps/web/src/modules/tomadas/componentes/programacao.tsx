@@ -322,6 +322,13 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
             </button>
           </details>
         </section>
+
+        <div className="space-y-2 border-t border-line pt-4">
+          <p className="text-center text-xs text-muted">Tudo aqui vale na hora, sem precisar salvar.</p>
+          <button type="button" onClick={onFechar} className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-black">
+            Pronto
+          </button>
+        </div>
       </div>
     </div>
   );
