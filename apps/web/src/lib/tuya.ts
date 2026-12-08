@@ -30,7 +30,7 @@ const hmac = (s: string, chave: string) => createHmac("sha256", chave).update(s)
 // Token vale ~2 h; guarda por conta (access_id) enquanto o servidor estiver de pé.
 const tokens = new Map<string, { token: string; expira: number }>();
 
-async function chamar<T>(c: Credenciais, metodo: "GET" | "POST", caminho: string, corpo?: unknown, comToken = true): Promise<T> {
+async function chamar<T>(c: Credenciais, metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown, comToken = true): Promise<T> {
   const host = REGIOES[c.regiao]?.host;
   if (!host) throw new Error("Região da Tuya inválida.");
   const texto = corpo === undefined ? "" : JSON.stringify(corpo);
@@ -89,6 +89,8 @@ function traduzir(code: number | undefined, msg: string | undefined): string {
 export interface EstadoTomada {
   online: boolean | null;
   ligada: boolean | null;
+  /** Segundos que faltam no timer (contagem regressiva) dessa saída; 0 = sem timer. */
+  contagemS: number | null;
   potenciaW: number | null;
   tensaoV: number | null;
   correnteMa: number | null;
@@ -102,6 +104,7 @@ export async function estado(c: Credenciais, deviceId: string, codigo: string): 
   return {
     online: null,
     ligada: typeof v(codigo) === "boolean" ? (v(codigo) as boolean) : null,
+    contagemS: typeof v(codigoContagem(codigo)) === "number" ? (v(codigoContagem(codigo)) as number) : null,
     potenciaW: num("cur_power", 10),
     tensaoV: num("cur_voltage", 10),
     correnteMa: num("cur_current", 1),
@@ -114,6 +117,73 @@ export async function interruptores(c: Credenciais, deviceId: string): Promise<{
   return st
     .filter((x) => /^switch(_\d+|_usb\d*)?$/.test(x.code) && typeof x.value === "boolean")
     .map((x) => ({ codigo: x.code, ligado: x.value as boolean }));
+}
+
+/** Timer (contagem regressiva) da saída: switch_2 → countdown_2. Ao chegar a zero, a saída inverte (ligada desliga, desligada liga). */
+export const codigoContagem = (codigo: string) => {
+  const n = /^switch_(\d+)$/.exec(codigo)?.[1];
+  return `countdown_${n ?? "1"}`;
+};
+
+export async function contagem(c: Credenciais, deviceId: string, codigo: string, segundos: number): Promise<void> {
+  await chamar<boolean>(c, "POST", `/v1.0/iot-03/devices/${encodeURIComponent(deviceId)}/commands`, {
+    commands: [{ code: codigoContagem(codigo), value: Math.max(0, Math.min(86400, Math.round(segundos))) }],
+  });
+}
+
+/** Agendamento guardado na nuvem da Tuya (roda mesmo com o sistema fechado). */
+export interface Agendamento {
+  id: string;
+  nome: string;
+  /** "HH:mm" */
+  hora: string;
+  /** 7 dígitos 0/1, domingo → sábado; "0000000" = uma vez só (na `data`). */
+  dias: string;
+  data: string | null;
+  ativo: boolean;
+  acoes: { codigo: string; valor: unknown }[];
+}
+
+type TimerTuya = { timer_id?: string; time_id?: string; alias_name?: string; time: string; loops?: string; date?: string; enable?: boolean; functions?: { code: string; value: unknown }[] };
+
+export async function listarAgendamentos(c: Credenciais, deviceId: string): Promise<Agendamento[]> {
+  const r = await chamar<TimerTuya[] | { list?: TimerTuya[] }>(c, "GET", `/v2.0/cloud/timer/device/${encodeURIComponent(deviceId)}`);
+  const lista = Array.isArray(r) ? r : (r?.list ?? []);
+  return lista.map((x) => ({
+    id: String(x.timer_id ?? x.time_id ?? ""),
+    nome: x.alias_name ?? "",
+    hora: x.time,
+    dias: x.loops && /^[01]{7}$/.test(x.loops) ? x.loops : "0000000",
+    data: x.date && x.date !== "00000000" ? x.date : null,
+    ativo: x.enable !== false,
+    acoes: (x.functions ?? []).map((f) => ({ codigo: f.code, valor: f.value })),
+  }));
+}
+
+export async function criarAgendamento(
+  c: Credenciais,
+  deviceId: string,
+  a: { nome: string; hora: string; dias: string; data: string | null; codigo: string; valor: boolean },
+): Promise<string> {
+  const corpo: Record<string, unknown> = {
+    alias_name: a.nome.slice(0, 40),
+    time: a.hora,
+    timezone_id: "America/Sao_Paulo",
+    functions: [{ code: a.codigo, value: a.valor }],
+  };
+  if (a.dias !== "0000000") corpo.loops = a.dias;
+  else if (a.data) corpo.date = a.data;
+  const r = await chamar<{ timer_id?: string; time_id?: string } | string>(c, "POST", `/v2.0/cloud/timer/device/${encodeURIComponent(deviceId)}`, corpo);
+  return typeof r === "string" ? r : String(r?.timer_id ?? r?.time_id ?? "");
+}
+
+export async function apagarAgendamento(c: Credenciais, deviceId: string, timerId: string): Promise<void> {
+  const id = encodeURIComponent(timerId);
+  await chamar<boolean>(c, "DELETE", `/v2.0/cloud/timer/device/${encodeURIComponent(deviceId)}/batch?timer_ids=${id}`, { timer_ids: timerId });
+}
+
+export async function ativarAgendamento(c: Credenciais, deviceId: string, timerId: string, ativo: boolean): Promise<void> {
+  await chamar<boolean>(c, "PUT", `/v2.0/cloud/timer/device/${encodeURIComponent(deviceId)}/state`, { timer_id: timerId, enable: ativo });
 }
 
 /** Liga ou desliga. */

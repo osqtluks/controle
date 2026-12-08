@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Link2, Loader2, Plug, Power, RefreshCw, Search, Trash2, Zap } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { AlarmClock, Link2, Loader2, Plug, Power, RefreshCw, Search, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/cn";
 import { aparelhosDaConta, alternar, interruptoresDoAparelho, atualizarEstados, desconectar, excluirTomada, salvarConexao, salvarTomada } from "../acoes";
 import type { ConexaoTuya, Tomada } from "../tipos";
+import { Programacao } from "./programacao";
 
 const REGIOES = [
   { id: "us", nome: "América Ocidental (Brasil)" },
@@ -21,6 +22,7 @@ const campo = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm";
 function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolean; ambiente: string | null }) {
   const [ligada, setLigada] = useState(t.ligada);
   const [pendente, iniciar] = useTransition();
+  const [programando, setProgramando] = useState(false);
 
   function apertar() {
     if (!conectado) return void toast.info("Conecte a conta Tuya (lá embaixo) para ligar e desligar de verdade.");
@@ -32,7 +34,7 @@ function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolea
       if ("erro" in r) {
         setLigada(antes);
         toast.error(r.erro);
-      } else if (r.estado?.ligada != null) setLigada(r.estado.ligada);
+      } else setLigada(r.ligada);
     });
   }
 
@@ -49,6 +51,18 @@ function CartaoTomada({ t, conectado, ambiente }: { t: Tomada; conectado: boolea
 
   return (
     <li className={cn("relative flex flex-col items-center gap-3 rounded-2xl border p-4 text-center transition-colors", ligada ? "border-emerald-400/40 bg-emerald-500/5" : "border-line bg-card")}>
+      {conectado && (
+        <button
+          type="button"
+          onClick={() => setProgramando(true)}
+          className="absolute left-2 top-2 rounded p-1 text-muted hover:text-accent"
+          aria-label={`Timer e agendamentos de ${t.nome}`}
+          title="Timer e agendamentos"
+        >
+          <AlarmClock size={16} />
+        </button>
+      )}
+      {programando && <Programacao id={t.id} nome={t.nome} onFechar={() => setProgramando(false)} />}
       <button type="button" onClick={remover} disabled={pendente} className="absolute right-2 top-2 rounded p-1 text-faint hover:text-red-300" aria-label={`Remover ${t.nome} do app`} title="Remover do app">
         <Trash2 size={14} />
       </button>
@@ -290,6 +304,12 @@ export function PainelTomadas({ tomadas, conexao, ambientes }: { tomadas: Tomada
   const [pendente, iniciar] = useTransition();
   const nomeAmb = new Map(ambientes.map((a) => [a.id, a.nome]));
   const conectado = !!conexao;
+  const temTomadas = tomadas.length > 0;
+
+  // Ao abrir a tela, confere na nuvem o estado de verdade (alguém pode ter mexido pelo app da Tuya ou por agendamento).
+  useEffect(() => {
+    if (conectado && temTomadas) void atualizarEstados();
+  }, [conectado, temTomadas]);
 
   return (
     <div className="space-y-6">
@@ -315,7 +335,7 @@ export function PainelTomadas({ tomadas, conexao, ambientes }: { tomadas: Tomada
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {tomadas.map((t) => (
-              <CartaoTomada key={t.id} t={t} conectado={conectado} ambiente={t.ambiente_id ? (nomeAmb.get(t.ambiente_id) ?? null) : null} />
+              <CartaoTomada key={`${t.id}-${t.ligada}-${t.lida_em}`} t={t} conectado={conectado} ambiente={t.ambiente_id ? (nomeAmb.get(t.ambiente_id) ?? null) : null} />
             ))}
           </ul>
         )}
