@@ -106,9 +106,8 @@ export function Guarda({ inicial }: { inicial: Situacao }) {
   return (
     <div data-sem-rascunho data-sem-discreto role="dialog" aria-modal="true" aria-label="Senha rápida" className="fixed inset-0 z-[100] flex items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-card p-6">
-        <div className="text-2xl font-semibold tracking-tight">
-          Controle<span className="text-accent">.</span>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- ícone estático do próprio app */}
+        <img src="/icon.svg" alt="" width={56} height={56} className="mx-auto size-14 rounded-2xl" />
         <p className="text-xs text-muted">Trancado. O que você estava fazendo continua do jeito que deixou.</p>
         <SenhaRapida key={s.pin_bloqueado_ate ?? "x"} s={s} aoAbrir={abriu} />
         <button type="button" onClick={() => void sair()} className="inline-flex items-center gap-1.5 text-xs text-faint hover:text-muted">
