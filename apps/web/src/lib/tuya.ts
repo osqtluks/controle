@@ -179,7 +179,8 @@ export async function criarAgendamento(
 
 export async function apagarAgendamento(c: Credenciais, deviceId: string, timerId: string): Promise<void> {
   const id = encodeURIComponent(timerId);
-  await chamar<boolean>(c, "DELETE", `/v2.0/cloud/timer/device/${encodeURIComponent(deviceId)}/batch?timer_ids=${id}`, { timer_ids: timerId });
+  // Sem corpo: com o corpo { timer_ids } a Tuya responde "success" mas NÃO apaga (conferido no API Explorer em 08/12/2026).
+  await chamar<boolean>(c, "DELETE", `/v2.0/cloud/timer/device/${encodeURIComponent(deviceId)}/batch?timer_ids=${id}`);
 }
 
 export async function ativarAgendamento(c: Credenciais, deviceId: string, timerId: string, ativo: boolean): Promise<void> {
