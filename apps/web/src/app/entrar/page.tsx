@@ -19,9 +19,8 @@ export default function EntrarPage({ searchParams }: PageProps<"/entrar">) {
   return (
     <main data-sem-discreto className="flex flex-1 items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-6">
-        <div className="mb-5 text-2xl font-semibold tracking-tight">
-          Controle<span className="text-accent">.</span>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- ícone estático do próprio app */}
+        <img src="/icon.svg" alt="" width={56} height={56} className="mb-5 size-14 rounded-2xl" />
         <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-hover" />}>
           <Conteudo searchParams={searchParams as Promise<{ volta?: string }>} />
         </Suspense>
