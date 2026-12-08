@@ -40,7 +40,7 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
   const [minutos, setMinutos] = useState("");
-  const [hora, setHora] = useState("18:00");
+  const [hora, setHora] = useState("");
   const [dias, setDias] = useState("1111111");
   const [ligar, setLigar] = useState(true);
   const [restante, setRestante] = useState<number | null>(null);
@@ -83,6 +83,7 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
       const r = await novoAgendamento(id, { hora, dias, ligar });
       if ("erro" in r) return void toast.error(r.erro);
       toast.success(`Agendado: ${ligar ? "liga" : "desliga"} às ${hora}, ${rotuloDias(dias, null)}.`);
+      setHora("");
       const p = await programacaoDa(id);
       if (!("erro" in p)) setDados(p);
       onMudou?.();
@@ -278,8 +279,10 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
             </ul>
           )}
 
-          <div className="space-y-3 rounded-lg border border-line bg-card p-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <details className="space-y-3 rounded-lg border border-line bg-card p-3">
+            <summary className="cursor-pointer text-sm text-muted hover:text-fg">Horário avulso (avançado)</summary>
+            <p className="mt-2 text-xs text-amber-300">Para luz use os ciclos prontos acima. Um horário avulso soma aos que já existem e pode bagunçar o ciclo.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} aria-label="Hora" className="rounded-lg border border-line bg-bg px-3 py-2 text-base tabular-nums" />
               <div role="radiogroup" aria-label="Ação" className="inline-flex rounded-lg border border-line p-0.5">
                 {[true, false].map((v) => (
@@ -314,10 +317,10 @@ export function Programacao({ id, nome, onFechar, onMudou }: { id: string; nome:
               })}
             </div>
             <p className="text-xs text-muted">{dias === "0000000" ? "Nenhum dia marcado: roda uma vez só (hoje, ou amanhã se a hora já passou)." : `Repete: ${rotuloDias(dias, null)}.`}</p>
-            <button type="button" onClick={criar} disabled={pendente || !dados} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-40">
-              {pendente ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Agendar
+            <button type="button" onClick={criar} disabled={pendente || !dados || !hora} className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-semibold disabled:opacity-40">
+              {pendente ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Adicionar horário avulso{hora ? ` (${ligar ? "liga" : "desliga"} ${hora})` : ""}
             </button>
-          </div>
+          </details>
         </section>
       </div>
     </div>
