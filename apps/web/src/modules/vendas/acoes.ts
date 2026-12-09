@@ -57,7 +57,7 @@ export async function buscarCupom(codigo: string): Promise<CupomValido | { erro:
  * Registra a venda. Os preços são recalculados aqui a partir da tabela do produto
  * (nunca confiamos no total vindo da tela); o banco baixa o estoque e calcula o custo real.
  */
-export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { erro: string }> {
+export async function registrarVenda(v: NovaVenda): Promise<{ id: string; repetida?: number } | { erro: string }> {
   if (!v.itens.length) return { erro: "Adicione pelo menos um produto." };
   const supabase = await createClient();
 
@@ -199,6 +199,9 @@ export async function registrarVenda(v: NovaVenda): Promise<{ id: string } | { e
     itens: itensComRateio,
     promocoes,
   };
+  // Mesma chave de uma venda já registrada = reenvio (toque duplo). Avisa em vez de levar calado para a venda antiga.
+  const { data: ja } = await supabase.from("vendas").select("id, numero").eq("chave_envio", v.chave).maybeSingle();
+  if (ja && !v.corrige) return { id: ja.id as string, repetida: ja.numero as number };
   const { data, error } = v.corrige
     ? await supabase.rpc("substituir_venda", { p_antiga: v.corrige, p, p_chave: v.chave })
     : await supabase.rpc("registrar_venda_unica", { p_chave: v.chave, p });

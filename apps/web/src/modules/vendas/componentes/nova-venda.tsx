@@ -371,7 +371,28 @@ function InfoDoCliente({ info, aplicado, aplicar }: { info: InfoCliente; aplicad
 
 const GRUPOS_VAZIO: Grupos = { categorias: [], listas: [] };
 
-export function NovaVenda({
+type PropsNovaVenda = Parameters<typeof FormNovaVenda>[0];
+
+/**
+ * Depois de registrar, o formulário recomeça do zero com uma chave anti-duplicação NOVA. O Next guarda a tela
+ * visitada (voltar/avançar) com o estado dentro; sem isso, a próxima venda saía com a chave da anterior e o
+ * banco devolvia a venda antiga em vez de criar a nova.
+ */
+export function NovaVenda(props: PropsNovaVenda) {
+  const [n, setN] = useState(0);
+  return (
+    <FormNovaVenda
+      key={n}
+      {...props}
+      inicial={n ? null : props.inicial}
+      rascunho={n ? null : props.rascunho}
+      clienteInicial={n ? null : props.clienteInicial}
+      aoConcluir={() => setN((x) => x + 1)}
+    />
+  );
+}
+
+function FormNovaVenda({
   produtos,
   clientes,
   lotes,
@@ -383,6 +404,7 @@ export function NovaVenda({
   inicial = null,
   rascunho = null,
   grupos = GRUPOS_VAZIO,
+  aoConcluir,
 }: {
   produtos: ProdutoCardDados[];
   clientes: OpcaoFornecedor[];
@@ -399,6 +421,8 @@ export function NovaVenda({
   rascunho?: { id: string; dados: Partial<EstadoNovaVenda> | null } | null;
   /** Categorias e listas, para escolher quais produtos ver. */
   grupos?: Grupos;
+  /** Venda registrada: recomeça o formulário (chave nova). */
+  aoConcluir?: () => void;
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
@@ -625,6 +649,13 @@ export function NovaVenda({
               : { modo: "none" },
       });
       if ("erro" in r) return setErro(r.erro);
+      if (r.repetida) {
+        // Não deveria mais acontecer (chave nova a cada venda), mas se acontecer, fica claro e nada some calado.
+        toast.warning(`Essa venda já estava registrada (#${r.repetida}). Abrindo ela; para uma venda nova, comece de novo.`);
+        router.push(`/vendas/${r.id}`);
+        aoConcluir?.();
+        return;
+      }
       if (rid) {
         concluida.current = true;
         await concluirVendaNaoConcluida(rid).catch(() => {});
@@ -633,6 +664,7 @@ export function NovaVenda({
         inicial ? `Venda #${inicial.venda.numero} corrigida: ${formatBRL(total + freteCents)}` : `Venda registrada: ${formatBRL(total + freteCents)}`,
       );
       router.push(`/vendas/${r.id}`);
+      aoConcluir?.();
     });
   }
 

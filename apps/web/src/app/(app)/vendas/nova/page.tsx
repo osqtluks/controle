@@ -138,7 +138,10 @@ async function Form({ searchParams }: { searchParams: Promise<Busca> }) {
         </details>
       )}
       <NovaVenda
-      key={rasc?.id ?? "nova"}
+      // Um formulário (e uma chave anti-duplicação) por endereço: corrigir a venda X, continuar o rascunho Y ou venda nova.
+      // Antes, "corrigir" e "nova" tinham a mesma key: a tela era reaproveitada com a chave da venda anterior e o banco
+      // devolvia a venda antiga em vez de criar a nova (09/12/2026).
+      key={`${sp.corrigir ?? ""}|${rasc?.id ?? ""}|${sp.cliente ?? ""}`}
       rascunho={rasc ? { id: rasc.id, dados: rasc.dados as Partial<EstadoNovaVenda> | null } : null}
       produtos={produtos}
       clientes={clientes.map((c) => ({ id: c.id, nome: c.nome }))}
