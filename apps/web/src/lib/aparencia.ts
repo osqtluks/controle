@@ -13,14 +13,15 @@ export interface Aparencia {
   discreto: boolean;
   /** O que o modo discreto borra. */
   alvo: AlvoDiscreto;
-  /** Leitura fácil: letras pequenas maiores (12→14 px, 14→16 px). Ligada por padrão. */
+  /** Leitura fácil: letras pequenas maiores (12→14 px, 14→16 px). Desligada por padrão (pedido do usuário, 08/12/2026). */
   leitura: boolean;
 }
 
 export type AlvoDiscreto = "numeros" | "textos" | "ambos" | "blocos";
 const ALVOS: AlvoDiscreto[] = ["numeros", "textos", "ambos", "blocos"];
 
-export const APARENCIA_PADRAO: Aparencia = { densidade: "padrao", tema: "auto", discreto: false, alvo: "numeros", leitura: true };
+export const APARENCIA_PADRAO: Aparencia = { densidade: "denso", tema: "auto", discreto: false, alvo: "numeros", leitura: false };
+// Padrão = a tela mais fina e menor (Denso, sem Leitura fácil); quem quiser maior escolhe em Ajustes › Aparência.
 export const CHAVE_APARENCIA = "ct-aparencia";
 
 /** Tamanho da fonte raiz: tudo no Tailwind é em rem, então a tela inteira escala junto. */
@@ -30,11 +31,11 @@ export function lerAparencia(): Aparencia {
   try {
     const bruto = JSON.parse(localStorage.getItem(CHAVE_APARENCIA) ?? "{}") as Partial<Aparencia>;
     return {
-      densidade: bruto.densidade && bruto.densidade in ESCALA ? bruto.densidade : "padrao",
+      densidade: bruto.densidade && bruto.densidade in ESCALA ? bruto.densidade : "denso",
       tema: bruto.tema === "escuro" || bruto.tema === "claro" ? bruto.tema : "auto",
       discreto: bruto.discreto === true,
       alvo: bruto.alvo && ALVOS.includes(bruto.alvo) ? bruto.alvo : "numeros",
-      leitura: bruto.leitura !== false,
+      leitura: bruto.leitura === true,
     };
   } catch {
     return APARENCIA_PADRAO;
@@ -58,4 +59,4 @@ export function salvarAparencia(a: Aparencia) {
 }
 
 /** Roda no <head> antes da pintura (sem "piscar" no tamanho/tema errado). Mesma lógica de aplicarAparencia. */
-export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_APARENCIA)})||"{}");var e=${JSON.stringify(ESCALA)};var h=document.documentElement;if(e[a.densidade])h.style.fontSize=e[a.densidade];if(a.tema==="escuro"||a.tema==="claro")h.dataset.tema=a.tema;if(a.discreto===true)h.classList.add("discreto");if(a.alvo)h.dataset.discreto=a.alvo;if(a.leitura!==false)h.classList.add("leitura");}catch(_){}})();`;
+export const SCRIPT_APARENCIA = `(function(){try{var a=JSON.parse(localStorage.getItem(${JSON.stringify(CHAVE_APARENCIA)})||"{}");var e=${JSON.stringify(ESCALA)};var h=document.documentElement;h.style.fontSize=e[a.densidade]||e.denso;if(a.tema==="escuro"||a.tema==="claro")h.dataset.tema=a.tema;if(a.discreto===true)h.classList.add("discreto");if(a.alvo)h.dataset.discreto=a.alvo;if(a.leitura===true)h.classList.add("leitura");}catch(_){}})();`;

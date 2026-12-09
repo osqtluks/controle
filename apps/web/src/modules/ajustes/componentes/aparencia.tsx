@@ -24,8 +24,8 @@ function Miniatura({ d, ativa }: { d: Densidade; ativa: boolean }) {
 }
 
 const DENSIDADES: { v: Densidade; r: string; pct: string }[] = [
-  { v: "denso", r: "Denso", pct: "87,5%" },
-  { v: "padrao", r: "Padrão", pct: "100%" },
+  { v: "denso", r: "Fino (padrão)", pct: "87,5%" },
+  { v: "padrao", r: "Médio", pct: "100%" },
   { v: "amplo", r: "Amplo", pct: "112,5%" },
   { v: "grande", r: "Letra grande", pct: "125%" },
 ];
