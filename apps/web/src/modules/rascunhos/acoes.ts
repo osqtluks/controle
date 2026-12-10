@@ -34,9 +34,12 @@ export async function apagarRascunhosForm(chaves: string[]): Promise<void> {
 }
 
 /** Guarda a Nova venda enquanto preenche. */
-export async function salvarVendaNaoConcluida(id: string, dados: unknown, titulo: string, resumo: ResumoVenda): Promise<boolean> {
+export async function salvarVendaNaoConcluida(id: string, dados: unknown, titulo: string, resumo: ResumoVenda): Promise<boolean | "concluida"> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
   const sb = await createClient();
+  // Rascunho de uma venda já registrada (ou excluída) não se mexe mais: o formulário começa um rascunho novo.
+  const { data: atual } = await sb.from("rascunhos").select("excluido_em").eq("id", id).maybeSingle();
+  if (atual?.excluido_em) return "concluida";
   const { error } = await sb.from("rascunhos").upsert(
     { id, chave: CHAVE_VENDA(id), tipo: "venda", titulo: titulo.slice(0, 200), resumo, dados, updated_at: new Date().toISOString() },
     { onConflict: "owner_id,chave" },

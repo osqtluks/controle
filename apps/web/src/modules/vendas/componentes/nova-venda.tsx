@@ -249,6 +249,16 @@ function LinhaItem({
         </div>
       )}
       {c?.ok && c.semEstoque && <p className="text-xs text-red-400">Só tem {formatGrams(p.estoque_dg)} em estoque.</p>}
+      {c?.ok && !c.semEstoque && c.dg > 0 && c.custo === 0 && especialBps === null && (
+        <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+          ⚠ O estoque desse produto entrou com <b>valor pago R$ 0</b>, por isso o lucro aparece como 100%. A venda pode seguir; corrija o
+          valor pago em{" "}
+          <a href={`/produtos/${p.id}`} className="font-semibold underline">
+            {p.nome} › Entradas › Corrigir
+          </a>{" "}
+          e escolha se as vendas já feitas recebem o custo certo.
+        </p>
+      )}
       {c && !c.ok && l.quantidade && (
         <p className="text-xs text-red-400">{c.erro === "quantidade" ? "Quantidade inválida (ex.: 3,5)" : "Desconto inválido"}</p>
       )}
@@ -428,7 +438,7 @@ function FormNovaVenda({
   const [pendente, iniciar] = useTransition();
   // Venda pela metade que está sendo continuada (correção de venda não vira rascunho).
   const r0 = !inicial && rascunho?.dados?.v === 1 ? rascunho.dados : null;
-  const [rid] = useState(() => (inicial ? null : (rascunho?.id ?? crypto.randomUUID())));
+  const [rid, setRid] = useState(() => (inicial ? null : (rascunho?.id ?? crypto.randomUUID())));
   // Uma chave por venda: se o envio repetir (toque duplo, internet caindo), o banco devolve a mesma venda.
   const [chave] = useState(() => r0?.chave ?? crypto.randomUUID());
   const [linhas, setLinhas] = useState<Linha[]>(() =>
@@ -604,7 +614,10 @@ function FormNovaVenda({
       setGuardado("guardando");
       const [e, r] = JSON.parse(foto) as [EstadoNovaVenda, ResumoVenda];
       const ok = await salvarVendaNaoConcluida(rid, e, r.cliente ? `Venda para ${r.cliente}` : "Venda sem cliente", r).catch(() => false);
-      if (!concluida.current) setGuardado(ok ? "guardado" : "falhou");
+      if (concluida.current) return;
+      // O rascunho antigo já virou venda: começa outro (o efeito roda de novo com o id novo).
+      if (ok === "concluida") return setRid(crypto.randomUUID());
+      setGuardado(ok ? "guardado" : "falhou");
     }, 800);
     return () => clearTimeout(t);
   }, [foto, rid, temAlgo, rascunho]);
@@ -672,12 +685,12 @@ function FormNovaVenda({
     <div data-sem-rascunho className="grid gap-4 pb-48 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-0">
       <div className="min-w-0 space-y-3">
         {rid && guardado && (
-          <p className={cn("text-xs", guardado === "falhou" ? "text-red-400" : "text-faint")}>
+          <p className={cn("text-xs", guardado === "falhou" ? "text-amber-300/80" : "text-faint")}>
             {guardado === "guardando"
               ? "Guardando…"
               : guardado === "guardado"
                 ? "Guardada em “Não concluídas” enquanto você preenche: se sair agora, dá para continuar depois."
-                : "Não consegui guardar agora (sem internet?). Tento de novo na próxima mudança."}
+                : "O rascunho não foi guardado agora (a venda funciona normal). Tento de novo na próxima mudança."}
           </p>
         )}
         {inicial && (
