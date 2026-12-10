@@ -145,9 +145,13 @@ export function FormProduto({
               <Input name="estoque_tem" inputMode="decimal" placeholder="71,38" />
             </Campo>
             <Campo rotulo="Total pago (R$)" dica="Vazio = chegou × pago por grama">
-              <Input name="estoque_total" inputMode="decimal" placeholder="0,00" />
+              <Input name="estoque_total" inputMode="decimal" placeholder="ex.: 3.250,00" />
             </Campo>
           </div>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input type="checkbox" name="estoque_producao" value="1" />
+            Produção própria (não comprei: pode ficar sem custo). Sem isso, valor pago R$ 0 não é aceito.
+          </label>
         </section>
       )}
 

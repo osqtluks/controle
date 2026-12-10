@@ -39,6 +39,7 @@ function lerPrecos(f: FormData) {
   const custoTxt = String(f.get("custo_ref") ?? "").trim();
   const custo = custoTxt ? parseBRL(custoTxt) : null;
   if (custoTxt && (custo === null || custo < 0)) return { erro: "Preço pago por grama inválido. Ex.: 9,80" };
+  if (custo === 0) return { erro: "Pago por grama não pode ser R$ 0. Se não sabe agora, deixe vazio." };
 
   let brutas: { g: string; preco: string; pacote?: boolean }[];
   try {
@@ -158,7 +159,7 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
   };
 
   // Estoque inicial (só no cadastro): chegou, tem agora e quanto pagou.
-  let inicial: { chegou: number; tem: number | null; custo: number } | null = null;
+  let inicial: { chegou: number; tem: number | null; custo: number; producao: boolean } | null = null;
   if (!id && String(f.get("estoque_chegou") ?? "").trim()) {
     const chegou = parseGrams(String(f.get("estoque_chegou")));
     if (!chegou || chegou <= 0) return { erro: "Estoque inicial: quanto chegou é inválido. Ex.: 100 ou 71,38" };
@@ -166,9 +167,11 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
     if ("erro" in tem) return { erro: `Estoque inicial: ${tem.erro}` };
     const totalTxt = String(f.get("estoque_total") ?? "").trim();
     // Custo 0 só se for digitado de propósito no "Total pago" (ex.: ganhou); "Pago por grama" vazio ou 0 não vale.
-    const custo = totalTxt ? parseBRL(totalTxt) : precos.custo_ref_cents_por_grama ? priceFor(chegou, precos.custo_ref_cents_por_grama) : null;
-    if (custo === null || custo < 0) return { erro: "Estoque inicial: diga quanto pagou (\"Total pago\" ou o \"Pago por grama\"). Se foi de graça, digite 0 no Total pago." };
-    inicial = { chegou, tem: tem.tem, custo };
+    const producao = f.get("estoque_producao") === "1";
+    const custo = totalTxt ? parseBRL(totalTxt) : precos.custo_ref_cents_por_grama ? priceFor(chegou, precos.custo_ref_cents_por_grama) : producao ? 0 : null;
+    if (custo === null || custo < 0) return { erro: "Estoque inicial: diga quanto pagou (\"Total pago\" ou o \"Pago por grama\"). Se é produção própria, marque a opção." };
+    if (custo === 0 && !producao) return { erro: `Estoque inicial: ${"Valor pago R$ 0 não é aceito: toda mercadoria tem custo, e sem ele o lucro sai errado. Se é produção própria, marque “Produção própria”."}` };
+    inicial = { chegou, tem: tem.tem, custo, producao };
   }
 
   const supabase = await createClient();
@@ -191,6 +194,7 @@ export async function salvarProduto(_: EstadoForm, f: FormData): Promise<EstadoF
           fornecedor_id: linha.fornecedor_id,
           quantidade_dg: inicial.chegou,
           custo_total_cents: inicial.custo,
+          producao_propria: inicial.producao,
           pagamento: "avista",
           vencimento: null,
           observacoes: "estoque inicial (cadastro do produto)",
@@ -248,7 +252,7 @@ export async function restaurarExclusao(exclusaoId: string) {
  */
 async function criarLote(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  l: { produto_id: string; fornecedor_id: string | null; data_compra?: string; quantidade_dg: number; custo_total_cents: number; pagamento: "avista" | "prazo"; vencimento: string | null; observacoes: string | null },
+  l: { produto_id: string; fornecedor_id: string | null; data_compra?: string; quantidade_dg: number; custo_total_cents: number; producao_propria?: boolean; pagamento: "avista" | "prazo"; vencimento: string | null; observacoes: string | null },
   temAgora: number | null,
 ): Promise<string | null> {
   const { data, error } = await supabase.from("lotes").insert(l).select("id").single();
@@ -258,7 +262,7 @@ async function criarLote(
     if (e2) return `Entrada registrada, mas não consegui ajustar o que tem agora: ${e2.message}`;
   }
   const porGrama = custoPorGrama(l.custo_total_cents, l.quantidade_dg);
-  if (porGrama !== null) await supabase.from("produtos").update({ custo_ref_cents_por_grama: porGrama }).eq("id", l.produto_id);
+  if (porGrama) await supabase.from("produtos").update({ custo_ref_cents_por_grama: porGrama }).eq("id", l.produto_id);
   return null;
 }
 
@@ -293,6 +297,8 @@ export async function darEntrada(_: EstadoForm, f: FormData): Promise<EstadoForm
 
   const custo = parseBRL(String(f.get("custo_total") ?? ""));
   if (custo === null || custo < 0) return { erro: "Valor pago inválido. Ex.: 350,00" };
+  const producao = f.get("producao_propria") === "1";
+  if (custo === 0 && !producao) return { erro: "Valor pago R$ 0 não é aceito: toda mercadoria tem custo, e sem ele o lucro sai errado. Se é produção própria, marque “Produção própria”." };
 
   const pagamento = f.get("pagamento") === "prazo" ? "prazo" : "avista";
   const vencimento = texto(f, "vencimento");
@@ -312,6 +318,7 @@ export async function darEntrada(_: EstadoForm, f: FormData): Promise<EstadoForm
       data_compra: texto(f, "data_compra") ?? undefined,
       quantidade_dg: qtd,
       custo_total_cents: custo,
+      producao_propria: producao,
       pagamento,
       vencimento: pagamento === "prazo" ? vencimento : null,
       observacoes: texto(f, "observacoes"),
@@ -446,7 +453,12 @@ export async function voltarFoto(produtoId: string, path: string | null) {
 /** Corrigir quanto pagou e a data de uma entrada; o custo do que já saiu (vendas, consumo) é recalculado. */
 export async function corrigirEntrada(loteId: string, totalTxt: string, data: string, vendas = "todas"): Promise<{ ok: true } | { erro: string }> {
   const total = parseBRL(totalTxt.trim());
-  if (total === null || total < 0) return { erro: "Valor pago inválido. Ex.: 2.500,00 (de graça: 0)" };
+  if (total === null || total < 0) return { erro: "Valor pago inválido. Ex.: 2.500,00" };
+  if (total === 0) {
+    const sb = await createClient();
+    const { data: l } = await sb.from("lotes").select("producao_propria").eq("id", loteId).maybeSingle();
+    if (!l?.producao_propria) return { erro: "Valor pago R$ 0 não é aceito: toda mercadoria tem custo, e sem ele o lucro sai errado." };
+  }
   if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) return { erro: "Data inválida." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("corrigir_entrada", { p_lote: loteId, p_custo_total: total, p_data: data || null, p_vendas_dias: lerVendasDias(vendas) });

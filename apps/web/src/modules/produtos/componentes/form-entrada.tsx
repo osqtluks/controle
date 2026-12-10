@@ -25,6 +25,7 @@ export function FormEntrada({
   const [pagamento, setPagamento] = useState<"avista" | "prazo">("avista");
   const [qtd, setQtd] = useState("");
   const [custo, setCusto] = useState("");
+  const [producao, setProducao] = useState(false);
   // Preço por grama e total andam juntos: editar um recalcula o outro.
   const [porG, setPorG] = useState(centsParaTexto(custoRef));
   const form = useRef<HTMLFormElement>(null);
@@ -37,6 +38,7 @@ export function FormEntrada({
       setCusto("");
       setPorG(centsParaTexto(custoRef));
       setPagamento("avista");
+      setProducao(false);
     }
   }, [estado, custoRef]);
 
@@ -85,6 +87,15 @@ export function FormEntrada({
           <Input name="custo_total" required inputMode="decimal" value={custo} onChange={(e) => mudarTotal(e.target.value)} />
         </Campo>
       </div>
+      {parseBRL(custo) === 0 && !producao && (
+        <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+          Total pago R$ 0 não é aceito: toda mercadoria tem custo, e sem ele o lucro sai errado. Só se for produção própria.
+        </p>
+      )}
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" name="producao_propria" value="1" checked={producao} onChange={(e) => setProducao(e.target.checked)} />
+        Produção própria (não comprei: pode ficar sem custo)
+      </label>
 
       <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-bg p-1 text-sm">
         {(["avista", "prazo"] as const).map((v) => (
