@@ -10,7 +10,10 @@ export default function Login() {
   return (
     <main data-sem-discreto className="relative flex min-h-dvh flex-1 flex-col items-center justify-center gap-4 overflow-hidden px-4 py-8">
       {/* Fundo: mosaico de joguinhos, escurecido para o formulário ler bem. */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[url(/fundo-login.webp)] bg-cover bg-center" />
+      {/* Mosaico inclinado para trás, desfocado, indo e voltando na diagonal devagar. */}
+      <div aria-hidden className="fundo-login-cena absolute inset-0 -z-10 overflow-hidden">
+        <div className="fundo-login-mosaico" />
+      </div>
       <div aria-hidden className="absolute inset-0 -z-10 bg-black/55" />
 
       <div className="flex items-center gap-2.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
