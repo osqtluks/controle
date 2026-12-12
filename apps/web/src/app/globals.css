@@ -116,8 +116,8 @@ body {
   --alt: 125vmax;
   position: absolute;
   height: var(--alt);
-  width: calc(var(--alt) * 1.7773);
-  left: calc(50% - var(--alt) * 0.8887);
+  width: calc(var(--alt) * 1.7778);
+  left: calc(50% - var(--alt) * 0.8889);
   top: calc(50% - var(--alt) * 0.5);
   background: url(/fundo-login.webp) no-repeat center / 100% 100%;
   backface-visibility: hidden;
