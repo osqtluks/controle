@@ -24,9 +24,20 @@ const csp = [
   ...(dev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
+// Páginas criativas soltas em public/create/<nome>/index.html (sem login, sem dados): só liberam as fontes do Google.
+const cspCreate = csp
+  .replace("style-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com")
+  .replace("font-src 'self' data:", "font-src 'self' data: https://fonts.gstatic.com");
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@ct/core"],
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/create/spheric", destination: "/create/isobara", permanent: false }];
+  },
+  async rewrites() {
+    return [{ source: "/create/:nome", destination: "/create/:nome/index.html" }];
+  },
   async headers() {
     return [
       {
@@ -40,6 +51,8 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },
+      // Vem depois: a mesma chave aqui substitui a de cima.
+      { source: "/create/:path*", headers: [{ key: "Content-Security-Policy", value: cspCreate }] },
     ];
   },
   // Fotos são comprimidas no navegador antes de subir; 3 MB é folga para o resto do formulário.
