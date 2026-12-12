@@ -36,7 +36,10 @@ const nextConfig: NextConfig = {
     return [{ source: "/create/spheric", destination: "/create/isobara", permanent: false }];
   },
   async rewrites() {
-    return [{ source: "/create/:nome", destination: "/create/:nome/index.html" }];
+    return [
+      { source: "/create", destination: "/create/index.html" },
+      { source: "/create/:nome", destination: "/create/:nome/index.html" },
+    ];
   },
   async headers() {
     return [
@@ -52,6 +55,7 @@ const nextConfig: NextConfig = {
         ],
       },
       // Vem depois: a mesma chave aqui substitui a de cima.
+      { source: "/create", headers: [{ key: "Content-Security-Policy", value: cspCreate }] },
       { source: "/create/:path*", headers: [{ key: "Content-Security-Policy", value: cspCreate }] },
     ];
   },

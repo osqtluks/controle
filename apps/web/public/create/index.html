@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Ferramentas de desenho generativo que rodam no navegador, no PC e no celular.">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Create · am420n</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#ededed;--mut:#7d7d7d;--ln:#1f1f1f;--acc:#ff3b2f;--pad:clamp(18px,4vw,56px)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;min-height:100dvh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#field{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) calc(var(--pad) + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(var(--pad) + env(safe-area-inset-left))}
+.mono{font-family:"Space Mono",ui-monospace,monospace}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font:12px "Space Mono",monospace;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+.top b{color:var(--ink);font-weight:400}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:1px;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+header.hero{padding:clamp(56px,14vh,150px) 0 clamp(36px,8vh,80px)}
+.hero h1{margin:0;font:800 clamp(64px,17vw,220px)/.82 Inter,sans-serif;letter-spacing:-.065em;text-transform:lowercase}
+.hero h1 span{color:transparent;-webkit-text-stroke:1.5px var(--ink)}
+.hero p{max-width:34ch;margin:22px 0 0;color:#bdbdbd;font-size:clamp(15px,1.8vw,19px)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font:12px "Space Mono",monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.sec{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--ln);padding-bottom:10px;font:12px "Space Mono",monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.list{list-style:none;margin:0;padding:0}
+.tool{border-bottom:1px solid var(--ln)}
+.tool a{display:grid;grid-template-columns:70px minmax(0,1fr) clamp(150px,24vw,260px);gap:clamp(14px,3vw,40px);align-items:center;padding:clamp(18px,3vw,30px) 0;color:inherit;text-decoration:none;position:relative;outline:none}
+.tool a::before{content:"";position:absolute;inset:0 calc(var(--pad) * -.5);background:linear-gradient(90deg,rgba(255,255,255,.045),transparent 70%);opacity:0;transition:opacity .35s;border-radius:4px;pointer-events:none}
+.tool a:hover::before,.tool a:focus-visible::before{opacity:1}
+.tool a:focus-visible{box-shadow:inset 0 0 0 2px var(--acc);border-radius:4px}
+.num{font:13px "Space Mono",monospace;color:var(--mut);align-self:start;padding-top:10px}
+.name{display:flex;align-items:center;gap:14px;font:700 clamp(36px,7vw,84px)/.95 Inter,sans-serif;letter-spacing:-.05em;margin:0}
+.arrow{font:400 .5em/1 "Space Mono",monospace;color:var(--mut);transition:transform .35s cubic-bezier(.2,.7,.2,1),color .35s}
+.tool a:hover .arrow,.tool a:focus-visible .arrow{transform:translateX(10px) rotate(-45deg);color:var(--acc)}
+.desc{margin:12px 0 0;color:#a9a9a9;max-width:48ch}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tags span{font:11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.04em;border:1px solid #2b2b2b;border-radius:999px;padding:3px 9px;color:#c9c9c9}
+.prev{aspect-ratio:1;width:100%;position:relative;border-radius:50%}
+.prev canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tool.soon a{cursor:default}
+.tool.soon .name{color:#3a3a3a}
+.tool.soon .name span:first-child{color:transparent;-webkit-text-stroke:1px #3a3a3a}
+.tool.soon .desc{color:#5a5a5a}
+.ring{position:absolute;inset:14%;border:1px dashed #2d2d2d;border-radius:50%;animation:spin 40s linear infinite}
+.ring:nth-child(2){inset:28%;animation-direction:reverse;animation-duration:28s}
+@keyframes spin{to{transform:rotate(1turn)}}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:56px;font:12px "Space Mono",monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+#coord{color:var(--ink)}
+@media(max-width:700px){
+ .tool a{grid-template-columns:minmax(0,1fr) 112px;grid-template-areas:"num prev" "body prev";row-gap:4px}
+ .num{grid-area:num;padding-top:0}
+ .body{grid-area:body}
+ .prev{grid-area:prev;align-self:center}
+ .desc{font-size:14px}
+ .hide-sm{display:none}
+}
+@media(prefers-reduced-motion:reduce){.dot,.ring{animation:none}.arrow,.tool a::before{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="field" aria-hidden="true"></canvas>
+<div class="wrap">
+ <div class="top"><span><i class="dot"></i><b>am420n</b> / create</span><span id="count"></span></div>
+
+ <header class="hero">
+  <h1>cri<span>ar</span>.</h1>
+  <p>Ferramentas de desenho generativo. Abrem no navegador, no PC e no celular, e exportam o que você fizer.</p>
+  <div class="meta"><span>Sem instalar</span><span>PNG · SVG · vídeo</span><span>Grátis</span></div>
+ </header>
+
+ <div class="sec"><span>Índice</span><span class="hide-sm">Toque para abrir</span></div>
+ <ul class="list" id="list"></ul>
+
+ <footer><span>am420n.ia.br/create</span><span id="coord">00°00'00"N 00°00'00"W</span></footer>
+</div>
+<script>
+{
+// Ferramenta nova: acrescente aqui (href = /create/<nome>). preview: 'sphere' ou omitido.
+const TOOLS=[
+ {name:'Isóbara',href:'/create/isobara',desc:'Esfera de linhas que giram como um mapa do tempo: vórtices, pontilhado de profundidade e inércia ao arrastar.',tags:['3D','PNG','SVG','Vídeo'],preview:'sphere'},
+];
+const SOON=1; // vagas "em breve" no fim da lista
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(3,'0');
+const list=document.getElementById('list');
+list.innerHTML=TOOLS.map((t,i)=>`<li class="tool"><a href="${esc(t.href)}">
+ <span class="num">${pad(i+1)}</span>
+ <div class="body"><h2 class="name"><span>${esc(t.name)}</span><span class="arrow" aria-hidden="true">→</span></h2>
+ <p class="desc">${esc(t.desc)}</p><div class="tags">${t.tags.map(g=>`<span>${esc(g)}</span>`).join('')}</div></div>
+ <div class="prev" aria-hidden="true"><canvas data-prev="${esc(t.preview||'sphere')}" data-seed="${i+1}"></canvas></div></a></li>`).join('')
+ +Array.from({length:SOON},(_,k)=>`<li class="tool soon"><a aria-disabled="true" tabindex="-1">
+ <span class="num">${pad(TOOLS.length+k+1)}</span>
+ <div class="body"><h2 class="name"><span>Em breve</span></h2><p class="desc">Próxima ferramenta no forno.</p></div>
+ <div class="prev" aria-hidden="true"><div class="ring"></div><div class="ring"></div></div></a></li>`).join('');
+document.getElementById('count').textContent=TOOLS.length===1?'1 ferramenta':TOOLS.length+' ferramentas';
+
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const DPR=()=>Math.min(2,devicePixelRatio||1);
+function fit(c){const r=c.getBoundingClientRect(),d=DPR(),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h}return[w,h,d]}
+
+// ---------- fundo: isóbaras que derivam e se curvam perto do dedo/cursor ----------
+const F=document.getElementById('field'),fx=F.getContext('2d');
+let mx=-1e4,my=-1e4,tmx=-1e4,tmy=-1e4;
+addEventListener('pointermove',e=>{tmx=e.clientX;tmy=e.clientY},{passive:true});
+addEventListener('pointerdown',e=>{tmx=e.clientX;tmy=e.clientY},{passive:true});
+document.addEventListener('pointerleave',()=>{tmx=tmy=-1e4});
+function drawField(t){
+ const[w,h,d]=fit(F);fx.clearRect(0,0,w,h);
+ mx+=(tmx*d-mx)*.08;my+=(tmy*d-my)*.08;
+ const gap=Math.max(26,Math.min(48,h/22))*d,step=8*d,R=220*d,sy=scrollY*d*.25;
+ fx.lineWidth=d;
+ for(let y0=-gap*2-(sy%gap),k=Math.floor(sy/gap);y0<h+gap*2;y0+=gap,k++){
+  fx.beginPath();
+  for(let x=0;x<=w+step;x+=step){
+   const u=x/w;
+   let y=y0+Math.sin(u*5.1+t*.00022+k*.6)*gap*.55+Math.sin(u*11.3-t*.00031+k*1.7)*gap*.18;
+   const dx=x-mx,dy=y-my,g=Math.exp(-(dx*dx+dy*dy)/(R*R));
+   y+=g*(dy>=0?1:-1)*gap*.9;
+   x?fx.lineTo(x,y):fx.moveTo(x,y)}
+  fx.strokeStyle=k%4===0?'rgba(255,255,255,.11)':'rgba(255,255,255,.045)';
+  if(k%2)fx.setLineDash([d,5*d]);else fx.setLineDash([]);
+  fx.stroke()}
+ fx.setLineDash([])}
+
+// ---------- prévia: esfera de linhas com o lado de trás pontilhado ----------
+function drawSphere(c,t,seed){
+ const[w,h,d]=fit(c),x=c.getContext('2d'),R=Math.min(w,h)*.46,cx=w/2,cy=h/2;
+ x.clearRect(0,0,w,h);x.lineCap='round';
+ const rot=t*.00035+seed,tilt=.42,ct=Math.cos(tilt),st=Math.sin(tilt),N=14,S=120;
+ for(let k=0;k<N;k++){
+  const base=-1.25+2.5*(k+.5)/N;
+  let prev=null;
+  for(let i=0;i<=S;i++){
+   const lo=i/S*Math.PI*2;
+   const la=base+.16*Math.sin(lo*3+k*.9+t*.0006)+.09*Math.sin(lo*5-k*1.3-t*.0004);
+   let X=Math.cos(la)*Math.cos(lo+rot),Y=Math.sin(la),Z=Math.cos(la)*Math.sin(lo+rot);
+   const y2=Y*ct-Z*st,z2=Y*st+Z*ct;
+   const p=[cx+R*X,cy-R*y2,z2];
+   if(prev){
+    if(z2>0&&prev[2]>0){x.globalAlpha=.55+.45*z2;x.strokeStyle='#ededed';x.lineWidth=(k%2?1.1:1.6)*d;x.beginPath();x.moveTo(prev[0],prev[1]);x.lineTo(p[0],p[1]);x.stroke()}
+    else if(i%3===0){x.globalAlpha=.28;x.fillStyle='#ededed';x.beginPath();x.arc(p[0],p[1],.8*d,0,7);x.fill()}}
+   prev=p}}
+ x.globalAlpha=1}
+
+const prevs=[...document.querySelectorAll('canvas[data-prev]')];
+const vis=new Set(prevs);
+if('IntersectionObserver'in window){const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?vis.add(e.target):vis.delete(e.target)));prevs.forEach(p=>io.observe(p))}
+
+// coordenadas do cursor no rodapé, no estilo da Isóbara
+const co=document.getElementById('coord');
+function dms(v,p,n){const a=Math.abs(v),dd=Math.floor(a),m=Math.floor((a-dd)*60),s=Math.floor(((a-dd)*60-m)*60);return`${String(dd).padStart(2,'0')}°${String(m).padStart(2,'0')}'${String(s).padStart(2,'0')}"${v>=0?p:n}`}
+let lastCo='';
+function frame(t){
+ drawField(t);
+ for(const c of vis)drawSphere(c,t,+c.dataset.seed);
+ if(tmx>-1e3){const s=`${dms(90-tmy/innerHeight*180,'N','S')} ${dms(tmx/innerWidth*360-180,'E','W')}`;if(s!==lastCo){co.textContent=s;lastCo=s}}
+ if(!RM)requestAnimationFrame(frame)}
+if(RM){const once=()=>frame(0);addEventListener('resize',once);addEventListener('scroll',once,{passive:true});once()}
+else requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
