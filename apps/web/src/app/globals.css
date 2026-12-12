@@ -104,30 +104,36 @@ body {
   color: var(--fg);
 }
 
-/* Fundo da tela de entrar: mosaico em perspectiva (inclinado e "deitado" para trás), desfocado,
-   indo e voltando na diagonal (devagar; anima mesmo com "efeitos de animação" desligados no Windows, pedido do dono). */
+/* Fundo da tela de entrar: UMA imagem ampliada (sem repetir, sem emenda), inclinada em perspectiva,
+   passeando dentro dela mesma num vai e volta na diagonal. O desfoque já vem gravado na imagem
+   (filter: blur do navegador numa camada 3D gigante deixava artefatos). Tamanho pela tela (vmax), com folga
+   para a borda nunca aparecer. Anima mesmo com "efeitos de animação" desligados no Windows (pedido do dono). */
 .fundo-login-cena {
   perspective: 1100px;
   perspective-origin: 50% 30%;
 }
 .fundo-login-mosaico {
+  --alt: 125vmax;
   position: absolute;
-  left: -100%;
-  top: -100%;
-  width: 300%;
-  height: 300%;
-  background: url(/fundo-login.webp) repeat;
-  background-size: 1100px auto;
-  filter: blur(3px) saturate(1.15);
-  transform-origin: 50% 50%;
+  height: var(--alt);
+  width: calc(var(--alt) * 1.7773);
+  left: calc(50% - var(--alt) * 0.8887);
+  top: calc(50% - var(--alt) * 0.5);
+  background: url(/fundo-login.webp) no-repeat center / 100% 100%;
+  backface-visibility: hidden;
   will-change: transform;
-  animation: fundo-login-vai-e-volta 38s ease-in-out infinite alternate;
+  animation: fundo-login-vai-e-volta 34s ease-in-out infinite alternate;
+}
+@media (orientation: portrait) {
+  .fundo-login-mosaico {
+    --alt: 165vmax;
+  }
 }
 @keyframes fundo-login-vai-e-volta {
   from {
-    transform: rotateX(28deg) rotateZ(-14deg) skewX(-6deg) translate3d(-7%, -5%, -120px);
+    transform: rotateX(24deg) rotateZ(-12deg) skewX(-5deg) translate3d(-8%, -6%, -80px);
   }
   to {
-    transform: rotateX(28deg) rotateZ(-14deg) skewX(-6deg) translate3d(7%, 5%, -120px);
+    transform: rotateX(24deg) rotateZ(-12deg) skewX(-5deg) translate3d(8%, 6%, -80px);
   }
 }
