@@ -31,7 +31,7 @@ declare
   rz uuid; rzx uuid; parq uuid; cvl uuid; pv1 uuid; pv2 uuid; pv3 uuid; peu uuid; peu2 uuid; pfr uuid; vfr uuid; efr uuid;
   outro uuid := gen_random_uuid();
   plc uuid; llc uuid; llc2 uuid; exlc uuid; exct uuid;
-  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
+  pz uuid; exz uuid; prm uuid; vp1 uuid; vp2 uuid; vcol uuid; pdup uuid; kdup uuid := gen_random_uuid(); vdup1 uuid; vdup2 uuid; pbal uuid; lb1 uuid; lb2 uuid; vpl uuid; cpl uuid; vpl2 uuid; pcs uuid; cs uuid; excs uuid; vcs uuid; cm uuid; vaj uuid; pz0 uuid; lz0 uuid; vz0 uuid; cz0 uuid; lan2 uuid; pgc uuid; ts uuid := gen_random_uuid(); tp uuid; tv uuid; n_real bigint; pcv uuid; va1 uuid; va2 uuid; va3 uuid; ccv uuid; kcv uuid := gen_random_uuid(); cimp uuid; catimp uuid; pimp uuid; ctimp uuid; jimp jsonb; jimp2 jsonb; sc uuid := gen_random_uuid(); sp uuid := gen_random_uuid(); tsa uuid := gen_random_uuid(); sta uuid := gen_random_uuid(); stc uuid := gen_random_uuid(); cods text[]; jac jsonb; kk int; pcr uuid; lc1 uuid; lc2 uuid; lc3 uuid; vcr uuid; jcr jsonb; pjn uuid; ljn uuid; vjv uuid; vjn uuid; pen uuid; ven1 uuid; ven2 uuid; hsp date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if o is null then raise exception 'sem usuário para testar'; end if;
 
@@ -367,8 +367,9 @@ begin
   -- ── corrigir entrada (custo errado) ──
   insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
   values (o, 'ZZTESTE Custo zero', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pz0;
-  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
-  values (o, pz0, 5000, 0, 'avista', current_date - 3) returning id into lz0;          -- 50 g por R$ 0 (engano)
+  -- R$ 0 só entra marcado como Produção própria (trava do banco); aqui foi engano e depois se corrige o valor.
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra, producao_propria)
+  values (o, pz0, 5000, 0, 'avista', current_date - 3, true) returning id into lz0;    -- 50 g por R$ 0 (engano)
   vz0 := registrar_venda(jsonb_build_object('pagamento', 'pago', 'desconto_geral', jsonb_build_object('tipo', 'none'),
         'itens', jsonb_build_array(pg_temp.item(pz0, 300, 30000))));                  -- vendeu 3 g
   cz0 := registrar_consumo(pz0, 100);                                                    -- consumiu 1 g
@@ -385,8 +386,8 @@ begin
   -- ── mudar "Pago por grama" corrige as entradas com estoque (no valor antigo ou em R$ 0) ──
   insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg, custo_ref_cents_por_grama)
   values (o, 'ZZTESTE Pago por grama', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600, 4000) returning id into pcr;
-  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
-  values (o, pcr, 5000, 0, 'avista', current_date - 5) returning id into lc1;           -- 50 g a R$ 0 (engano)
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra, producao_propria)
+  values (o, pcr, 5000, 0, 'avista', current_date - 5, true) returning id into lc1;           -- 50 g a R$ 0 (engano)
   insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
   values (o, pcr, 2000, 80000, 'avista', current_date - 4) returning id into lc2;       -- 20 g a R$ 40/g (valor antigo)
   insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
@@ -405,8 +406,8 @@ begin
   -- ── corrigir valor pago escolhendo quais vendas mudam ──
   insert into produtos (owner_id, nome, preco_cents_por_grama, faixas, lim_muito_baixo_dg, lim_acabando_dg, lim_metade_dg, lim_cheio_dg)
   values (o, 'ZZTESTE Janela', 0, '[{"min_dg":100,"preco_cents":10000}]', 50, 100, 300, 600) returning id into pjn;
-  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra)
-  values (o, pjn, 5000, 0, 'avista', current_date - 30) returning id into ljn;          -- 50 g a R$ 0
+  insert into lotes (owner_id, produto_id, quantidade_dg, custo_total_cents, pagamento, data_compra, producao_propria)
+  values (o, pjn, 5000, 0, 'avista', current_date - 30, true) returning id into ljn;          -- 50 g a R$ 0
   vjv := registrar_venda(jsonb_build_object('pagamento', 'pago', 'data', now() - interval '20 days', 'desconto_geral', jsonb_build_object('tipo', 'none'),
         'itens', jsonb_build_array(pg_temp.item(pjn, 100, 10000))));                   -- 1 g há 20 dias
   vjn := registrar_venda(jsonb_build_object('pagamento', 'pago', 'data', now() - interval '2 days', 'desconto_geral', jsonb_build_object('tipo', 'none'),
@@ -724,6 +725,39 @@ begin
     guarda.sessao_ok() and (select expira_em between now() + interval '59 minutes' and now() + interval '61 minutes' from acessos where session_id = sp));
   t := pg_temp.erro(format('select acesso_aprovar(%L, %L)', jac ->> 'codigo', 'pc'));
   r := r || jsonb_build_object('t', 'aparelhos: QR usado não serve de novo', 'ok', t is not null, 'msg', t);
+  -- ADM geral: o celular da conta principal libera aparelhos das sessões de teste
+  execute 'reset role';
+  insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at)
+  values (tsa, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'zzteste-' || tsa || '@controle.invalid', now(), now());
+  insert into sessoes (usuario_id, dono_id, nome) values (tsa, o, 'ZZTESTE adm');
+  insert into auth.sessions (id, user_id, created_at, updated_at) values (sta, tsa, now(), now()), (stc, tsa, now(), now());
+  insert into acessos (session_id, owner_id, tipo, aprovado_em) values (stc, tsa, 'celular', now()); -- a sessão também tem "celular"
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', tsa, 'role', 'authenticated', 'session_id', sta)::text, true);
+  jac := acesso_pedir('Firefox no Windows', '5.6.7.8');
+  r := r || jsonb_build_object('t', 'ADM geral: PC dentro de uma sessão de teste fica trancado até liberar', 'ok', not guarda.sessao_ok());
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sc)::text, true);
+  r := r || jsonb_build_object('t', 'ADM geral: celular principal vê o QR da sessão de teste e de qual conta é', 'ok',
+    acesso_ver_pedido(jac ->> 'codigo') ->> 'conta' = 'ZZTESTE adm');
+  r := r || jsonb_build_object('t', 'ADM geral: o pedido da sessão aparece na lista do celular', 'ok',
+    exists (select 1 from acesso_painel() x where x.session_id = sta and x.pedindo and x.conta = 'ZZTESTE adm'));
+  perform acesso_liberar(sta, 'pc');
+  perform set_config('request.jwt.claims', json_build_object('sub', tsa, 'role', 'authenticated', 'session_id', sta)::text, true);
+  r := r || jsonb_build_object('t', 'ADM geral: liberado pela lista, o PC da sessão entra', 'ok', guarda.sessao_ok());
+  perform set_config('request.jwt.claims', json_build_object('sub', tsa, 'role', 'authenticated', 'session_id', stc)::text, true);
+  t := pg_temp.erro(format('select acesso_liberar(%L, %L)', sp, 'pc'));
+  r := r || jsonb_build_object('t', 'ADM geral: sessão de teste não libera nem vê aparelhos da conta principal', 'ok',
+    t is not null and not exists (select 1 from acesso_painel() x where x.session_id in (sc, sp)), 'msg', t);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sp)::text, true);
+  t := pg_temp.erro(format('select acesso_liberar(%L, %L)', sta, 'pc'));
+  r := r || jsonb_build_object('t', 'ADM geral: só o celular libera pela lista (o PC não)', 'ok', t like '%só o celular%', 'msg', t);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sc)::text, true);
+  perform acesso_desconectar(sta);
+  execute 'reset role';
+  r := r || jsonb_build_object('t', 'ADM geral: celular principal desconecta aparelho da sessão de teste', 'ok', not exists (select 1 from auth.sessions where id = sta));
+  delete from auth.users where id = tsa;
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated', 'session_id', sp)::text, true);
   execute 'reset role';
   update acessos set expira_em = now() - interval '1 second' where session_id = sp;
   execute 'set local role authenticated';

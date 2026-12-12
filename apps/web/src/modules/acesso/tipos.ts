@@ -17,6 +17,10 @@ export interface Situacao {
 
 export interface Aparelho {
   session_id: string;
+  /** Nome da sessão de teste; null = conta principal. */
+  conta: string | null;
+  /** Pediu acesso nos últimos 10 min e ainda espera. */
+  pedindo: boolean;
   tipo: "celular" | "pc";
   aparelho: string | null;
   ip: string | null;

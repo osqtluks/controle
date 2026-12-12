@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Copy, KeyRound, LogOut, ShieldCheck, ShieldOff } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Copy, KeyRound, LogOut, Monitor, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import { ThOrdem, useOrdenacao, type OpcaoOrdem } from "@/components/ui/ordenacao";
 import { cn } from "@/lib/cn";
 import { formatDataHora } from "@/lib/datas";
-import { configurarPc, definirPin, desconectar, tornarCelular } from "../acoes";
+import { configurarPc, definirPin, desconectar, liberarPedido, tornarCelular } from "../acoes";
 import type { Aparelho, Situacao } from "../tipos";
 import { LerQr } from "./ler-qr";
 
@@ -99,23 +100,67 @@ function Ativar() {
 
 const ORDEM: OpcaoOrdem<Aparelho>[] = [
   { id: "aparelho", rotulo: "Aparelho", valor: (a) => a.aparelho ?? "" },
+  { id: "conta", rotulo: "Conta", valor: (a) => a.conta ?? "" },
   { id: "tipo", rotulo: "Tipo", valor: (a) => a.tipo },
   { id: "aprovado", rotulo: "Liberado em", valor: (a) => a.aprovado_em ?? "", padrao: "desc" },
   { id: "expira", rotulo: "Vence", valor: (a) => a.expira_em ?? "9999", padrao: "desc" },
 ];
 
 function Aparelhos({ lista, este, podeDesconectar }: { lista: Aparelho[]; este: string | null; podeDesconectar: boolean }) {
+  const router = useRouter();
   const ord = useOrdenacao(lista, ORDEM, "aprovado");
   const [pendente, iniciar] = useTransition();
   const [agora] = useState(() => Date.now());
+  const pedidos = lista.filter((a) => a.pedindo);
+
+  // No celular principal: confere a cada 4 s se algum aparelho (de qualquer sessão) está pedindo para entrar.
+  useEffect(() => {
+    if (!podeDesconectar) return;
+    const t = setInterval(() => router.refresh(), 4000);
+    return () => clearInterval(t);
+  }, [podeDesconectar, router]);
+
+  const liberar = (a: Aparelho, tipo: "pc" | "celular") =>
+    iniciar(async () => {
+      const r = await liberarPedido(a.session_id, tipo);
+      if ("erro" in r) return void toast.error(r.erro);
+      toast.success(`${a.aparelho ?? "Aparelho"} liberado.`);
+    });
+
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium text-muted">Aparelhos conectados</h2>
+      {podeDesconectar && pedidos.length > 0 && (
+        <div className="space-y-2 rounded-xl border-2 border-accent/50 bg-accent/5 p-3">
+          <h2 className="text-sm font-semibold">Pedindo para entrar agora</h2>
+          {pedidos.map((a) => (
+            <div key={a.session_id} className="flex flex-wrap items-center gap-2 rounded-lg bg-card p-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{a.aparelho ?? "Aparelho"}</div>
+                <div className="text-xs text-muted">
+                  {a.conta ? `Sessão “${a.conta}”` : "Conta principal"}
+                  {a.ip ? ` · IP ${a.ip}` : ""} · às {formatDataHora(a.pedido_em)}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={pendente}
+                onClick={() => liberar(a, "pc")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+              >
+                <Monitor size={15} /> Liberar
+              </button>
+            </div>
+          ))}
+          <p className="text-xs text-orange-200/90">Só libere se foi você que abriu o sistema nesse aparelho agora.</p>
+        </div>
+      )}
+      <h2 className="text-sm font-medium text-muted">Aparelhos conectados (todas as sessões)</h2>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-card text-left">
             <tr>
               <ThOrdem rotulo="Aparelho" col="aparelho" {...ord} className="px-3 py-2" />
+              <ThOrdem rotulo="Conta" col="conta" {...ord} className="px-3 py-2" />
               <ThOrdem rotulo="Tipo" col="tipo" {...ord} className="px-3 py-2" />
               <ThOrdem rotulo="Liberado em" col="aprovado" {...ord} className="px-3 py-2" />
               <ThOrdem rotulo="Vence" col="expira" {...ord} className="px-3 py-2" />
@@ -134,8 +179,9 @@ function Aparelhos({ lista, este, podeDesconectar }: { lista: Aparelho[]; este: 
                     </div>
                     {a.ip && <div className="text-xs text-faint">IP {a.ip}</div>}
                   </td>
+                  <td className="px-3 py-2 text-muted">{a.conta ?? "Principal"}</td>
                   <td className="px-3 py-2 text-muted">{a.tipo === "celular" ? "Celular (sem prazo)" : "Liberado por QR"}</td>
-                  <td className="px-3 py-2 tabular-nums text-muted">{a.aprovado_em ? formatDataHora(a.aprovado_em) : "pedindo…"}</td>
+                  <td className="px-3 py-2 tabular-nums text-muted">{a.pedindo ? "pedindo…" : a.aprovado_em ? formatDataHora(a.aprovado_em) : "—"}</td>
                   <td className="px-3 py-2 tabular-nums text-muted">{a.expira_em ? (vencido ? "venceu" : formatDataHora(a.expira_em)) : "—"}</td>
                   <td className="px-3 py-2 text-right">
                     {(podeDesconectar || a.session_id === este) && (

@@ -75,8 +75,11 @@ export function Panico() {
       if (!a.discreto) salvarAparencia({ ...a, discreto: true });
     }
     definirPanicoAtivo(true);
-    router.refresh(); // o servidor manda de novo, já sem as coisas de negócio
-  }, [router]);
+    // Recarrega de verdade (não router.refresh): a tela atual pode ter sumido e o servidor responderia 404;
+    // e o que o navegador guardou das telas escondidas não pode ficar para trás.
+    const aqui = location.pathname;
+    window.location.replace(rotaSome(aqui, cfg.somem) ? destinoDe(cfg) : aqui + location.search + location.hash);
+  }, []);
   const sairDeVez = useCallback(() => {
     setPedindo(false);
     definirPanicoAtivo(false);
@@ -86,8 +89,8 @@ export function Panico() {
       const a = lerAparencia();
       if (a.discreto !== (antes === "1")) salvarAparencia({ ...a, discreto: antes === "1" });
     }
-    router.refresh();
-  }, [router]);
+    window.location.reload(); // tudo volta do servidor, sem sobras do modo pânico
+  }, []);
   const alternar = useCallback(() => {
     if (!panicoAtivo()) return entrar();
     if (lerPanico().senhaParaSair) setPedindo(true);

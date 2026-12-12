@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Monitor, ShieldCheck, Smartphone } from "lucide-react";
 import { aprovar, verPedido } from "../acoes";
 
-type Pedido = { aparelho: string | null; ip: string | null; pedido_em: string; pc_minutos: number };
+type Pedido = { aparelho: string | null; ip: string | null; pedido_em: string; pc_minutos: number; conta: string | null };
 
 const duracao = (m: number) => (m % 60 === 0 ? `${m / 60} hora${m === 60 ? "" : "s"}` : `${m} minutos`);
 
@@ -48,6 +48,7 @@ export function Aprovar({ codigo, souCelular }: { codigo: string; souCelular: bo
       <div>
         <div className="text-xs text-faint">Pedido de acesso</div>
         <div className="text-lg font-semibold">{p.aparelho ?? "Aparelho desconhecido"}</div>
+        <div className="text-xs text-muted">Conta: {p.conta ? `sessão “${p.conta}”` : "principal"}</div>
         <div className="text-xs text-muted">
           {p.ip ? `IP ${p.ip} · ` : ""}às {new Date(p.pedido_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}
         </div>

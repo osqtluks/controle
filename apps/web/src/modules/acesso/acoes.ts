@@ -68,16 +68,25 @@ export async function tornarCelular(): Promise<R<{ codigos: string[] }>> {
   return { ok: true, codigos: data as string[] };
 }
 
-export async function verPedido(codigo: string): Promise<R<{ aparelho: string | null; ip: string | null; pedido_em: string; pc_minutos: number }>> {
+export async function verPedido(codigo: string): Promise<R<{ aparelho: string | null; ip: string | null; pedido_em: string; pc_minutos: number; conta: string | null }>> {
   const sb = await createClient();
   const { data, error } = await sb.rpc("acesso_ver_pedido", { p_codigo: codigo });
   if (error) return { erro: error.message };
-  return { ok: true, ...(data as { aparelho: string | null; ip: string | null; pedido_em: string; pc_minutos: number }) };
+  return { ok: true, ...(data as { aparelho: string | null; ip: string | null; pedido_em: string; pc_minutos: number; conta: string | null }) };
 }
 
 export async function aprovar(codigo: string, tipo: "pc" | "celular"): Promise<R> {
   const sb = await createClient();
   const { error } = await sb.rpc("acesso_aprovar", { p_codigo: codigo, p_tipo: tipo });
+  if (error) return { erro: error.message };
+  refresh();
+  return { ok: true };
+}
+
+/** Libera pela lista do celular, sem ler o QR (pedido de até 10 min, de qualquer sessão). */
+export async function liberarPedido(sessao: string, tipo: "pc" | "celular"): Promise<R> {
+  const sb = await createClient();
+  const { error } = await sb.rpc("acesso_liberar", { p_sessao: sessao, p_tipo: tipo });
   if (error) return { erro: error.message };
   refresh();
   return { ok: true };
